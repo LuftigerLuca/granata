@@ -1,0 +1,657 @@
+{
+  "description": "Shared test vectors for the radar coordinate transformation. The Go package backend/internal/radar and the TypeScript module frontend/src/lib/radar/transform.ts must reproduce them exactly. pixel_x = (x - originX) / scale, pixel_y = (originY - y) / scale; the radar images are 1024 x 1024. The expected values were computed with IEEE 754 doubles (Python), which both languages use, so the comparison is exact. A layer is chosen by altitude z: the first range with min <= z < max (a missing bound is open), otherwise the first layer.",
+  "transforms": [
+    {
+      "name": "ancient",
+      "originX": -2953,
+      "originY": 2164,
+      "scale": 5,
+      "points": [
+        {
+          "label": "upper left corner of the image",
+          "world": {
+            "x": -2953,
+            "y": 2164
+          },
+          "pixel": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        {
+          "label": "lower right corner of the image",
+          "world": {
+            "x": 2167,
+            "y": -2956
+          },
+          "pixel": {
+            "x": 1024,
+            "y": 1024
+          }
+        },
+        {
+          "label": "center of the image",
+          "world": {
+            "x": -393,
+            "y": -396
+          },
+          "pixel": {
+            "x": 512,
+            "y": 512
+          }
+        },
+        {
+          "label": "game origin (0, 0)",
+          "world": {
+            "x": 0,
+            "y": 0
+          },
+          "pixel": {
+            "x": 590.6,
+            "y": 432.8
+          }
+        },
+        {
+          "label": "a point right of and above the origin",
+          "world": {
+            "x": 1234.5,
+            "y": 987.25
+          },
+          "pixel": {
+            "x": 837.5,
+            "y": 235.35
+          }
+        }
+      ]
+    },
+    {
+      "name": "anubis",
+      "originX": -2796,
+      "originY": 3328,
+      "scale": 5.22,
+      "points": [
+        {
+          "label": "upper left corner of the image",
+          "world": {
+            "x": -2796,
+            "y": 3328
+          },
+          "pixel": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        {
+          "label": "lower right corner of the image",
+          "world": {
+            "x": 2549.2799999999997,
+            "y": -2017.2799999999997
+          },
+          "pixel": {
+            "x": 1024,
+            "y": 1024
+          }
+        },
+        {
+          "label": "center of the image",
+          "world": {
+            "x": -123.36000000000013,
+            "y": 655.3600000000001
+          },
+          "pixel": {
+            "x": 512,
+            "y": 512
+          }
+        },
+        {
+          "label": "game origin (0, 0)",
+          "world": {
+            "x": 0,
+            "y": 0
+          },
+          "pixel": {
+            "x": 535.632183908046,
+            "y": 637.5478927203065
+          }
+        },
+        {
+          "label": "a point right of and above the origin",
+          "world": {
+            "x": 1234.5,
+            "y": 987.25
+          },
+          "pixel": {
+            "x": 772.1264367816092,
+            "y": 448.41954022988506
+          }
+        }
+      ]
+    },
+    {
+      "name": "dust2",
+      "originX": -2476,
+      "originY": 3239,
+      "scale": 4.4,
+      "points": [
+        {
+          "label": "upper left corner of the image",
+          "world": {
+            "x": -2476,
+            "y": 3239
+          },
+          "pixel": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        {
+          "label": "lower right corner of the image",
+          "world": {
+            "x": 2029.6000000000004,
+            "y": -1266.6000000000004
+          },
+          "pixel": {
+            "x": 1024,
+            "y": 1024
+          }
+        },
+        {
+          "label": "center of the image",
+          "world": {
+            "x": -223.19999999999982,
+            "y": 986.1999999999998
+          },
+          "pixel": {
+            "x": 512,
+            "y": 512
+          }
+        },
+        {
+          "label": "game origin (0, 0)",
+          "world": {
+            "x": 0,
+            "y": 0
+          },
+          "pixel": {
+            "x": 562.7272727272726,
+            "y": 736.1363636363636
+          }
+        },
+        {
+          "label": "a point right of and above the origin",
+          "world": {
+            "x": 1234.5,
+            "y": 987.25
+          },
+          "pixel": {
+            "x": 843.2954545454545,
+            "y": 511.76136363636357
+          }
+        }
+      ]
+    },
+    {
+      "name": "inferno",
+      "originX": -2087,
+      "originY": 3870,
+      "scale": 4.9,
+      "points": [
+        {
+          "label": "upper left corner of the image",
+          "world": {
+            "x": -2087,
+            "y": 3870
+          },
+          "pixel": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        {
+          "label": "lower right corner of the image",
+          "world": {
+            "x": 2930.6000000000004,
+            "y": -1147.6000000000004
+          },
+          "pixel": {
+            "x": 1024,
+            "y": 1024
+          }
+        },
+        {
+          "label": "center of the image",
+          "world": {
+            "x": 421.8000000000002,
+            "y": 1361.1999999999998
+          },
+          "pixel": {
+            "x": 512,
+            "y": 512
+          }
+        },
+        {
+          "label": "game origin (0, 0)",
+          "world": {
+            "x": 0,
+            "y": 0
+          },
+          "pixel": {
+            "x": 425.91836734693874,
+            "y": 789.7959183673469
+          }
+        },
+        {
+          "label": "a point right of and above the origin",
+          "world": {
+            "x": 1234.5,
+            "y": 987.25
+          },
+          "pixel": {
+            "x": 677.8571428571428,
+            "y": 588.3163265306122
+          }
+        }
+      ]
+    },
+    {
+      "name": "mirage",
+      "originX": -3230,
+      "originY": 1713,
+      "scale": 5,
+      "points": [
+        {
+          "label": "upper left corner of the image",
+          "world": {
+            "x": -3230,
+            "y": 1713
+          },
+          "pixel": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        {
+          "label": "lower right corner of the image",
+          "world": {
+            "x": 1890,
+            "y": -3407
+          },
+          "pixel": {
+            "x": 1024,
+            "y": 1024
+          }
+        },
+        {
+          "label": "center of the image",
+          "world": {
+            "x": -670,
+            "y": -847
+          },
+          "pixel": {
+            "x": 512,
+            "y": 512
+          }
+        },
+        {
+          "label": "game origin (0, 0)",
+          "world": {
+            "x": 0,
+            "y": 0
+          },
+          "pixel": {
+            "x": 646,
+            "y": 342.6
+          }
+        },
+        {
+          "label": "a point right of and above the origin",
+          "world": {
+            "x": 1234.5,
+            "y": 987.25
+          },
+          "pixel": {
+            "x": 892.9,
+            "y": 145.15
+          }
+        }
+      ]
+    },
+    {
+      "name": "nuke",
+      "originX": -3453,
+      "originY": 2887,
+      "scale": 7,
+      "points": [
+        {
+          "label": "upper left corner of the image",
+          "world": {
+            "x": -3453,
+            "y": 2887
+          },
+          "pixel": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        {
+          "label": "lower right corner of the image",
+          "world": {
+            "x": 3715,
+            "y": -4281
+          },
+          "pixel": {
+            "x": 1024,
+            "y": 1024
+          }
+        },
+        {
+          "label": "center of the image",
+          "world": {
+            "x": 131,
+            "y": -697
+          },
+          "pixel": {
+            "x": 512,
+            "y": 512
+          }
+        },
+        {
+          "label": "game origin (0, 0)",
+          "world": {
+            "x": 0,
+            "y": 0
+          },
+          "pixel": {
+            "x": 493.2857142857143,
+            "y": 412.42857142857144
+          }
+        },
+        {
+          "label": "a point right of and above the origin",
+          "world": {
+            "x": 1234.5,
+            "y": 987.25
+          },
+          "pixel": {
+            "x": 669.6428571428571,
+            "y": 271.39285714285717
+          }
+        }
+      ]
+    },
+    {
+      "name": "overpass",
+      "originX": -4831,
+      "originY": 1781,
+      "scale": 5.2,
+      "points": [
+        {
+          "label": "upper left corner of the image",
+          "world": {
+            "x": -4831,
+            "y": 1781
+          },
+          "pixel": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        {
+          "label": "lower right corner of the image",
+          "world": {
+            "x": 493.8000000000002,
+            "y": -3543.8
+          },
+          "pixel": {
+            "x": 1024,
+            "y": 1024
+          }
+        },
+        {
+          "label": "center of the image",
+          "world": {
+            "x": -2168.6,
+            "y": -881.4000000000001
+          },
+          "pixel": {
+            "x": 512,
+            "y": 512
+          }
+        },
+        {
+          "label": "game origin (0, 0)",
+          "world": {
+            "x": 0,
+            "y": 0
+          },
+          "pixel": {
+            "x": 929.0384615384615,
+            "y": 342.5
+          }
+        },
+        {
+          "label": "a point right of and above the origin",
+          "world": {
+            "x": 1234.5,
+            "y": 987.25
+          },
+          "pixel": {
+            "x": 1166.4423076923076,
+            "y": 152.64423076923077
+          }
+        }
+      ]
+    },
+    {
+      "name": "train",
+      "originX": -2308,
+      "originY": 2078,
+      "scale": 4.082077,
+      "points": [
+        {
+          "label": "upper left corner of the image",
+          "world": {
+            "x": -2308,
+            "y": 2078
+          },
+          "pixel": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        {
+          "label": "lower right corner of the image",
+          "world": {
+            "x": 1872.046848,
+            "y": -2102.046848
+          },
+          "pixel": {
+            "x": 1024,
+            "y": 1024
+          }
+        },
+        {
+          "label": "center of the image",
+          "world": {
+            "x": -217.97657600000002,
+            "y": -12.023423999999977
+          },
+          "pixel": {
+            "x": 512,
+            "y": 512
+          }
+        },
+        {
+          "label": "game origin (0, 0)",
+          "world": {
+            "x": 0,
+            "y": 0
+          },
+          "pixel": {
+            "x": 565.3984478979696,
+            "y": 509.0545817729553
+          }
+        },
+        {
+          "label": "a point right of and above the origin",
+          "world": {
+            "x": 1234.5,
+            "y": 987.25
+          },
+          "pixel": {
+            "x": 867.8180249907094,
+            "y": 267.2046607646059
+          }
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "name": "nuke: upper and lower level",
+      "ranges": [
+        {
+          "min": -495,
+          "max": 10000
+        },
+        {
+          "min": -10000,
+          "max": -495
+        }
+      ],
+      "cases": [
+        {
+          "z": 0,
+          "layer": 0,
+          "why": "ground floor is the upper level"
+        },
+        {
+          "z": -494.99,
+          "layer": 0,
+          "why": "just above the boundary"
+        },
+        {
+          "z": -495,
+          "layer": 0,
+          "why": "the boundary belongs to the upper level (min is inclusive, max exclusive)"
+        },
+        {
+          "z": -495.01,
+          "layer": 1,
+          "why": "just below the boundary"
+        },
+        {
+          "z": -9999,
+          "layer": 1,
+          "why": "deep down"
+        },
+        {
+          "z": 9999.99,
+          "layer": 0,
+          "why": "high up"
+        },
+        {
+          "z": 10000,
+          "layer": 0,
+          "why": "outside every range falls back to the first layer"
+        },
+        {
+          "z": -10000,
+          "layer": 1,
+          "why": "the lower bound of the lower level is inclusive"
+        },
+        {
+          "z": -10001,
+          "layer": 0,
+          "why": "below every range falls back to the first layer"
+        }
+      ]
+    },
+    {
+      "name": "train: upper and lower level",
+      "ranges": [
+        {
+          "min": -50,
+          "max": 20000
+        },
+        {
+          "min": -5000,
+          "max": -50
+        }
+      ],
+      "cases": [
+        {
+          "z": 100,
+          "layer": 0,
+          "why": "upper level"
+        },
+        {
+          "z": -50,
+          "layer": 0,
+          "why": "the boundary belongs to the upper level"
+        },
+        {
+          "z": -50.5,
+          "layer": 1,
+          "why": "just below the boundary"
+        }
+      ]
+    },
+    {
+      "name": "single layer without altitude range",
+      "ranges": [
+        {
+          "min": null,
+          "max": null
+        }
+      ],
+      "cases": [
+        {
+          "z": -1000000.0,
+          "layer": 0,
+          "why": "unbounded"
+        },
+        {
+          "z": 0,
+          "layer": 0,
+          "why": "unbounded"
+        },
+        {
+          "z": 1000000.0,
+          "layer": 0,
+          "why": "unbounded"
+        }
+      ]
+    },
+    {
+      "name": "open ended ranges",
+      "ranges": [
+        {
+          "min": 0,
+          "max": null
+        },
+        {
+          "min": null,
+          "max": 0
+        }
+      ],
+      "cases": [
+        {
+          "z": 0,
+          "layer": 0,
+          "why": "0 belongs to the layer that starts at 0"
+        },
+        {
+          "z": 1000000000.0,
+          "layer": 0,
+          "why": "no upper bound"
+        },
+        {
+          "z": -1000000000.0,
+          "layer": 1,
+          "why": "no lower bound"
+        }
+      ]
+    }
+  ]
+}
