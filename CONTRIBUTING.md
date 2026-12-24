@@ -16,6 +16,7 @@ Thanks for helping out. The rules below keep the code base consistent. They are 
 2. Branch from `main`. `main` is protected: no direct pushes, no force pushes, linear history.
 3. Write the tests together with the code.
 4. Open a pull request. Required status checks must be green and review threads resolved before merging.
+5. Pull requests are merged with **squash merge** only (merge commits and rebase merges are disabled), and auto-merge is allowed: enable it on the pull request to merge as soon as the required checks are green. Write the pull request title like a Conventional Commit, because it becomes the commit message on `main`.
 
 ## Tests
 
