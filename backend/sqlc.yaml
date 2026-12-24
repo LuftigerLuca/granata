@@ -8,6 +8,7 @@ sql:
         package: dbgen
         out: internal/db/dbgen
         sql_package: pgx/v5
+        emit_enum_valid_method: true
         overrides:
           - db_type: uuid
             go_type: github.com/google/uuid.UUID

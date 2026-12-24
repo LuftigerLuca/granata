@@ -177,6 +177,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lineups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your lineups
+         * @description The lineups of the logged-in user, the newest first.
+         */
+        get: operations["listLineups"];
+        put?: never;
+        /** Create a lineup */
+        post: operations["createLineup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lineups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One of your lineups
+         * @description Another user's lineup is answered like one that does not exist.
+         */
+        get: operations["getLineup"];
+        /**
+         * Replace a lineup
+         * @description Replaces all data of the lineup, including its tags. Only the owner can do this.
+         */
+        put: operations["updateLineup"];
+        post?: never;
+        /**
+         * Delete a lineup
+         * @description Only the owner can do this. The tags stay in the shared vocabulary.
+         */
+        delete: operations["deleteLineup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -240,6 +289,94 @@ export interface components {
              */
             scale: number;
         };
+        /** @enum {string} */
+        GrenadeType: "smoke" | "flash" | "molotov" | "he";
+        /** @enum {string} */
+        TeamSide: "t" | "ct";
+        /**
+         * @description How the player moves while throwing.
+         * @enum {string}
+         */
+        ThrowTechnique: "standing" | "walk" | "run" | "jump" | "run_jump" | "crouch";
+        /**
+         * @description Which mouse buttons throw it. A left click throws fully, a right click short, both medium.
+         * @enum {string}
+         */
+        ThrowStrength: "left_click" | "right_click" | "both_clicks";
+        /** @description A position in game coordinates, each between -100000 and 100000. */
+        GamePosition: {
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            y: number;
+            /** Format: double */
+            z: number;
+        };
+        /** @description The data of a lineup, as sent to create or replace one. */
+        LineupInput: {
+            /**
+             * @description The slug of the map, e.g. `nuke`.
+             * @example nuke
+             */
+            map: string;
+            /**
+             * @description The slug of the layer the player stands on.
+             * @example default
+             */
+            throwLayer: string;
+            /**
+             * @description The slug of the layer the grenade lands on. It can differ from the throw layer.
+             * @example lower
+             */
+            targetLayer: string;
+            /** @description 1 to 120 characters. */
+            title: string;
+            /** @description At most 4000 characters. Empty if left out. */
+            description?: string;
+            grenadeType: components["schemas"]["GrenadeType"];
+            side: components["schemas"]["TeamSide"];
+            technique: components["schemas"]["ThrowTechnique"];
+            strength: components["schemas"]["ThrowStrength"];
+            throw: components["schemas"]["GamePosition"];
+            target: components["schemas"]["GamePosition"];
+            /**
+             * Format: double
+             * @description View angle up and down in degrees, -90 to 90.
+             */
+            pitch: number;
+            /**
+             * Format: double
+             * @description View angle left and right in degrees, -180 to 180.
+             */
+            yaw: number;
+            /** @description At most 10. Names are lowercased, trimmed and deduplicated; 1 to 32 characters of letters, digits, spaces, hyphens and underscores. */
+            tags?: string[];
+        };
+        Lineup: {
+            /** Format: uuid */
+            id: string;
+            map: string;
+            throwLayer: string;
+            targetLayer: string;
+            title: string;
+            description: string;
+            grenadeType: components["schemas"]["GrenadeType"];
+            side: components["schemas"]["TeamSide"];
+            technique: components["schemas"]["ThrowTechnique"];
+            strength: components["schemas"]["ThrowStrength"];
+            throw: components["schemas"]["GamePosition"];
+            target: components["schemas"]["GamePosition"];
+            /** Format: double */
+            pitch: number;
+            /** Format: double */
+            yaw: number;
+            /** @description Normalized and sorted. */
+            tags: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         User: {
             /** Format: uuid */
             id: string;
@@ -287,6 +424,8 @@ export interface components {
     };
     responses: never;
     parameters: {
+        /** @description The id of the lineup. */
+        LineupId: string;
         /**
          * @description The session token. Optional in the contract so that a missing cookie is
          *     answered with the `unauthenticated` error instead of a request error.
@@ -607,6 +746,259 @@ export interface operations {
                 };
             };
             /** @description There is no active map with this slug (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listLineups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lineups of the user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lineup"][];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createLineup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineupInput"];
+            };
+        };
+        responses: {
+            /** @description The lineup was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lineup"];
+                };
+            };
+            /** @description The data does not meet the rules (`invalid_input`, the message says which) or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLineup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the lineup. */
+                id: components["parameters"]["LineupId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lineup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lineup"];
+                };
+            };
+            /** @description The id is not a UUID (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no lineup with this id among yours (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateLineup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the lineup. */
+                id: components["parameters"]["LineupId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineupInput"];
+            };
+        };
+        responses: {
+            /** @description The changed lineup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lineup"];
+                };
+            };
+            /** @description The data does not meet the rules (`invalid_input`), or the id or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no lineup with this id among yours (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteLineup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the lineup. */
+                id: components["parameters"]["LineupId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lineup is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id is not a UUID (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no lineup with this id among yours (`not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -15,6 +15,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
 	"github.com/LuftigerLuca/granata/backend/internal/config"
 	"github.com/LuftigerLuca/granata/backend/internal/db"
+	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
 )
@@ -46,7 +47,7 @@ func Run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 	}
 
 	log.Info("listening", "addr", ln.Addr().String())
-	handler := server.New(pool, auth.NewService(pool), maps.NewService(pool), server.Options{CookieSecure: cfg.CookieSecure})
+	handler := server.New(pool, auth.NewService(pool), maps.NewService(pool), lineups.NewService(pool), server.Options{CookieSecure: cfg.CookieSecure})
 	return server.Serve(ctx, ln, handler)
 }
 

@@ -56,6 +56,17 @@ func (ns NullGrenadeType) Value() (driver.Value, error) {
 	return string(ns.GrenadeType), nil
 }
 
+func (e GrenadeType) Valid() bool {
+	switch e {
+	case GrenadeTypeSmoke,
+		GrenadeTypeFlash,
+		GrenadeTypeMolotov,
+		GrenadeTypeHe:
+		return true
+	}
+	return false
+}
+
 type MediaKind string
 
 const (
@@ -96,6 +107,15 @@ func (ns NullMediaKind) Value() (driver.Value, error) {
 		return nil, nil
 	}
 	return string(ns.MediaKind), nil
+}
+
+func (e MediaKind) Valid() bool {
+	switch e {
+	case MediaKindImage,
+		MediaKindVideo:
+		return true
+	}
+	return false
 }
 
 type TeamSide string
@@ -140,6 +160,15 @@ func (ns NullTeamSide) Value() (driver.Value, error) {
 	return string(ns.TeamSide), nil
 }
 
+func (e TeamSide) Valid() bool {
+	switch e {
+	case TeamSideT,
+		TeamSideCt:
+		return true
+	}
+	return false
+}
+
 type ThrowStrength string
 
 const (
@@ -181,6 +210,16 @@ func (ns NullThrowStrength) Value() (driver.Value, error) {
 		return nil, nil
 	}
 	return string(ns.ThrowStrength), nil
+}
+
+func (e ThrowStrength) Valid() bool {
+	switch e {
+	case ThrowStrengthLeftClick,
+		ThrowStrengthRightClick,
+		ThrowStrengthBothClicks:
+		return true
+	}
+	return false
 }
 
 type ThrowTechnique string
@@ -227,6 +266,19 @@ func (ns NullThrowTechnique) Value() (driver.Value, error) {
 		return nil, nil
 	}
 	return string(ns.ThrowTechnique), nil
+}
+
+func (e ThrowTechnique) Valid() bool {
+	switch e {
+	case ThrowTechniqueStanding,
+		ThrowTechniqueWalk,
+		ThrowTechniqueRun,
+		ThrowTechniqueJump,
+		ThrowTechniqueRunJump,
+		ThrowTechniqueCrouch:
+		return true
+	}
+	return false
 }
 
 type Invitation struct {

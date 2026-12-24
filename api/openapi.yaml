@@ -232,6 +232,172 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /lineups:
+    get:
+      operationId: listLineups
+      summary: Your lineups
+      description: The lineups of the logged-in user, the newest first.
+      tags: [lineups]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The lineups of the user.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Lineup"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createLineup
+      summary: Create a lineup
+      tags: [lineups]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LineupInput"
+      responses:
+        "201":
+          description: The lineup was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lineup"
+        "400":
+          description: The data does not meet the rules (`invalid_input`, the message says which) or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /lineups/{id}:
+    get:
+      operationId: getLineup
+      summary: One of your lineups
+      description: Another user's lineup is answered like one that does not exist.
+      tags: [lineups]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LineupId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The lineup.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lineup"
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no lineup with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      operationId: updateLineup
+      summary: Replace a lineup
+      description: Replaces all data of the lineup, including its tags. Only the owner can do this.
+      tags: [lineups]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LineupId"
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LineupInput"
+      responses:
+        "200":
+          description: The changed lineup.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lineup"
+        "400":
+          description: The data does not meet the rules (`invalid_input`), or the id or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no lineup with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteLineup
+      summary: Delete a lineup
+      description: Only the owner can do this. The tags stay in the shared vocabulary.
+      tags: [lineups]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LineupId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "204":
+          description: The lineup is deleted.
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no lineup with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     sessionCookie:
@@ -239,6 +405,14 @@ components:
       in: cookie
       name: granata_session
   parameters:
+    LineupId:
+      name: id
+      in: path
+      required: true
+      description: The id of the lineup.
+      schema:
+        type: string
+        format: uuid
     SessionCookie:
       name: granata_session
       in: cookie
@@ -329,6 +503,129 @@ components:
           type: number
           format: double
           description: Game units per image pixel.
+    GrenadeType:
+      type: string
+      enum: [smoke, flash, molotov, he]
+    TeamSide:
+      type: string
+      enum: [t, ct]
+    ThrowTechnique:
+      description: How the player moves while throwing.
+      type: string
+      enum: [standing, walk, run, jump, run_jump, crouch]
+    ThrowStrength:
+      description: Which mouse buttons throw it. A left click throws fully, a right click short, both medium.
+      type: string
+      enum: [left_click, right_click, both_clicks]
+    GamePosition:
+      description: A position in game coordinates, each between -100000 and 100000.
+      type: object
+      required: [x, y, z]
+      properties:
+        x:
+          type: number
+          format: double
+        y:
+          type: number
+          format: double
+        z:
+          type: number
+          format: double
+    LineupInput:
+      description: The data of a lineup, as sent to create or replace one.
+      type: object
+      required: [map, throwLayer, targetLayer, title, grenadeType, side, technique, strength, throw, target, pitch, yaw]
+      properties:
+        map:
+          type: string
+          description: The slug of the map, e.g. `nuke`.
+          example: nuke
+        throwLayer:
+          type: string
+          description: The slug of the layer the player stands on.
+          example: default
+        targetLayer:
+          type: string
+          description: The slug of the layer the grenade lands on. It can differ from the throw layer.
+          example: lower
+        title:
+          type: string
+          description: 1 to 120 characters.
+        description:
+          type: string
+          description: At most 4000 characters. Empty if left out.
+        grenadeType:
+          $ref: "#/components/schemas/GrenadeType"
+        side:
+          $ref: "#/components/schemas/TeamSide"
+        technique:
+          $ref: "#/components/schemas/ThrowTechnique"
+        strength:
+          $ref: "#/components/schemas/ThrowStrength"
+        throw:
+          $ref: "#/components/schemas/GamePosition"
+        target:
+          $ref: "#/components/schemas/GamePosition"
+        pitch:
+          type: number
+          format: double
+          description: View angle up and down in degrees, -90 to 90.
+        yaw:
+          type: number
+          format: double
+          description: View angle left and right in degrees, -180 to 180.
+        tags:
+          type: array
+          description: At most 10. Names are lowercased, trimmed and deduplicated; 1 to 32 characters of letters, digits, spaces, hyphens and underscores.
+          maxItems: 10
+          items:
+            type: string
+    Lineup:
+      type: object
+      required: [id, map, throwLayer, targetLayer, title, description, grenadeType, side, technique, strength, throw, target, pitch, yaw, tags, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        map:
+          type: string
+        throwLayer:
+          type: string
+        targetLayer:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        grenadeType:
+          $ref: "#/components/schemas/GrenadeType"
+        side:
+          $ref: "#/components/schemas/TeamSide"
+        technique:
+          $ref: "#/components/schemas/ThrowTechnique"
+        strength:
+          $ref: "#/components/schemas/ThrowStrength"
+        throw:
+          $ref: "#/components/schemas/GamePosition"
+        target:
+          $ref: "#/components/schemas/GamePosition"
+        pitch:
+          type: number
+          format: double
+        yaw:
+          type: number
+          format: double
+        tags:
+          type: array
+          description: Normalized and sorted.
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     User:
       type: object
       required: [id, username]

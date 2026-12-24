@@ -324,3 +324,113 @@ func TestAccountLifecycle(t *testing.T) {
 		t.Fatalf("register with a used invitation = %d, want 403", status)
 	}
 }
+
+// TestLineupsBelongToTheirOwner walks through the lineup API with two users
+// against the real server and database.
+func TestLineupsBelongToTheirOwner(t *testing.T) {
+	env := map[string]string{"DATABASE_URL": testutil.StartPostgres(t), "COOKIE_SECURE": "false"}
+	base, stop := startServer(t, env)
+	defer stop()
+
+	type user struct {
+		call func(method, path string, body any) (int, []byte)
+	}
+	newUser := func(name string) user {
+		var out bytes.Buffer
+		if err := app.Invite(context.Background(), envFrom(env), &out, discardLogger()); err != nil {
+			t.Fatal(err)
+		}
+		jar, _ := cookiejar.New(nil)
+		client := &http.Client{Jar: jar}
+		call := func(method, path string, body any) (int, []byte) {
+			t.Helper()
+			var payload io.Reader
+			if body != nil {
+				raw, _ := json.Marshal(body)
+				payload = bytes.NewReader(raw)
+			}
+			req, _ := http.NewRequest(method, base+path, payload)
+			req.Header.Set("Content-Type", "application/json")
+			resp, err := client.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = resp.Body.Close() }()
+			raw, _ := io.ReadAll(resp.Body)
+			return resp.StatusCode, raw
+		}
+		status, raw := call(http.MethodPost, "/auth/register", map[string]string{
+			"username": name, "password": "a perfectly fine password", "invitationCode": strings.TrimSpace(out.String()),
+		})
+		if status != http.StatusCreated {
+			t.Fatalf("register %s = %d %s", name, status, raw)
+		}
+		return user{call: call}
+	}
+	alice, bobby := newUser("alice"), newUser("bobby")
+
+	lineup := map[string]any{
+		"map": "nuke", "throwLayer": "default", "targetLayer": "lower",
+		"title": "Vent smoke", "description": "Jump throw.",
+		"grenadeType": "smoke", "side": "t", "technique": "jump", "strength": "left_click",
+		"throw": map[string]float64{"x": 1, "y": 2, "z": 3}, "target": map[string]float64{"x": 4, "y": 5, "z": -600},
+		"pitch": -12.5, "yaw": 90, "tags": []string{"B-Site", "retake"},
+	}
+	decode := func(raw []byte) map[string]any {
+		var m map[string]any
+		_ = json.Unmarshal(raw, &m)
+		return m
+	}
+
+	status, raw := alice.call(http.MethodPost, "/lineups", lineup)
+	if status != http.StatusCreated {
+		t.Fatalf("create = %d %s", status, raw)
+	}
+	created := decode(raw)
+	id := created["id"].(string)
+	if tags := created["tags"].([]any); len(tags) != 2 || tags[0] != "b-site" || tags[1] != "retake" {
+		t.Errorf("tags = %v, want them normalized and sorted", tags)
+	}
+
+	if status, raw := alice.call(http.MethodGet, "/lineups/"+id, nil); status != http.StatusOK || decode(raw)["title"] != "Vent smoke" {
+		t.Errorf("the owner reads it: %d %s", status, raw)
+	}
+
+	// Bobby cannot see, change or delete it, and cannot tell that it exists.
+	if status, _ := bobby.call(http.MethodGet, "/lineups/"+id, nil); status != http.StatusNotFound {
+		t.Errorf("a foreign read = %d, want 404", status)
+	}
+	changed := map[string]any{}
+	for k, v := range lineup {
+		changed[k] = v
+	}
+	changed["title"] = "Stolen"
+	if status, _ := bobby.call(http.MethodPut, "/lineups/"+id, changed); status != http.StatusNotFound {
+		t.Errorf("a foreign update = %d, want 404", status)
+	}
+	if status, _ := bobby.call(http.MethodDelete, "/lineups/"+id, nil); status != http.StatusNotFound {
+		t.Errorf("a foreign delete = %d, want 404", status)
+	}
+	if status, raw := bobby.call(http.MethodGet, "/lineups", nil); status != http.StatusOK || strings.TrimSpace(string(raw)) != "[]" {
+		t.Errorf("a foreign list = %d %s, want an empty list", status, raw)
+	}
+
+	// The owner still has it, unchanged, and can change and delete it.
+	if status, raw := alice.call(http.MethodGet, "/lineups", nil); status != http.StatusOK || !strings.Contains(string(raw), `"Vent smoke"`) {
+		t.Errorf("the owner's list = %d %s", status, raw)
+	}
+	changed["title"] = "Vent smoke v2"
+	if status, raw := alice.call(http.MethodPut, "/lineups/"+id, changed); status != http.StatusOK || decode(raw)["title"] != "Vent smoke v2" {
+		t.Errorf("the owner updates it: %d %s", status, raw)
+	}
+	changed["map"] = "atlantis"
+	if status, raw := alice.call(http.MethodPut, "/lineups/"+id, changed); status != http.StatusBadRequest || decode(raw)["code"] != "invalid_input" {
+		t.Errorf("an invalid update = %d %s, want 400 invalid_input", status, raw)
+	}
+	if status, _ := alice.call(http.MethodDelete, "/lineups/"+id, nil); status != http.StatusNoContent {
+		t.Errorf("the owner deletes it = %d, want 204", status)
+	}
+	if status, _ := alice.call(http.MethodGet, "/lineups/"+id, nil); status != http.StatusNotFound {
+		t.Errorf("a read after deleting = %d, want 404", status)
+	}
+}

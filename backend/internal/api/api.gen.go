@@ -16,6 +16,30 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for GrenadeType.
+const (
+	Flash   GrenadeType = "flash"
+	He      GrenadeType = "he"
+	Molotov GrenadeType = "molotov"
+	Smoke   GrenadeType = "smoke"
+)
+
+// Valid indicates whether the value is a known member of the GrenadeType enum.
+func (e GrenadeType) Valid() bool {
+	switch e {
+	case Flash:
+		return true
+	case He:
+		return true
+	case Molotov:
+		return true
+	case Smoke:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StatusStatus.
 const (
 	Ok StatusStatus = "ok"
@@ -25,6 +49,75 @@ const (
 func (e StatusStatus) Valid() bool {
 	switch e {
 	case Ok:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TeamSide.
+const (
+	Ct TeamSide = "ct"
+	T  TeamSide = "t"
+)
+
+// Valid indicates whether the value is a known member of the TeamSide enum.
+func (e TeamSide) Valid() bool {
+	switch e {
+	case Ct:
+		return true
+	case T:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThrowStrength.
+const (
+	BothClicks ThrowStrength = "both_clicks"
+	LeftClick  ThrowStrength = "left_click"
+	RightClick ThrowStrength = "right_click"
+)
+
+// Valid indicates whether the value is a known member of the ThrowStrength enum.
+func (e ThrowStrength) Valid() bool {
+	switch e {
+	case BothClicks:
+		return true
+	case LeftClick:
+		return true
+	case RightClick:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThrowTechnique.
+const (
+	Crouch   ThrowTechnique = "crouch"
+	Jump     ThrowTechnique = "jump"
+	Run      ThrowTechnique = "run"
+	RunJump  ThrowTechnique = "run_jump"
+	Standing ThrowTechnique = "standing"
+	Walk     ThrowTechnique = "walk"
+)
+
+// Valid indicates whether the value is a known member of the ThrowTechnique enum.
+func (e ThrowTechnique) Valid() bool {
+	switch e {
+	case Crouch:
+		return true
+	case Jump:
+		return true
+	case Run:
+		return true
+	case RunJump:
+		return true
+	case Standing:
+		return true
+	case Walk:
 		return true
 	default:
 		return false
@@ -42,10 +135,98 @@ type Error struct {
 	Message string `json:"message"`
 }
 
+// GamePosition A position in game coordinates, each between -100000 and 100000.
+type GamePosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+	Z float64 `json:"z"`
+}
+
+// GrenadeType defines model for GrenadeType.
+type GrenadeType string
+
 // Invitation defines model for Invitation.
 type Invitation struct {
 	Code      string    `json:"code"`
 	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+// Lineup defines model for Lineup.
+type Lineup struct {
+	CreatedAt   time.Time          `json:"createdAt"`
+	Description string             `json:"description"`
+	GrenadeType GrenadeType        `json:"grenadeType"`
+	Id          openapi_types.UUID `json:"id"`
+	Map         string             `json:"map"`
+	Pitch       float64            `json:"pitch"`
+	Side        TeamSide           `json:"side"`
+
+	// Strength Which mouse buttons throw it. A left click throws fully, a right click short, both medium.
+	Strength ThrowStrength `json:"strength"`
+
+	// Tags Normalized and sorted.
+	Tags []string `json:"tags"`
+
+	// Target A position in game coordinates, each between -100000 and 100000.
+	Target      GamePosition `json:"target"`
+	TargetLayer string       `json:"targetLayer"`
+
+	// Technique How the player moves while throwing.
+	Technique ThrowTechnique `json:"technique"`
+
+	// Throw A position in game coordinates, each between -100000 and 100000.
+	Throw      GamePosition `json:"throw"`
+	ThrowLayer string       `json:"throwLayer"`
+	Title      string       `json:"title"`
+	UpdatedAt  time.Time    `json:"updatedAt"`
+	Yaw        float64      `json:"yaw"`
+}
+
+// LineupInput The data of a lineup, as sent to create or replace one.
+type LineupInput struct {
+	// Description At most 4000 characters. Empty if left out.
+	Description *string     `json:"description,omitempty"`
+	GrenadeType GrenadeType `json:"grenadeType"`
+
+	// Map The slug of the map, e.g. `nuke`.
+	//
+	// Example: nuke
+	Map string `json:"map"`
+
+	// Pitch View angle up and down in degrees, -90 to 90.
+	Pitch float64  `json:"pitch"`
+	Side  TeamSide `json:"side"`
+
+	// Strength Which mouse buttons throw it. A left click throws fully, a right click short, both medium.
+	Strength ThrowStrength `json:"strength"`
+
+	// Tags At most 10. Names are lowercased, trimmed and deduplicated; 1 to 32 characters of letters, digits, spaces, hyphens and underscores.
+	Tags *[]string `json:"tags,omitempty"`
+
+	// Target A position in game coordinates, each between -100000 and 100000.
+	Target GamePosition `json:"target"`
+
+	// TargetLayer The slug of the layer the grenade lands on. It can differ from the throw layer.
+	//
+	// Example: lower
+	TargetLayer string `json:"targetLayer"`
+
+	// Technique How the player moves while throwing.
+	Technique ThrowTechnique `json:"technique"`
+
+	// Throw A position in game coordinates, each between -100000 and 100000.
+	Throw GamePosition `json:"throw"`
+
+	// ThrowLayer The slug of the layer the player stands on.
+	//
+	// Example: default
+	ThrowLayer string `json:"throwLayer"`
+
+	// Title 1 to 120 characters.
+	Title string `json:"title"`
+
+	// Yaw View angle left and right in degrees, -180 to 180.
+	Yaw float64 `json:"yaw"`
 }
 
 // LoginRequest defines model for LoginRequest.
@@ -136,6 +317,15 @@ type Status struct {
 // StatusStatus defines model for Status.Status.
 type StatusStatus string
 
+// TeamSide defines model for TeamSide.
+type TeamSide string
+
+// ThrowStrength Which mouse buttons throw it. A left click throws fully, a right click short, both medium.
+type ThrowStrength string
+
+// ThrowTechnique How the player moves while throwing.
+type ThrowTechnique string
+
 // User defines model for User.
 type User struct {
 	Id openapi_types.UUID `json:"id"`
@@ -143,6 +333,9 @@ type User struct {
 	// Username Example: alice
 	Username string `json:"username"`
 }
+
+// LineupId defines model for LineupId.
+type LineupId = openapi_types.UUID
 
 // SessionCookie defines model for SessionCookie.
 type SessionCookie = string
@@ -168,6 +361,41 @@ type CreateInvitationParams struct {
 	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
 }
 
+// ListLineupsParams defines parameters for ListLineups.
+type ListLineupsParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// CreateLineupParams defines parameters for CreateLineup.
+type CreateLineupParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// DeleteLineupParams defines parameters for DeleteLineup.
+type DeleteLineupParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// GetLineupParams defines parameters for GetLineup.
+type GetLineupParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// UpdateLineupParams defines parameters for UpdateLineup.
+type UpdateLineupParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
 // ListMapsParams defines parameters for ListMaps.
 type ListMapsParams struct {
 	// GranataSession The session token. Optional in the contract so that a missing cookie is
@@ -187,6 +415,12 @@ type LoginJSONRequestBody = LoginRequest
 
 // RegisterJSONRequestBody defines body for Register for application/json ContentType.
 type RegisterJSONRequestBody = RegisterRequest
+
+// CreateLineupJSONRequestBody defines body for CreateLineup for application/json ContentType.
+type CreateLineupJSONRequestBody = LineupInput
+
+// UpdateLineupJSONRequestBody defines body for UpdateLineup for application/json ContentType.
+type UpdateLineupJSONRequestBody = LineupInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -208,6 +442,21 @@ type ServerInterface interface {
 	// CreateInvitation Create an invitation code
 	// (POST /invitations)
 	CreateInvitation(w http.ResponseWriter, r *http.Request, params CreateInvitationParams)
+	// ListLineups Your lineups
+	// (GET /lineups)
+	ListLineups(w http.ResponseWriter, r *http.Request, params ListLineupsParams)
+	// CreateLineup Create a lineup
+	// (POST /lineups)
+	CreateLineup(w http.ResponseWriter, r *http.Request, params CreateLineupParams)
+	// DeleteLineup Delete a lineup
+	// (DELETE /lineups/{id})
+	DeleteLineup(w http.ResponseWriter, r *http.Request, id LineupId, params DeleteLineupParams)
+	// GetLineup One of your lineups
+	// (GET /lineups/{id})
+	GetLineup(w http.ResponseWriter, r *http.Request, id LineupId, params GetLineupParams)
+	// UpdateLineup Replace a lineup
+	// (PUT /lineups/{id})
+	UpdateLineup(w http.ResponseWriter, r *http.Request, id LineupId, params UpdateLineupParams)
 	// ListMaps The map pool
 	// (GET /maps)
 	ListMaps(w http.ResponseWriter, r *http.Request, params ListMapsParams)
@@ -366,6 +615,208 @@ func (siw *ServerInterfaceWrapper) CreateInvitation(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateInvitation(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLineups operation middleware
+func (siw *ServerInterfaceWrapper) ListLineups(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListLineupsParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLineups(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateLineup operation middleware
+func (siw *ServerInterfaceWrapper) CreateLineup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateLineupParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateLineup(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteLineup operation middleware
+func (siw *ServerInterfaceWrapper) DeleteLineup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id LineupId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteLineupParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteLineup(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLineup operation middleware
+func (siw *ServerInterfaceWrapper) GetLineup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id LineupId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetLineupParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLineup(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateLineup operation middleware
+func (siw *ServerInterfaceWrapper) UpdateLineup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id LineupId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateLineupParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateLineup(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -597,6 +1048,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invitations", wrapper.CreateInvitation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/maps", wrapper.ListMaps)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/maps/{slug}", wrapper.GetMap)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lineups", wrapper.ListLineups)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/lineups", wrapper.CreateLineup)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/lineups/{id}", wrapper.DeleteLineup)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lineups/{id}", wrapper.GetLineup)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/lineups/{id}", wrapper.UpdateLineup)
 
 	return m
 }
@@ -856,6 +1312,283 @@ func (response CreateInvitation401JSONResponse) VisitCreateInvitationResponse(w 
 	return err
 }
 
+type ListLineupsRequestObject struct {
+	Params ListLineupsParams
+}
+
+type ListLineupsResponseObject interface {
+	VisitListLineupsResponse(w http.ResponseWriter) error
+}
+
+type ListLineups200JSONResponse []Lineup
+
+func (response ListLineups200JSONResponse) VisitListLineupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLineups401JSONResponse Error
+
+func (response ListLineups401JSONResponse) VisitListLineupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLineupRequestObject struct {
+	Params CreateLineupParams
+	Body   *CreateLineupJSONRequestBody
+}
+
+type CreateLineupResponseObject interface {
+	VisitCreateLineupResponse(w http.ResponseWriter) error
+}
+
+type CreateLineup201JSONResponse Lineup
+
+func (response CreateLineup201JSONResponse) VisitCreateLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLineup400JSONResponse Error
+
+func (response CreateLineup400JSONResponse) VisitCreateLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLineup401JSONResponse Error
+
+func (response CreateLineup401JSONResponse) VisitCreateLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLineupRequestObject struct {
+	Id     LineupId `json:"id"`
+	Params DeleteLineupParams
+}
+
+type DeleteLineupResponseObject interface {
+	VisitDeleteLineupResponse(w http.ResponseWriter) error
+}
+
+type DeleteLineup204Response struct {
+}
+
+func (response DeleteLineup204Response) VisitDeleteLineupResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteLineup400JSONResponse Error
+
+func (response DeleteLineup400JSONResponse) VisitDeleteLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLineup401JSONResponse Error
+
+func (response DeleteLineup401JSONResponse) VisitDeleteLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLineup404JSONResponse Error
+
+func (response DeleteLineup404JSONResponse) VisitDeleteLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLineupRequestObject struct {
+	Id     LineupId `json:"id"`
+	Params GetLineupParams
+}
+
+type GetLineupResponseObject interface {
+	VisitGetLineupResponse(w http.ResponseWriter) error
+}
+
+type GetLineup200JSONResponse Lineup
+
+func (response GetLineup200JSONResponse) VisitGetLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLineup400JSONResponse Error
+
+func (response GetLineup400JSONResponse) VisitGetLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLineup401JSONResponse Error
+
+func (response GetLineup401JSONResponse) VisitGetLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLineup404JSONResponse Error
+
+func (response GetLineup404JSONResponse) VisitGetLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLineupRequestObject struct {
+	Id     LineupId `json:"id"`
+	Params UpdateLineupParams
+	Body   *UpdateLineupJSONRequestBody
+}
+
+type UpdateLineupResponseObject interface {
+	VisitUpdateLineupResponse(w http.ResponseWriter) error
+}
+
+type UpdateLineup200JSONResponse Lineup
+
+func (response UpdateLineup200JSONResponse) VisitUpdateLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLineup400JSONResponse Error
+
+func (response UpdateLineup400JSONResponse) VisitUpdateLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLineup401JSONResponse Error
+
+func (response UpdateLineup401JSONResponse) VisitUpdateLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLineup404JSONResponse Error
+
+func (response UpdateLineup404JSONResponse) VisitUpdateLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMapsRequestObject struct {
 	Params ListMapsParams
 }
@@ -998,6 +1731,21 @@ type StrictServerInterface interface {
 	// CreateInvitation Create an invitation code
 	// (POST /invitations)
 	CreateInvitation(ctx context.Context, request CreateInvitationRequestObject) (CreateInvitationResponseObject, error)
+	// ListLineups Your lineups
+	// (GET /lineups)
+	ListLineups(ctx context.Context, request ListLineupsRequestObject) (ListLineupsResponseObject, error)
+	// CreateLineup Create a lineup
+	// (POST /lineups)
+	CreateLineup(ctx context.Context, request CreateLineupRequestObject) (CreateLineupResponseObject, error)
+	// DeleteLineup Delete a lineup
+	// (DELETE /lineups/{id})
+	DeleteLineup(ctx context.Context, request DeleteLineupRequestObject) (DeleteLineupResponseObject, error)
+	// GetLineup One of your lineups
+	// (GET /lineups/{id})
+	GetLineup(ctx context.Context, request GetLineupRequestObject) (GetLineupResponseObject, error)
+	// UpdateLineup Replace a lineup
+	// (PUT /lineups/{id})
+	UpdateLineup(ctx context.Context, request UpdateLineupRequestObject) (UpdateLineupResponseObject, error)
 	// ListMaps The map pool
 	// (GET /maps)
 	ListMaps(ctx context.Context, request ListMapsRequestObject) (ListMapsResponseObject, error)
@@ -1208,6 +1956,153 @@ func (sh *strictHandler) CreateInvitation(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateInvitationResponseObject); ok {
 		if err := validResponse.VisitCreateInvitationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListLineups operation middleware
+func (sh *strictHandler) ListLineups(w http.ResponseWriter, r *http.Request, params ListLineupsParams) {
+	var request ListLineupsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListLineups(ctx, request.(ListLineupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListLineups")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListLineupsResponseObject); ok {
+		if err := validResponse.VisitListLineupsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateLineup operation middleware
+func (sh *strictHandler) CreateLineup(w http.ResponseWriter, r *http.Request, params CreateLineupParams) {
+	var request CreateLineupRequestObject
+
+	request.Params = params
+
+	var body CreateLineupJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateLineup(ctx, request.(CreateLineupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateLineup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateLineupResponseObject); ok {
+		if err := validResponse.VisitCreateLineupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteLineup operation middleware
+func (sh *strictHandler) DeleteLineup(w http.ResponseWriter, r *http.Request, id LineupId, params DeleteLineupParams) {
+	var request DeleteLineupRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteLineup(ctx, request.(DeleteLineupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteLineup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteLineupResponseObject); ok {
+		if err := validResponse.VisitDeleteLineupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetLineup operation middleware
+func (sh *strictHandler) GetLineup(w http.ResponseWriter, r *http.Request, id LineupId, params GetLineupParams) {
+	var request GetLineupRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetLineup(ctx, request.(GetLineupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLineup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLineupResponseObject); ok {
+		if err := validResponse.VisitGetLineupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateLineup operation middleware
+func (sh *strictHandler) UpdateLineup(w http.ResponseWriter, r *http.Request, id LineupId, params UpdateLineupParams) {
+	var request UpdateLineupRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body UpdateLineupJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateLineup(ctx, request.(UpdateLineupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateLineup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateLineupResponseObject); ok {
+		if err := validResponse.VisitUpdateLineupResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
