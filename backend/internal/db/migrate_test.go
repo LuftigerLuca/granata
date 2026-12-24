@@ -37,7 +37,7 @@ func migratedPool(t *testing.T) *pgxpool.Pool {
 func columns(t *testing.T, pool *pgxpool.Pool) []string {
 	t.Helper()
 	rows, err := pool.Query(context.Background(), `
-		SELECT table_name || '.' || column_name || ' ' || data_type || ' ' || is_nullable
+		SELECT table_name || '.' || column_name || ' ' || CASE WHEN data_type = 'USER-DEFINED' THEN udt_name ELSE data_type END || ' ' || is_nullable
 		FROM information_schema.columns
 		WHERE table_schema = 'public' AND table_name <> 'goose_db_version'`)
 	if err != nil {
@@ -98,6 +98,38 @@ func TestMigrateCreatesTheExpectedSchema(t *testing.T) {
 		"maps.name text NO",
 		"maps.slug text NO",
 		"maps.sort_order integer NO",
+		"lineups.created_at timestamp with time zone NO",
+		"lineups.description text NO",
+		"lineups.grenade_type grenade_type NO",
+		"lineups.id uuid NO",
+		"lineups.map_id uuid NO",
+		"lineups.owner_id uuid NO",
+		"lineups.pitch double precision NO",
+		"lineups.side team_side NO",
+		"lineups.strength throw_strength NO",
+		"lineups.target_layer_id uuid NO",
+		"lineups.target_x double precision NO",
+		"lineups.target_y double precision NO",
+		"lineups.target_z double precision NO",
+		"lineups.technique throw_technique NO",
+		"lineups.throw_layer_id uuid NO",
+		"lineups.throw_x double precision NO",
+		"lineups.throw_y double precision NO",
+		"lineups.throw_z double precision NO",
+		"lineups.title text NO",
+		"lineups.updated_at timestamp with time zone NO",
+		"lineups.yaw double precision NO",
+		"lineup_media.caption text NO",
+		"lineup_media.created_at timestamp with time zone NO",
+		"lineup_media.id uuid NO",
+		"lineup_media.kind media_kind NO",
+		"lineup_media.lineup_id uuid NO",
+		"lineup_media.position integer NO",
+		"lineup_media.storage_path text NO",
+		"lineup_tags.lineup_id uuid NO",
+		"lineup_tags.tag_id uuid NO",
+		"tags.id uuid NO",
+		"tags.name text NO",
 	}
 	slices.Sort(want)
 	if got := columns(t, pool); !slices.Equal(got, want) {
