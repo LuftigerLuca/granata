@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { InviteButton } from "@/components/auth/invite-button";
 import { LogoutButton } from "@/components/auth/logout-button";
 import {
@@ -19,6 +20,9 @@ export async function Account() {
         <CardDescription>Signed in as {user.username}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
+        <Link href="/maps" className="font-medium underline">
+          Browse the maps
+        </Link>
         <InviteButton />
         <LogoutButton />
       </CardContent>
