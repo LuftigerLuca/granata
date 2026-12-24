@@ -28,4 +28,28 @@ The concrete libraries (HTTP layer, query tooling, migrations, OpenAPI tooling) 
 
 ## Commands
 
-Not defined yet. They are added here once the repo skeleton and CI exist (ticket "Repo structure and Docker Compose").
+Prerequisites: Go, Node (see `frontend/.nvmrc`), pnpm, Docker.
+
+```sh
+cp .env.example .env                  # once, then set POSTGRES_PASSWORD (e.g. openssl rand -hex 16)
+docker compose up -d --build --wait   # Postgres, backend (:8080), frontend (:3000)
+docker compose down -v                # stop and remove volumes
+```
+
+Backend (`backend/`; the tests start Postgres through Testcontainers and need Docker):
+
+```sh
+go test -race -covermode=atomic -coverpkg=./... -coverprofile=cover.out ./...
+go vet ./... && gofmt -l .
+```
+
+Frontend (`frontend/`):
+
+```sh
+pnpm install
+pnpm lint && pnpm format:check && pnpm typecheck
+pnpm test:coverage     # Vitest with the 100% thresholds
+pnpm test:e2e          # Playwright, needs the stack from `docker compose up`
+```
+
+The backend coverage gate (statement coverage minus `coverage-exclusions.yml`) is applied in `.github/workflows/ci.yml`.

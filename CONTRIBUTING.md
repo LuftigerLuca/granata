@@ -37,4 +37,23 @@ Architecture decisions and new dependencies are recorded as ADRs in `docs/adr/`.
 
 ## Setup
 
-The development setup will be documented here once the repository skeleton and CI exist.
+Prerequisites: Go, Node (version in `frontend/.nvmrc`), pnpm and Docker (Testcontainers and the end-to-end stack need it).
+
+```sh
+# whole stack: Postgres, backend on :8080, frontend on :3000
+# once: cp .env.example .env and set POSTGRES_PASSWORD (e.g. openssl rand -hex 16)
+docker compose up -d --build --wait
+
+# backend
+cd backend
+go test -race -covermode=atomic -coverpkg=./... -coverprofile=cover.out ./...
+
+# frontend
+cd frontend
+pnpm install
+pnpm lint && pnpm format:check && pnpm typecheck
+pnpm test:coverage
+pnpm test:e2e   # against the running stack
+```
+
+The frontend reaches the backend through the `/api/*` proxy of the Next.js server, e.g. `http://localhost:3000/api/readyz`.
