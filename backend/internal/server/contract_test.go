@@ -15,6 +15,7 @@ import (
 	"github.com/getkin/kin-openapi/routers/legacy"
 
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
+	"github.com/LuftigerLuca/granata/backend/internal/maps"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
 )
 
@@ -53,6 +54,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		session bool
 		pingErr error
 		auth    fakeAuth
+		maps    fakeMaps
 		want    int
 	}{
 		{name: "liveness", method: "GET", path: "/healthz", want: 200},
@@ -69,11 +71,17 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		{name: "current user without session", method: "GET", path: "/auth/me", want: 401},
 		{name: "create invitation", method: "POST", path: "/invitations", session: true, want: 201},
 		{name: "create invitation without session", method: "POST", path: "/invitations", want: 401},
+		{name: "list maps", method: "GET", path: "/maps", session: true, maps: fakeMaps{list: []maps.Map{testMap}}, want: 200},
+		{name: "list maps without session", method: "GET", path: "/maps", want: 401},
+		{name: "get a map", method: "GET", path: "/maps/nuke", session: true, maps: fakeMaps{get: testMap}, want: 200},
+		{name: "get a map without session", method: "GET", path: "/maps/nuke", want: 401},
+		{name: "get an unknown map", method: "GET", path: "/maps/atlantis", session: true, maps: fakeMaps{getErr: maps.ErrNotFound}, want: 404},
 	}
 
+	covered := map[string]bool{}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			handler := server.New(fakePinger{err: tt.pingErr}, &tt.auth, server.Options{})
+			handler := server.New(fakePinger{err: tt.pingErr}, &tt.auth, &tt.maps, server.Options{})
 
 			// The same request is built twice: once for the router lookup, once
 			// to be served (a request body can only be read once).
@@ -82,6 +90,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 			if err != nil {
 				t.Fatalf("route %s %s is not in the specification: %v", tt.method, tt.path, err)
 			}
+			covered[tt.method+" "+route.Path+" "+strconv.Itoa(tt.want)] = true
 			rec := send(handler, tt.method, tt.path, tt.body, tt.session)
 			if rec.Code != tt.want {
 				t.Fatalf("status = %d, want %d (%s)", rec.Code, tt.want, rec.Body)
@@ -101,10 +110,6 @@ func TestResponsesMatchTheContract(t *testing.T) {
 	}
 
 	t.Run("every documented status is covered", func(t *testing.T) {
-		covered := map[string]bool{}
-		for _, tt := range tests {
-			covered[tt.method+" "+tt.path+" "+strconv.Itoa(tt.want)] = true
-		}
 		for path, item := range doc.Paths.Map() {
 			for method, op := range item.Operations() {
 				for status := range op.Responses.Map() {
@@ -121,7 +126,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 // operation that the handler does not answer.
 func TestEverySpecOperationIsServed(t *testing.T) {
 	doc := loadSpec(t)
-	h := server.New(fakePinger{}, &fakeAuth{}, server.Options{})
+	h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, server.Options{})
 
 	for path, item := range doc.Paths.Map() {
 		for method := range item.Operations() {

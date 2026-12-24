@@ -140,10 +140,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/maps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The map pool
+         * @description The active maps in display order, each with its layers.
+         */
+        get: operations["listMaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/maps/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One map with its layers */
+        get: operations["getMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Map: {
+            /** Format: uuid */
+            id: string;
+            /** @example mirage */
+            slug: string;
+            /** @example Mirage */
+            name: string;
+            /** @description The levels of the map in display order. Most maps have one. */
+            layers: components["schemas"]["MapLayer"][];
+        };
+        MapLayer: {
+            /** Format: uuid */
+            id: string;
+            /** @example default */
+            slug: string;
+            /** @example Default */
+            name: string;
+            /** @description Display order within the map, starting at 1. */
+            position: number;
+            /**
+             * Format: double
+             * @description Lower bound of the game altitude (z) this layer covers. Absent if unbounded or not known yet.
+             */
+            altitudeMin?: number;
+            /**
+             * Format: double
+             * @description Upper bound of the game altitude (z) this layer covers. Absent if unbounded or not known yet.
+             */
+            altitudeMax?: number;
+            radar?: components["schemas"]["Radar"];
+        };
+        /**
+         * @description The radar image of a layer. A game position (x, y) maps to the image pixel
+         *     `((x - originX) / scale, (originY - y) / scale)`. Absent until the radar of
+         *     the layer is known.
+         */
+        Radar: {
+            /** @example /radar/mirage.webp */
+            imagePath: string;
+            /** @description Width of the image in pixels. */
+            width: number;
+            /** @description Height of the image in pixels. */
+            height: number;
+            /**
+             * Format: double
+             * @description Game x coordinate of the left edge of the image.
+             */
+            originX: number;
+            /**
+             * Format: double
+             * @description Game y coordinate of the top edge of the image.
+             */
+            originY: number;
+            /**
+             * Format: double
+             * @description Game units per image pixel.
+             */
+            scale: number;
+        };
         User: {
             /** Format: uuid */
             id: string;
@@ -430,6 +526,88 @@ export interface operations {
             };
             /** @description There is no valid session (`unauthenticated`). */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listMaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The active maps. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Map"][];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The slug of the map, e.g. `mirage`. */
+                slug: string;
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The map. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Map"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no active map with this slug (`not_found`). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -3,6 +3,7 @@ package db_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -79,7 +80,26 @@ func TestMigrateCreatesTheExpectedSchema(t *testing.T) {
 		"users.id uuid NO",
 		"users.password_hash text NO",
 		"users.username text NO",
+		"map_layers.altitude_max double precision YES",
+		"map_layers.altitude_min double precision YES",
+		"map_layers.id uuid NO",
+		"map_layers.map_id uuid NO",
+		"map_layers.name text NO",
+		"map_layers.position integer NO",
+		"map_layers.radar_height integer YES",
+		"map_layers.radar_image_path text YES",
+		"map_layers.radar_origin_x double precision YES",
+		"map_layers.radar_origin_y double precision YES",
+		"map_layers.radar_scale double precision YES",
+		"map_layers.radar_width integer YES",
+		"map_layers.slug text NO",
+		"maps.active boolean NO",
+		"maps.id uuid NO",
+		"maps.name text NO",
+		"maps.slug text NO",
+		"maps.sort_order integer NO",
 	}
+	slices.Sort(want)
 	if got := columns(t, pool); !slices.Equal(got, want) {
 		t.Errorf("schema mismatch\n got: %q\nwant: %q", got, want)
 	}
@@ -113,6 +133,11 @@ func mustExec(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) {
 func TestConstraints(t *testing.T) {
 	pool := migratedPool(t)
 	mustExec(t, pool, `INSERT INTO users (id, username, password_hash) VALUES ('00000000-0000-0000-0000-000000000001', 'alice', 'hash')`)
+	mustExec(t, pool, `INSERT INTO maps (id, slug, name) VALUES ('00000000-0000-0000-0000-0000000000a1', 'testmap', 'Test map')`)
+	mustExec(t, pool, `INSERT INTO map_layers (map_id, slug, name, position) VALUES ('00000000-0000-0000-0000-0000000000a1', 'main', 'Main', 1)`)
+
+	const layer = `INSERT INTO map_layers (map_id, slug, name, position, altitude_min, altitude_max, radar_image_path, radar_width, radar_height, radar_origin_x, radar_origin_y, radar_scale)
+		VALUES ('00000000-0000-0000-0000-0000000000a1', %s)`
 
 	tests := []struct {
 		name       string
@@ -169,6 +194,84 @@ func TestConstraints(t *testing.T) {
 			code:       "23514",
 		},
 		{
+			name:       "map slug is unique",
+			sql:        `INSERT INTO maps (slug, name) VALUES ('testmap', 'Again')`,
+			constraint: "maps_slug_key",
+			code:       "23505",
+		},
+		{
+			name:       "map slug has a format",
+			sql:        `INSERT INTO maps (slug, name) VALUES ('Bad Slug', 'Bad')`,
+			constraint: "maps_slug_format",
+			code:       "23514",
+		},
+		{
+			name:       "map name is not empty",
+			sql:        `INSERT INTO maps (slug, name) VALUES ('nameless', '')`,
+			constraint: "maps_name_not_empty",
+			code:       "23514",
+		},
+		{
+			name:       "layer slug is unique within a map",
+			sql:        fmt.Sprintf(layer, `'main', 'Again', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL`),
+			constraint: "map_layers_map_slug_key",
+			code:       "23505",
+		},
+		{
+			name:       "layer position is unique within a map",
+			sql:        fmt.Sprintf(layer, `'other', 'Other', 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL`),
+			constraint: "map_layers_map_position_key",
+			code:       "23505",
+		},
+		{
+			name:       "layer slug has a format",
+			sql:        fmt.Sprintf(layer, `'Bad Slug', 'Bad', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL`),
+			constraint: "map_layers_slug_format",
+			code:       "23514",
+		},
+		{
+			name:       "layer name is not empty",
+			sql:        fmt.Sprintf(layer, `'other', '', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL`),
+			constraint: "map_layers_name_not_empty",
+			code:       "23514",
+		},
+		{
+			name:       "layer altitude range must be ordered",
+			sql:        fmt.Sprintf(layer, `'other', 'Other', 2, 10, -10, NULL, NULL, NULL, NULL, NULL, NULL`),
+			constraint: "map_layers_altitude_order",
+			code:       "23514",
+		},
+		{
+			name:       "layer radar needs all of its columns",
+			sql:        fmt.Sprintf(layer, `'other', 'Other', 2, NULL, NULL, '/radar.webp', NULL, NULL, NULL, NULL, NULL`),
+			constraint: "map_layers_radar_complete",
+			code:       "23514",
+		},
+		{
+			name:       "layer radar columns must not be set without an image",
+			sql:        fmt.Sprintf(layer, `'other', 'Other', 2, NULL, NULL, NULL, 1024, 1024, 0, 0, 1`),
+			constraint: "map_layers_radar_complete",
+			code:       "23514",
+		},
+		{
+			name:       "layer radar scale must be positive",
+			sql:        fmt.Sprintf(layer, `'other', 'Other', 2, NULL, NULL, '/radar.webp', 1024, 1024, 0, 0, 0`),
+			constraint: "map_layers_radar_complete",
+			code:       "23514",
+		},
+		{
+			name:       "layer radar size must be positive",
+			sql:        fmt.Sprintf(layer, `'other', 'Other', 2, NULL, NULL, '/radar.webp', 0, 1024, 0, 0, 1`),
+			constraint: "map_layers_radar_complete",
+			code:       "23514",
+		},
+		{
+			name:       "layer map must exist",
+			sql:        `INSERT INTO map_layers (map_id, slug, name, position) VALUES ('00000000-0000-0000-0000-0000000000ff', 'main', 'Main', 1)`,
+			constraint: "map_layers_map_id_fkey",
+			code:       "23503",
+		},
+		{
 			name:       "session user must exist",
 			sql:        `INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ('t3', '00000000-0000-0000-0000-0000000000ff', now() + interval '1 day')`,
 			constraint: "sessions_user_id_fkey",
@@ -214,5 +317,21 @@ func TestDeletingAUserCleansUpItsData(t *testing.T) {
 	}
 	if createdBy != nil {
 		t.Errorf("invitation created_by after deleting the user = %q, want NULL", *createdBy)
+	}
+}
+
+func TestDeletingAMapDeletesItsLayers(t *testing.T) {
+	pool := migratedPool(t)
+	mustExec(t, pool, `INSERT INTO maps (id, slug, name) VALUES ('00000000-0000-0000-0000-0000000000a1', 'testmap', 'Test map')`)
+	mustExec(t, pool, `INSERT INTO map_layers (map_id, slug, name, position) VALUES ('00000000-0000-0000-0000-0000000000a1', 'main', 'Main', 1)`)
+
+	mustExec(t, pool, `DELETE FROM maps`)
+
+	var layers int
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM map_layers`).Scan(&layers); err != nil {
+		t.Fatal(err)
+	}
+	if layers != 0 {
+		t.Errorf("layers after deleting the map = %d, want 0", layers)
 	}
 }
