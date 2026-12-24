@@ -9,20 +9,28 @@ function backendUrl() {
 }
 
 /**
- * Returns the logged-in user, or sends the visitor to the login page.
- * This is the authoritative check; the proxy only does a quick cookie check.
- * It reads cookies, so callers must render it inside a <Suspense> boundary.
+ * An API client for the backend that sends the session of the visitor along, or
+ * sends the visitor to the login page when there is no session cookie. It reads
+ * cookies, so callers must render inside a <Suspense> boundary.
  */
-export async function getCurrentUser(fetchImpl?: typeof fetch) {
+export async function authenticatedClient(fetchImpl?: typeof fetch) {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) {
     redirect("/login");
   }
-
-  const client = createApiClient({ baseUrl: backendUrl(), fetch: fetchImpl });
-  const { data } = await client.GET("/auth/me", {
+  return {
+    client: createApiClient({ baseUrl: backendUrl(), fetch: fetchImpl }),
     headers: { cookie: `${SESSION_COOKIE}=${token}` },
-  });
+  };
+}
+
+/**
+ * Returns the logged-in user, or sends the visitor to the login page.
+ * This is the authoritative check; the proxy only does a quick cookie check.
+ */
+export async function getCurrentUser(fetchImpl?: typeof fetch) {
+  const { client, headers } = await authenticatedClient(fetchImpl);
+  const { data } = await client.GET("/auth/me", { headers });
   if (!data) {
     redirect("/login");
   }
