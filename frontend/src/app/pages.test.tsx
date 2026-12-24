@@ -2,6 +2,12 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/account", () => ({ Account: () => <p>account card</p> }));
+vi.mock("@/components/maps/map-list", () => ({
+  MapList: () => <p>map list</p>,
+}));
+vi.mock("@/components/maps/map-page-content", () => ({
+  MapPageContent: () => <p>map content</p>,
+}));
 vi.mock("@/components/auth/login-form", () => ({
   LoginForm: () => <p>login form</p>,
 }));
@@ -11,6 +17,8 @@ vi.mock("@/components/auth/register-form", () => ({
 
 import Home from "./page";
 import LoginPage from "./login/page";
+import MapsPage from "./maps/page";
+import MapPage from "./maps/[slug]/page";
 import RegisterPage from "./register/page";
 
 describe("pages", () => {
@@ -36,5 +44,25 @@ describe("pages", () => {
       "href",
       "/login",
     );
+  });
+
+  it("the maps page lists the maps", () => {
+    render(<MapsPage />);
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Maps" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("map list")).toBeInTheDocument();
+  });
+
+  it("the map page shows the content of the map", () => {
+    render(
+      <MapPage
+        params={Promise.resolve({ slug: "nuke" })}
+        searchParams={Promise.resolve({})}
+      />,
+    );
+
+    expect(screen.getByText("map content")).toBeInTheDocument();
   });
 });

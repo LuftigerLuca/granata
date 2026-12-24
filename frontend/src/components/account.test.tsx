@@ -18,6 +18,9 @@ describe("Account", () => {
     render(await Account());
 
     expect(screen.getByText("Signed in as alice")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Browse the maps" }),
+    ).toHaveAttribute("href", "/maps");
     expect(screen.getByRole("button", { name: "invite" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "logout" })).toBeInTheDocument();
   });
