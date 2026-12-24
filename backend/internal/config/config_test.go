@@ -14,18 +14,33 @@ func TestLoad(t *testing.T) {
 		wantErr bool
 	}{
 		{
-			name: "defaults the address",
+			name: "applies the defaults",
 			env:  map[string]string{"DATABASE_URL": "postgres://db"},
-			want: config.Config{Addr: ":8080", DatabaseURL: "postgres://db"},
+			want: config.Config{Addr: ":8080", DatabaseURL: "postgres://db", CookieSecure: true},
 		},
 		{
 			name: "uses the configured address",
 			env:  map[string]string{"DATABASE_URL": "postgres://db", "ADDR": "127.0.0.1:9000"},
-			want: config.Config{Addr: "127.0.0.1:9000", DatabaseURL: "postgres://db"},
+			want: config.Config{Addr: "127.0.0.1:9000", DatabaseURL: "postgres://db", CookieSecure: true},
+		},
+		{
+			name: "allows insecure cookies for local development",
+			env:  map[string]string{"DATABASE_URL": "postgres://db", "COOKIE_SECURE": "false"},
+			want: config.Config{Addr: ":8080", DatabaseURL: "postgres://db", CookieSecure: false},
+		},
+		{
+			name: "accepts an explicit secure cookie",
+			env:  map[string]string{"DATABASE_URL": "postgres://db", "COOKIE_SECURE": "true"},
+			want: config.Config{Addr: ":8080", DatabaseURL: "postgres://db", CookieSecure: true},
 		},
 		{
 			name:    "requires the database url",
 			env:     map[string]string{"ADDR": ":9000"},
+			wantErr: true,
+		},
+		{
+			name:    "rejects an invalid cookie setting",
+			env:     map[string]string{"DATABASE_URL": "postgres://db", "COOKIE_SECURE": "maybe"},
 			wantErr: true,
 		},
 	}

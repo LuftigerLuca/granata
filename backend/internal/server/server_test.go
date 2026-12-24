@@ -60,7 +60,7 @@ func TestHandler(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := server.New(fakePinger{err: tt.pingErr})
+			h := server.New(fakePinger{err: tt.pingErr}, &fakeAuth{}, server.Options{})
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tt.path, nil))
 
@@ -90,7 +90,7 @@ func TestServeShutsDownOnContextCancel(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- server.Serve(ctx, ln, server.New(fakePinger{})) }()
+	go func() { done <- server.Serve(ctx, ln, server.New(fakePinger{}, &fakeAuth{}, server.Options{})) }()
 
 	resp, err := http.Get("http://" + ln.Addr().String() + "/healthz")
 	if err != nil {
@@ -119,7 +119,7 @@ func TestServeReturnsListenerError(t *testing.T) {
 	}
 	_ = ln.Close()
 
-	if err := server.Serve(context.Background(), ln, server.New(fakePinger{})); err == nil {
+	if err := server.Serve(context.Background(), ln, server.New(fakePinger{}, &fakeAuth{}, server.Options{})); err == nil {
 		t.Error("Serve() on a closed listener = nil, want error")
 	}
 }

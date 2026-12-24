@@ -44,8 +44,201 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /auth/register:
+    post:
+      operationId: register
+      summary: Create an account with an invitation code
+      description: |
+        Consumes the invitation and logs the new user in (session cookie). The
+        invitation is only consumed if the registration succeeds, so a taken
+        username does not burn the code.
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: The account was created and the user is logged in.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetSessionCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Username or password do not meet the rules (`invalid_input`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The invitation code is unknown, expired or already used (`invalid_invitation`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The username is taken (`username_taken`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /auth/login:
+    post:
+      operationId: login
+      summary: Log in with username and password
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: The user is logged in.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetSessionCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Unknown user or wrong password (`invalid_credentials`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: End the session
+      description: Always succeeds, also without a valid session. The cookie is cleared.
+      tags: [auth]
+      parameters:
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "204":
+          description: The session is over.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetSessionCookie"
+  /auth/me:
+    get:
+      operationId: getCurrentUser
+      summary: The logged-in user
+      tags: [auth]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The logged-in user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /invitations:
+    post:
+      operationId: createInvitation
+      summary: Create an invitation code
+      description: The code is only returned here and cannot be retrieved later.
+      tags: [invitations]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "201":
+          description: The invitation was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invitation"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: granata_session
+  parameters:
+    SessionCookie:
+      name: granata_session
+      in: cookie
+      required: false
+      description: |
+        The session token. Optional in the contract so that a missing cookie is
+        answered with the `unauthenticated` error instead of a request error.
+      schema:
+        type: string
+  headers:
+    SetSessionCookie:
+      description: |
+        Sets or clears the `granata_session` cookie (HttpOnly, SameSite=Lax,
+        Secure unless disabled for local development).
+      schema:
+        type: string
   schemas:
+    User:
+      type: object
+      required: [id, username]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+          example: alice
+    RegisterRequest:
+      type: object
+      required: [username, password, invitationCode]
+      properties:
+        username:
+          type: string
+          description: 3 to 32 characters of a-z, 0-9 and underscore; case is ignored.
+          example: alice
+        password:
+          type: string
+          format: password
+          description: 12 to 128 characters.
+        invitationCode:
+          type: string
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+    Invitation:
+      type: object
+      required: [code, expiresAt]
+      properties:
+        code:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
     Status:
       type: object
       required: [status]
