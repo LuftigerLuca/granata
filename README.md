@@ -68,3 +68,5 @@ Early development. The repository skeleton (Go backend, Next.js frontend, Postgr
 Copyright (C) 2026 Luca Schumacher
 
 Granata is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only).
+
+The radar images of the maps are property of Valve Corporation. They are not part of this repository and not covered by its license; they are downloaded when the frontend is built (see [docs/radar-data.md](docs/radar-data.md)). Granata is not affiliated with or endorsed by Valve.
