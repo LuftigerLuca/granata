@@ -90,6 +90,8 @@ Decisions made while building the repository skeleton:
 - The `/api/*` rewrite target is evaluated at build time in Next.js, so it is the Docker build argument `BACKEND_URL` of the frontend image.
 - The Docker Compose file is `compose.yaml` in the repo root. It starts Postgres, the backend and the frontend.
 - `golangci-lint` is pinned to v2.16.0 in CI.
+- Migrations are `goose` SQL files in `backend/internal/db/migrations`, embedded into the binary and applied at backend startup. goose runs on `database/sql`, so the pgx pool is adapted with `pgx/v5/stdlib`; no other SQL driver is added.
+- Test databases: the tests of a Go package share one Postgres container (removed by the testcontainers reaper at process exit), and every test gets its own empty database in it.
 - The generation drift checks for the API client are added together with the OpenAPI ticket; `go generate ./...` already runs in CI and is a no-op until then.
 
 ## Open points
