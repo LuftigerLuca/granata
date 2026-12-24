@@ -5,6 +5,8 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
+# The radar images belong to Valve and are not part of the repository (docs/radar-data.md).
+RUN pnpm fetch:radars
 # The /api rewrite target is baked into the build.
 ARG BACKEND_URL=http://backend:8080
 ENV BACKEND_URL=$BACKEND_URL

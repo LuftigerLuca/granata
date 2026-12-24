@@ -14,7 +14,7 @@ export function uniqueUsername() {
  * command of the running backend container.
  */
 export function createInvitationCode() {
-  const repoRoot = path.resolve(__dirname, "..", "..");
+  const repoRoot = path.resolve(import.meta.dirname, "..", "..");
   return execFileSync(
     "docker",
     ["compose", "exec", "-T", "backend", "server", "invite"],

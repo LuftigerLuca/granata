@@ -69,33 +69,48 @@ func TestLayersAreOrderedByPosition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if nuke.Name != "Nuke" || len(nuke.Layers) != 2 || nuke.Layers[0].Slug != "upper" || nuke.Layers[1].Slug != "lower" {
-		t.Errorf("Nuke = %+v, want the layers upper and lower in that order", nuke)
-	}
-	if nuke.Layers[0].Radar != nil || nuke.Layers[0].AltitudeMin != nil || nuke.Layers[0].AltitudeMax != nil {
-		t.Errorf("seeded layer %+v has radar or altitude data that was never seeded", nuke.Layers[0])
+	if nuke.Name != "Nuke" || len(nuke.Layers) != 2 || nuke.Layers[0].Slug != "default" || nuke.Layers[1].Slug != "lower" {
+		t.Errorf("Nuke = %+v, want the layers default and lower in that order", nuke)
 	}
 }
 
-func TestRadarAndAltitudeAreReturnedWhenKnown(t *testing.T) {
-	pool := seededPool(t)
-	exec(t, pool, `UPDATE map_layers SET altitude_min = -500, altitude_max = 10,
-		radar_image_path = '/radar/nuke_lower.webp', radar_width = 1024, radar_height = 1024,
-		radar_origin_x = -3453, radar_origin_y = 2887, radar_scale = 7
-		WHERE slug = 'lower'`)
-	svc := maps.NewService(pool)
-
+func TestRadarAndAltitudeOfTheSeed(t *testing.T) {
+	svc := maps.NewService(seededPool(t))
 	nuke, err := svc.Get(context.Background(), "nuke")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	lower := nuke.Layers[1]
-	if lower.AltitudeMin == nil || *lower.AltitudeMin != -500 || lower.AltitudeMax == nil || *lower.AltitudeMax != 10 {
-		t.Errorf("altitude = %v..%v, want -500..10", lower.AltitudeMin, lower.AltitudeMax)
+	if lower.AltitudeMin == nil || *lower.AltitudeMin != -10000 || lower.AltitudeMax == nil || *lower.AltitudeMax != -495 {
+		t.Errorf("altitude = %v..%v, want -10000..-495", lower.AltitudeMin, lower.AltitudeMax)
 	}
-	want := maps.Radar{ImagePath: "/radar/nuke_lower.webp", Width: 1024, Height: 1024, OriginX: -3453, OriginY: 2887, Scale: 7}
+	want := maps.Radar{ImagePath: "/radar/nuke_lower.png", Width: 1024, Height: 1024, OriginX: -3453, OriginY: 2887, Scale: 7}
 	if lower.Radar == nil || *lower.Radar != want {
 		t.Errorf("radar = %+v, want %+v", lower.Radar, want)
+	}
+
+	mirage, err := svc.Get(context.Background(), "mirage")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if only := mirage.Layers[0]; only.AltitudeMin != nil || only.AltitudeMax != nil || only.Radar == nil {
+		t.Errorf("mirage layer = %+v, want a radar and no altitude range", only)
+	}
+}
+
+func TestALayerWithoutRadarHasNone(t *testing.T) {
+	pool := seededPool(t)
+	exec(t, pool, `INSERT INTO map_layers (map_id, slug, name, position)
+		SELECT id, 'cellar', 'Cellar', 2 FROM maps WHERE slug = 'mirage'`)
+	svc := maps.NewService(pool)
+
+	mirage, err := svc.Get(context.Background(), "mirage")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(mirage.Layers) != 2 || mirage.Layers[1].Slug != "cellar" || mirage.Layers[1].Radar != nil {
+		t.Errorf("mirage = %+v, want the cellar layer without a radar", mirage)
 	}
 }
 

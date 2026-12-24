@@ -13,3 +13,6 @@ frontend/next-env.d.ts
 .env
 .env.local
 .DS_Store
+
+# Radar images belong to Valve and are fetched at build time (docs/radar-data.md)
+frontend/public/radar/
