@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/LuftigerLuca/granata/backend/internal/app"
 	"github.com/LuftigerLuca/granata/backend/internal/testutil"
 )
@@ -75,6 +77,24 @@ func TestRunFailsWithoutDatabase(t *testing.T) {
 	defer cancel()
 	if err := app.Run(ctx, env, discardLogger()); err == nil {
 		t.Error("Run() with unreachable database = nil, want error")
+	}
+}
+
+func TestRunFailsWhenMigrationsFail(t *testing.T) {
+	url := testutil.StartPostgres(t)
+
+	// A foreign table with the name of a migrated table makes the migration fail.
+	conn, err := pgx.Connect(context.Background(), url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(context.Background(), "CREATE TABLE users (id int)"); err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.Close(context.Background())
+
+	if err := app.Run(context.Background(), envFrom(map[string]string{"DATABASE_URL": url}), discardLogger()); err == nil {
+		t.Error("Run() with failing migrations = nil, want error")
 	}
 }
 
