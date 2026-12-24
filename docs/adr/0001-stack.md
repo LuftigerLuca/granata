@@ -1,6 +1,6 @@
 # ADR 0001: Tech stack, test stack and conventions
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-24
 
 ## Context
