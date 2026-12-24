@@ -138,10 +138,12 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
 
+      # Random per run; GITHUB_ENV applies from the next step on.
+      - name: Generate a database password
+        run: echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+
       - name: Start the stack
-        run: |
-          echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
-          docker compose up -d --build --wait
+        run: docker compose up -d --build --wait
 
       - name: Install Playwright
         working-directory: frontend
