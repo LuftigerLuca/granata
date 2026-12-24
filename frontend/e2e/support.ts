@@ -1,0 +1,37 @@
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { expect, type Page } from "@playwright/test";
+
+export const PASSWORD = "a perfectly fine password";
+
+/** A username that cannot collide with earlier test runs. */
+export function uniqueUsername() {
+  return `user_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/**
+ * Creates the first invitation the way an operator does it: with the `invite`
+ * command of the running backend container.
+ */
+export function createInvitationCode() {
+  const repoRoot = path.resolve(__dirname, "..", "..");
+  return execFileSync(
+    "docker",
+    ["compose", "exec", "-T", "backend", "server", "invite"],
+    { cwd: repoRoot, encoding: "utf8" },
+  ).trim();
+}
+
+export async function register(page: Page, username: string, code: string) {
+  await page.goto("/register");
+  await page.getByLabel("Invitation code").fill(code);
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText(`Signed in as ${username}`)).toBeVisible();
+}
+
+/** The error message of a form. Next.js has its own, empty role="alert" announcer, so match by text. */
+export function formError(page: Page, text: string) {
+  return page.getByRole("alert").filter({ hasText: text });
+}
