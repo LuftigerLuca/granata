@@ -79,6 +79,19 @@ No map library. The map component is built on SVG and pointer events inside the 
 - The same-origin proxy keeps authentication simple and secure, at the cost of one extra hop.
 - Statement-only backend coverage is weaker than the frontend gate. If branch coverage turns out to matter, a Go branch coverage tool would need an ADR.
 
+## Amendments
+
+Decisions made while building the repository skeleton:
+
+- `yaml` is a frontend dev dependency so that `vitest.config.ts` can read the shared `coverage-exclusions.yml`.
+- `frontend/src/components/ui/**` (shadcn base components) is the first frontend coverage exclusion and `cmd/server/main.go` and `internal/testutil/` the first backend ones, each with a reason in `coverage-exclusions.yml`.
+- The shadcn components import `cn` from the `cn` package, which shadcn maintains (`shadcn-ui/cn`) as the replacement for `clsx` plus `tailwind-merge`.
+- Node 26 is pinned in `frontend/.nvmrc`. Corepack is not shipped with this Node version, so pnpm is installed explicitly (`npm install --global pnpm@<version from packageManager>`) in the Dockerfile.
+- The `/api/*` rewrite target is evaluated at build time in Next.js, so it is the Docker build argument `BACKEND_URL` of the frontend image.
+- The Docker Compose file is `compose.yaml` in the repo root. It starts Postgres, the backend and the frontend.
+- `golangci-lint` is pinned to v2.16.0 in CI.
+- The generation drift checks for the API client are added together with the OpenAPI ticket; `go generate ./...` already runs in CI and is a no-op until then.
+
 ## Open points
 
 - Image processing for screenshot normalization (WebP encoding is not in the Go standard library): decided in the media upload ticket.
