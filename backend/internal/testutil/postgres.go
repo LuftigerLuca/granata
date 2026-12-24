@@ -3,6 +3,8 @@ package testutil
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"testing"
 
 	"github.com/testcontainers/testcontainers-go"
@@ -17,10 +19,15 @@ func StartPostgres(t *testing.T) string {
 	t.Helper()
 	ctx := context.Background()
 
+	raw := make([]byte, 16)
+	if _, err := rand.Read(raw); err != nil {
+		t.Fatalf("generate password: %v", err)
+	}
+
 	ctr, err := postgres.Run(ctx, postgresImage,
 		postgres.WithDatabase("granata"),
 		postgres.WithUsername("granata"),
-		postgres.WithPassword("granata"),
+		postgres.WithPassword(hex.EncodeToString(raw)),
 		postgres.BasicWaitStrategies(),
 	)
 	testcontainers.CleanupContainer(t, ctr)

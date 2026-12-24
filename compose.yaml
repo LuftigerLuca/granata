@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: granata
       POSTGRES_USER: granata
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-granata}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env and set POSTGRES_PASSWORD}
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -16,7 +16,7 @@ services:
   backend:
     build: ./backend
     environment:
-      DATABASE_URL: postgres://granata:${POSTGRES_PASSWORD:-granata}@db:5432/granata?sslmode=disable
+      DATABASE_URL: postgres://granata:${POSTGRES_PASSWORD:?copy .env.example to .env and set POSTGRES_PASSWORD}@db:5432/granata?sslmode=disable
       ADDR: ":8080"
     ports:
       - "8080:8080"

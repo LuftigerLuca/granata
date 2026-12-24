@@ -31,6 +31,7 @@ The concrete libraries (HTTP layer, query tooling, migrations, OpenAPI tooling) 
 Prerequisites: Go, Node (see `frontend/.nvmrc`), pnpm, Docker.
 
 ```sh
+cp .env.example .env                  # once, then set POSTGRES_PASSWORD (e.g. openssl rand -hex 16)
 docker compose up -d --build --wait   # Postgres, backend (:8080), frontend (:3000)
 docker compose down -v                # stop and remove volumes
 ```
