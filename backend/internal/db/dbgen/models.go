@@ -19,6 +19,30 @@ type Invitation struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type Map struct {
+	ID        uuid.UUID
+	Slug      string
+	Name      string
+	SortOrder int32
+	Active    bool
+}
+
+type MapLayer struct {
+	ID             uuid.UUID
+	MapID          uuid.UUID
+	Slug           string
+	Name           string
+	Position       int32
+	AltitudeMin    pgtype.Float8
+	AltitudeMax    pgtype.Float8
+	RadarImagePath pgtype.Text
+	RadarWidth     pgtype.Int4
+	RadarHeight    pgtype.Int4
+	RadarOriginX   pgtype.Float8
+	RadarOriginY   pgtype.Float8
+	RadarScale     pgtype.Float8
+}
+
 type Session struct {
 	ID        uuid.UUID
 	TokenHash string

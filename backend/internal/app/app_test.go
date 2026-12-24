@@ -123,6 +123,34 @@ func TestRunFailsWhenMigrationsFail(t *testing.T) {
 	}
 }
 
+func TestRunFailsWhenSeedingFails(t *testing.T) {
+	ctx := context.Background()
+	url := testutil.StartPostgres(t)
+	env := envFrom(map[string]string{"DATABASE_URL": url})
+
+	// Migrate once (Invite does that), then make every insert into maps fail.
+	if err := app.Invite(ctx, env, io.Discard, discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	for _, stmt := range []string{
+		`CREATE FUNCTION refuse_maps() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$`,
+		`CREATE TRIGGER refuse BEFORE INSERT OR UPDATE ON maps FOR EACH ROW EXECUTE FUNCTION refuse_maps()`,
+	} {
+		if _, err := conn.Exec(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := app.Run(ctx, env, discardLogger()); err == nil {
+		t.Error("Run() with a failing seed = nil, want error")
+	}
+}
+
 func TestRunFailsOnInvalidAddress(t *testing.T) {
 	env := envFrom(map[string]string{"DATABASE_URL": testutil.StartPostgres(t), "ADDR": "not-an-address"})
 	if err := app.Run(context.Background(), env, discardLogger()); err == nil {

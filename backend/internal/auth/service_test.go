@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/LuftigerLuca/granata/backend/internal/db"
@@ -263,85 +261,7 @@ func TestCreateInvitation(t *testing.T) {
 
 // --- failure paths -----------------------------------------------------------
 
-var errInjected = errors.New("injected failure")
-
-// faultDB fails the failAt-th database operation (statements, Begin, Commit).
-type faultDB struct {
-	DB
-	failAt int
-	calls  int
-}
-
-func (f *faultDB) fail() bool {
-	f.calls++
-	return f.calls == f.failAt
-}
-
-func (f *faultDB) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
-	if f.fail() {
-		return pgconn.CommandTag{}, errInjected
-	}
-	return f.DB.Exec(ctx, sql, args...)
-}
-
-func (f *faultDB) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
-	if f.fail() {
-		return nil, errInjected
-	}
-	return f.DB.Query(ctx, sql, args...)
-}
-
-func (f *faultDB) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
-	if f.fail() {
-		return errRow{}
-	}
-	return f.DB.QueryRow(ctx, sql, args...)
-}
-
-func (f *faultDB) Begin(ctx context.Context) (pgx.Tx, error) {
-	if f.fail() {
-		return nil, errInjected
-	}
-	tx, err := f.DB.Begin(ctx)
-	return &faultTx{Tx: tx, db: f}, err
-}
-
-type errRow struct{}
-
-func (errRow) Scan(...any) error { return errInjected }
-
-type faultTx struct {
-	pgx.Tx
-	db *faultDB
-}
-
-func (t *faultTx) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
-	if t.db.fail() {
-		return pgconn.CommandTag{}, errInjected
-	}
-	return t.Tx.Exec(ctx, sql, args...)
-}
-
-func (t *faultTx) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
-	if t.db.fail() {
-		return nil, errInjected
-	}
-	return t.Tx.Query(ctx, sql, args...)
-}
-
-func (t *faultTx) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
-	if t.db.fail() {
-		return errRow{}
-	}
-	return t.Tx.QueryRow(ctx, sql, args...)
-}
-
-func (t *faultTx) Commit(ctx context.Context) error {
-	if t.db.fail() {
-		return errInjected
-	}
-	return t.Tx.Commit(ctx)
-}
+var errInjected = testutil.ErrInjected
 
 // failingReader fails its failAt-th read, to simulate missing entropy.
 type failingReader struct {
@@ -358,25 +278,10 @@ func (r *failingReader) Read(p []byte) (int, error) {
 
 var randReaderOriginal = randReader
 
-// sweep runs op with a fault injected at every database operation in turn and
-// requires that each injected fault surfaces as an error. It ends with the first
-// run in which no fault was triggered, which must succeed.
+// sweep runs op on a service whose database fails at every operation in turn.
 func sweep(t *testing.T, pool *pgxpool.Pool, op func(*Service) error) {
 	t.Helper()
-	for n := 1; n < 100; n++ {
-		f := &faultDB{DB: pool, failAt: n}
-		err := op(NewService(f))
-		if f.calls < n {
-			if err != nil {
-				t.Fatalf("without an injected fault the operation failed: %v", err)
-			}
-			return
-		}
-		if err == nil {
-			t.Fatalf("a failure of database operation %d was swallowed", n)
-		}
-	}
-	t.Fatal("the operation never completed")
+	testutil.SweepDBFaults(t, pool, func(db *testutil.FaultDB) error { return op(NewService(db)) })
 }
 
 // sweepEntropy does the same for failing random number reads.

@@ -15,6 +15,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
 	"github.com/LuftigerLuca/granata/backend/internal/config"
 	"github.com/LuftigerLuca/granata/backend/internal/db"
+	"github.com/LuftigerLuca/granata/backend/internal/maps"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
 )
 
@@ -45,7 +46,7 @@ func Run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 	}
 
 	log.Info("listening", "addr", ln.Addr().String())
-	handler := server.New(pool, auth.NewService(pool), server.Options{CookieSecure: cfg.CookieSecure})
+	handler := server.New(pool, auth.NewService(pool), maps.NewService(pool), server.Options{CookieSecure: cfg.CookieSecure})
 	return server.Serve(ctx, ln, handler)
 }
 
@@ -67,7 +68,7 @@ func Invite(ctx context.Context, getenv func(string) string, stdout io.Writer, l
 	return err
 }
 
-// open reads the configuration and connects to an up to date database.
+// open reads the configuration and connects to a migrated and seeded database.
 func open(ctx context.Context, getenv func(string) string) (config.Config, *pgxpool.Pool, error) {
 	cfg, err := config.Load(getenv)
 	if err != nil {
@@ -78,6 +79,10 @@ func open(ctx context.Context, getenv func(string) string) (config.Config, *pgxp
 		return config.Config{}, nil, err
 	}
 	if err := db.Migrate(ctx, pool); err != nil {
+		pool.Close()
+		return config.Config{}, nil, err
+	}
+	if err := db.Seed(ctx, pool); err != nil {
 		pool.Close()
 		return config.Config{}, nil, err
 	}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/LuftigerLuca/granata/backend/internal/api"
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
+	"github.com/LuftigerLuca/granata/backend/internal/maps"
 )
 
 const (
@@ -36,6 +37,12 @@ type Auth interface {
 	CreateInvitation(ctx context.Context, createdBy uuid.NullUUID) (auth.Invitation, error)
 }
 
+// Maps is what the handlers need from the map service.
+type Maps interface {
+	List(ctx context.Context) ([]maps.Map, error)
+	Get(ctx context.Context, slug string) (maps.Map, error)
+}
+
 // Options configures the handler.
 type Options struct {
 	// CookieSecure marks the session cookie as Secure.
@@ -44,8 +51,8 @@ type Options struct {
 
 // New returns the HTTP handler of the backend. The routes and the shape of
 // every response are defined by api/openapi.yaml.
-func New(db Pinger, authSvc Auth, opts Options) http.Handler {
-	return newHandler(service{db: db, auth: authSvc, cookieSecure: opts.CookieSecure})
+func New(db Pinger, authSvc Auth, mapsSvc Maps, opts Options) http.Handler {
+	return newHandler(service{db: db, auth: authSvc, maps: mapsSvc, cookieSecure: opts.CookieSecure})
 }
 
 func newHandler(si api.StrictServerInterface) http.Handler {
@@ -60,6 +67,7 @@ func newHandler(si api.StrictServerInterface) http.Handler {
 type service struct {
 	db           Pinger
 	auth         Auth
+	maps         Maps
 	cookieSecure bool
 }
 
@@ -140,6 +148,43 @@ func (s service) CreateInvitation(ctx context.Context, request api.CreateInvitat
 	return api.CreateInvitation201JSONResponse{Code: invitation.Code, ExpiresAt: invitation.ExpiresAt}, nil
 }
 
+func (s service) ListMaps(ctx context.Context, request api.ListMapsRequestObject) (api.ListMapsResponseObject, error) {
+	_, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.ListMaps401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	list, err := s.maps.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	body := make(api.ListMaps200JSONResponse, 0, len(list))
+	for _, m := range list {
+		body = append(body, toAPIMap(m))
+	}
+	return body, nil
+}
+
+func (s service) GetMap(ctx context.Context, request api.GetMapRequestObject) (api.GetMapResponseObject, error) {
+	_, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.GetMap401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	m, err := s.maps.Get(ctx, request.Slug)
+	switch {
+	case errors.Is(err, maps.ErrNotFound):
+		return api.GetMap404JSONResponse{Code: "not_found", Message: "There is no map with this name."}, nil
+	case err != nil:
+		return nil, err
+	}
+	return api.GetMap200JSONResponse(toAPIMap(m)), nil
+}
+
 // authenticate resolves the session cookie to a user.
 func (s service) authenticate(ctx context.Context, token *api.SessionCookie) (auth.User, error) {
 	if token == nil {
@@ -172,6 +217,32 @@ func (s service) clearedCookie() string {
 		Secure:   s.cookieSecure,
 		SameSite: http.SameSiteLaxMode,
 	}).String()
+}
+
+func toAPIMap(m maps.Map) api.Map {
+	layers := make([]api.MapLayer, 0, len(m.Layers))
+	for _, l := range m.Layers {
+		layer := api.MapLayer{
+			Id:          l.ID,
+			Slug:        l.Slug,
+			Name:        l.Name,
+			Position:    l.Position,
+			AltitudeMin: l.AltitudeMin,
+			AltitudeMax: l.AltitudeMax,
+		}
+		if r := l.Radar; r != nil {
+			layer.Radar = &api.Radar{
+				ImagePath: r.ImagePath,
+				Width:     r.Width,
+				Height:    r.Height,
+				OriginX:   r.OriginX,
+				OriginY:   r.OriginY,
+				Scale:     r.Scale,
+			}
+		}
+		layers = append(layers, layer)
+	}
+	return api.Map{Id: m.ID, Slug: m.Slug, Name: m.Name, Layers: layers}
 }
 
 func toAPIUser(u auth.User) api.User {

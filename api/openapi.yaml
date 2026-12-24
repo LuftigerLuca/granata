@@ -173,6 +173,65 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /maps:
+    get:
+      operationId: listMaps
+      summary: The map pool
+      description: The active maps in display order, each with its layers.
+      tags: [maps]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The active maps.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Map"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /maps/{slug}:
+    get:
+      operationId: getMap
+      summary: One map with its layers
+      tags: [maps]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          description: The slug of the map, e.g. `mirage`.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The map.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Map"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no active map with this slug (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     sessionCookie:
@@ -197,6 +256,79 @@ components:
       schema:
         type: string
   schemas:
+    Map:
+      type: object
+      required: [id, slug, name, layers]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          example: mirage
+        name:
+          type: string
+          example: Mirage
+        layers:
+          type: array
+          description: The levels of the map in display order. Most maps have one.
+          items:
+            $ref: "#/components/schemas/MapLayer"
+    MapLayer:
+      type: object
+      required: [id, slug, name, position]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          example: default
+        name:
+          type: string
+          example: Default
+        position:
+          type: integer
+          description: Display order within the map, starting at 1.
+        altitudeMin:
+          type: number
+          format: double
+          description: Lower bound of the game altitude (z) this layer covers. Absent if unbounded or not known yet.
+        altitudeMax:
+          type: number
+          format: double
+          description: Upper bound of the game altitude (z) this layer covers. Absent if unbounded or not known yet.
+        radar:
+          $ref: "#/components/schemas/Radar"
+    Radar:
+      description: |
+        The radar image of a layer. A game position (x, y) maps to the image pixel
+        `((x - originX) / scale, (originY - y) / scale)`. Absent until the radar of
+        the layer is known.
+      type: object
+      required: [imagePath, width, height, originX, originY, scale]
+      properties:
+        imagePath:
+          type: string
+          example: /radar/mirage.webp
+        width:
+          type: integer
+          description: Width of the image in pixels.
+        height:
+          type: integer
+          description: Height of the image in pixels.
+        originX:
+          type: number
+          format: double
+          description: Game x coordinate of the left edge of the image.
+        originY:
+          type: number
+          format: double
+          description: Game y coordinate of the top edge of the image.
+        scale:
+          type: number
+          format: double
+          description: Game units per image pixel.
     User:
       type: object
       required: [id, username]
