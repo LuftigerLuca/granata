@@ -18,7 +18,7 @@ func main() {
 	defer stop()
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	if err := app.Run(ctx, os.Getenv, log); err != nil {
+	if err := app.Execute(ctx, os.Args[1:], os.Getenv, os.Stdout, log); err != nil {
 		log.Error("backend stopped", "error", err)
 		stop()
 		os.Exit(1)

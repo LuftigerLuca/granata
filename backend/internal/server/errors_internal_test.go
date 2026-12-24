@@ -11,14 +11,11 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/api"
 )
 
-// failingService makes every operation fail unexpectedly.
-type failingService struct{}
+// failingService makes the health operation fail unexpectedly. The other
+// operations are not needed here and stay nil.
+type failingService struct{ api.StrictServerInterface }
 
 func (failingService) GetHealth(context.Context, api.GetHealthRequestObject) (api.GetHealthResponseObject, error) {
-	return nil, errors.New("boom")
-}
-
-func (failingService) GetReadiness(context.Context, api.GetReadinessRequestObject) (api.GetReadinessResponseObject, error) {
 	return nil, errors.New("boom")
 }
 

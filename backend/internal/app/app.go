@@ -3,30 +3,41 @@ package app
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"log/slog"
 	"net"
+	"strings"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/LuftigerLuca/granata/backend/internal/auth"
 	"github.com/LuftigerLuca/granata/backend/internal/config"
 	"github.com/LuftigerLuca/granata/backend/internal/db"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
 )
 
+// Execute runs the command given on the command line: no argument starts the
+// server, "invite" prints a new invitation code.
+func Execute(ctx context.Context, args []string, getenv func(string) string, stdout io.Writer, log *slog.Logger) error {
+	switch {
+	case len(args) == 0:
+		return Run(ctx, getenv, log)
+	case len(args) == 1 && args[0] == "invite":
+		return Invite(ctx, getenv, stdout, log)
+	default:
+		return fmt.Errorf("unknown command %q (usage: server [invite])", strings.Join(args, " "))
+	}
+}
+
 // Run starts the backend and blocks until ctx is cancelled or a fatal error occurs.
 func Run(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
-	cfg, err := config.Load(getenv)
-	if err != nil {
-		return err
-	}
-
-	pool, err := db.Connect(ctx, cfg.DatabaseURL)
+	cfg, pool, err := open(ctx, getenv)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
-
-	if err := db.Migrate(ctx, pool); err != nil {
-		return err
-	}
 
 	ln, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
@@ -34,5 +45,41 @@ func Run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 	}
 
 	log.Info("listening", "addr", ln.Addr().String())
-	return server.Serve(ctx, ln, server.New(pool))
+	handler := server.New(pool, auth.NewService(pool), server.Options{CookieSecure: cfg.CookieSecure})
+	return server.Serve(ctx, ln, handler)
+}
+
+// Invite creates an invitation without an inviting user and prints its code.
+// It is how the first account of a fresh installation is created.
+func Invite(ctx context.Context, getenv func(string) string, stdout io.Writer, log *slog.Logger) error {
+	_, pool, err := open(ctx, getenv)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	invitation, err := auth.NewService(pool).CreateInvitation(ctx, uuid.NullUUID{})
+	if err != nil {
+		return err
+	}
+	log.Info("invitation created", "expires_at", invitation.ExpiresAt)
+	_, err = fmt.Fprintln(stdout, invitation.Code)
+	return err
+}
+
+// open reads the configuration and connects to an up to date database.
+func open(ctx context.Context, getenv func(string) string) (config.Config, *pgxpool.Pool, error) {
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		return config.Config{}, nil, err
+	}
+	pool, err := db.Connect(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return config.Config{}, nil, err
+	}
+	if err := db.Migrate(ctx, pool); err != nil {
+		pool.Close()
+		return config.Config{}, nil, err
+	}
+	return cfg, pool, nil
 }
