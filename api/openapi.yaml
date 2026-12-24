@@ -1,0 +1,69 @@
+openapi: 3.0.3
+info:
+  title: Granata API
+  version: 0.1.0
+  description: |
+    HTTP contract between the Go backend and the Next.js frontend. This file is
+    the source of truth: the Go server interface and the TypeScript client are
+    generated from it, and CI fails when the generated code is out of date.
+
+    The browser reaches the API through the Next.js proxy under `/api`
+    (`/api/healthz` is `/healthz` on the backend).
+servers:
+  - url: /api
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      summary: Liveness probe
+      description: Reports that the process is up. It does not check dependencies.
+      tags: [system]
+      responses:
+        "200":
+          description: The process is up.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /readyz:
+    get:
+      operationId: getReadiness
+      summary: Readiness probe
+      description: Reports that the backend can serve requests, which includes a reachable database.
+      tags: [system]
+      responses:
+        "200":
+          description: The backend is ready.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+        "503":
+          description: A dependency is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  schemas:
+    Status:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    Error:
+      description: |
+        Every error response of the API has this shape. `code` is a stable,
+        machine-readable identifier in snake_case; `message` is meant for humans
+        and may change.
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: database_unavailable
+        message:
+          type: string
+          example: The database is not reachable.

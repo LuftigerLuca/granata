@@ -3,9 +3,12 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"net"
 	"net/http"
 	"time"
+
+	"github.com/LuftigerLuca/granata/backend/internal/api"
 )
 
 const (
@@ -18,23 +21,50 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-// New returns the HTTP handler of the backend.
-//
-// GET /healthz reports that the process is up.
-// GET /readyz reports that the database is reachable.
+// New returns the HTTP handler of the backend. The routes and the shape of
+// every response are defined by api/openapi.yaml.
 func New(db Pinger) http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte("ok"))
+	return newHandler(service{db: db})
+}
+
+func newHandler(si api.StrictServerInterface) http.Handler {
+	strict := api.NewStrictHandlerWithOptions(si, nil, api.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc:  requestError,
+		ResponseErrorHandlerFunc: responseError,
 	})
-	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
-		if err := db.Ping(r.Context()); err != nil {
-			http.Error(w, "database unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		_, _ = w.Write([]byte("ok"))
-	})
-	return mux
+	return api.HandlerFromMux(strict, http.NewServeMux())
+}
+
+// service implements the operations of the API.
+type service struct {
+	db Pinger
+}
+
+func (service) GetHealth(context.Context, api.GetHealthRequestObject) (api.GetHealthResponseObject, error) {
+	return api.GetHealth200JSONResponse{Status: api.Ok}, nil
+}
+
+func (s service) GetReadiness(ctx context.Context, _ api.GetReadinessRequestObject) (api.GetReadinessResponseObject, error) {
+	if err := s.db.Ping(ctx); err != nil {
+		return api.GetReadiness503JSONResponse{Code: "database_unavailable", Message: "The database is not reachable."}, nil
+	}
+	return api.GetReadiness200JSONResponse{Status: api.Ok}, nil
+}
+
+// requestError answers requests the generated code could not parse.
+func requestError(w http.ResponseWriter, _ *http.Request, _ error) {
+	writeError(w, http.StatusBadRequest, "invalid_request", "The request is malformed.")
+}
+
+// responseError answers when an operation failed unexpectedly.
+func responseError(w http.ResponseWriter, _ *http.Request, _ error) {
+	writeError(w, http.StatusInternalServerError, "internal_error", "Something went wrong.")
+}
+
+func writeError(w http.ResponseWriter, status int, code, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(api.Error{Code: code, Message: message})
 }
 
 // Serve serves h on ln until ctx is cancelled, then shuts down gracefully.

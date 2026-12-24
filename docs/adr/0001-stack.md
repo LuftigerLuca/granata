@@ -92,7 +92,12 @@ Decisions made while building the repository skeleton:
 - `golangci-lint` is pinned to v2.16.0 in CI.
 - Migrations are `goose` SQL files in `backend/internal/db/migrations`, embedded into the binary and applied at backend startup. goose runs on `database/sql`, so the pgx pool is adapted with `pgx/v5/stdlib`; no other SQL driver is added.
 - Test databases: the tests of a Go package share one Postgres container (removed by the testcontainers reaper at process exit), and every test gets its own empty database in it.
-- The generation drift checks for the API client are added together with the OpenAPI ticket; `go generate ./...` already runs in CI and is a no-op until then.
+- The HTTP contract is `api/openapi.yaml` (OpenAPI 3.0.3). `oapi-codegen` is pinned as a Go tool in `backend/go.mod` (`go tool oapi-codegen`), so `go generate ./...` needs no global install. The Go server interface lands in `backend/internal/api/api.gen.go` and the TypeScript types in `frontend/src/lib/api/schema.d.ts` (`pnpm generate:api`). Both are committed, and CI fails when regenerating changes or adds a file.
+- Handlers implement the generated strict server interface; they never register routes by hand. Contract tests validate every response against the specification with `kin-openapi` (already a dependency of `oapi-codegen`, now also used directly in tests) and fail when the spec declares an operation the handler does not serve.
+- Every error response has the shape `{code, message}` (`Error` schema): `code` is a stable snake_case identifier, `message` is for humans. Unexpected failures and malformed requests answer with the same shape (`internal_error`, `invalid_request`).
+- The probes answer with JSON (`{"status": "ok"}`) instead of plain text.
+- The generated Go file is a coverage exclusion; the generated TypeScript file is only types and has no runtime code.
+- CI runs on `main` are never cancelled; only superseded pull request runs are.
 
 ## Open points
 

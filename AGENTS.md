@@ -36,9 +36,12 @@ docker compose up -d --build --wait   # Postgres, backend (:8080), frontend (:30
 docker compose down -v                # stop and remove volumes
 ```
 
+API contract: `api/openapi.yaml` is the source of truth. Change it first, then regenerate (`go generate ./...` in `backend/`, `pnpm generate:api` in `frontend/`) and commit the generated files. CI fails when they are out of date.
+
 Backend (`backend/`; the tests start Postgres through Testcontainers and need Docker):
 
 ```sh
+go generate ./...
 go test -race -covermode=atomic -coverpkg=./... -coverprofile=cover.out ./...
 go vet ./... && gofmt -l .
 ```

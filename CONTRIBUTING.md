@@ -46,11 +46,13 @@ docker compose up -d --build --wait
 
 # backend
 cd backend
+go generate ./...   # after changing api/openapi.yaml
 go test -race -covermode=atomic -coverpkg=./... -coverprofile=cover.out ./...
 
 # frontend
 cd frontend
 pnpm install
+pnpm generate:api   # after changing api/openapi.yaml
 pnpm lint && pnpm format:check && pnpm typecheck
 pnpm test:coverage
 pnpm test:e2e   # against the running stack

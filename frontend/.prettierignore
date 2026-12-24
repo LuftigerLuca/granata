@@ -7,3 +7,5 @@ pnpm-lock.yaml
 next-env.d.ts
 # shadcn components are maintained upstream
 src/components/ui
+# generated from api/openapi.yaml
+src/lib/api/schema.d.ts
