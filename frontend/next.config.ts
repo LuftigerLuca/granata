@@ -6,6 +6,8 @@ const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8080";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // The production build does not type-check the tests, see tsconfig.build.json.
+  typescript: { tsconfigPath: "tsconfig.build.json" },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

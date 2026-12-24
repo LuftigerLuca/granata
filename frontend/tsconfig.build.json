@@ -1,0 +1,8 @@
+{
+  // Used by `next build` (see next.config.ts). The tests are not part of the
+  // production build, and some of them read files outside this directory, which
+  // the Docker build context does not contain. `pnpm typecheck` still checks them
+  // with tsconfig.json.
+  "extends": "./tsconfig.json",
+  "exclude": ["node_modules", "**/*.test.ts", "**/*.test.tsx"]
+}
