@@ -1,8 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-test("home page renders", async ({ page }) => {
+test("visitors without a session are sent to the login page", async ({
+  page,
+}) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Granata" })).toBeVisible();
+
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByText("Log in to your account.")).toBeVisible();
 });
 
 test("backend is reachable through the /api proxy", async ({ request }) => {
