@@ -98,6 +98,13 @@ Decisions made while building the repository skeleton:
 - The probes answer with JSON (`{"status": "ok"}`) instead of plain text.
 - The generated Go file is a coverage exclusion; the generated TypeScript file is only types and has no runtime code.
 - CI runs on `main` are never cancelled; only superseded pull request runs are.
+- Queries are written in SQL under `backend/internal/db/queries` and turned into typed Go by `sqlc` (pinned as a Go tool, `sqlc.yaml` in `backend/`, output `internal/db/dbgen`, committed and checked for drift in CI). UUID columns map to `github.com/google/uuid`, which `oapi-codegen` already depends on.
+- Passwords are hashed with Argon2id (`golang.org/x/crypto/argon2`, 19 MiB, 2 iterations, 1 lane, 16 byte salt) in the PHC string format. Usernames are 3 to 32 characters of `a-z`, `0-9` and `_` (case is ignored); passwords are 12 to 128 characters.
+- Sessions and invitation codes are 256-bit random secrets. Only their SHA-256 hash is stored, so a database leak does not expose them. Sessions last 30 days, invitations 7 days. The session cookie `granata_session` is `HttpOnly`, `SameSite=Lax`, `Path=/` and `Secure`; `COOKIE_SECURE=false` turns `Secure` off for local HTTP development only (the Compose stack does that).
+- CSRF: state changing endpoints only accept JSON, the cookie is `SameSite=Lax` and the API is same-origin behind the Next.js proxy, so no separate CSRF token is used.
+- Registration consumes the invitation in the same transaction that creates the user; a taken username or any other failure leaves the invitation usable. A login for an unknown user verifies a dummy hash so that timing does not reveal which usernames exist.
+- The first invitation of a fresh installation is created from the command line: `server invite` prints a code (`docker compose exec backend server invite`). Rate limiting of login attempts is not part of this step.
+- Tests inject a failure at every database operation and every random read in turn (fault injection sweep), which is how the error paths of the auth service are covered without mocks of the database.
 
 ## Open points
 

@@ -59,4 +59,6 @@ pnpm test:coverage
 pnpm test:e2e   # against the running stack
 ```
 
+Registration needs an invitation code. The first one is created from the command line: `docker compose exec -T backend server invite`. Logged-in users create further codes through the API.
+
 The frontend reaches the backend through the `/api/*` proxy of the Next.js server, e.g. `http://localhost:3000/api/readyz`.

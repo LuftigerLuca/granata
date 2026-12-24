@@ -7,12 +7,14 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers/legacy"
 
+	"github.com/LuftigerLuca/granata/backend/internal/auth"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
 )
 
@@ -32,8 +34,9 @@ func loadSpec(t *testing.T) *openapi3.T {
 	return doc
 }
 
-// TestResponsesMatchTheContract sends a request for every operation of the
-// specification and validates status, headers and body of the answer against it.
+// TestResponsesMatchTheContract sends requests for every operation of the
+// specification, covering each documented status, and validates status, headers
+// and body of the answer against it.
 func TestResponsesMatchTheContract(t *testing.T) {
 	doc := loadSpec(t)
 	router, err := legacy.NewRouter(doc)
@@ -41,33 +44,51 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	boom := errors.New("down")
 	tests := []struct {
 		name    string
+		method  string
 		path    string
+		body    string
+		session bool
 		pingErr error
+		auth    fakeAuth
 		want    int
 	}{
-		{name: "liveness", path: "/healthz", want: http.StatusOK},
-		{name: "readiness", path: "/readyz", want: http.StatusOK},
-		{name: "readiness without database", path: "/readyz", pingErr: errors.New("down"), want: http.StatusServiceUnavailable},
+		{name: "liveness", method: "GET", path: "/healthz", want: 200},
+		{name: "readiness", method: "GET", path: "/readyz", want: 200},
+		{name: "readiness without database", method: "GET", path: "/readyz", pingErr: boom, want: 503},
+		{name: "register", method: "POST", path: "/auth/register", body: credentials, want: 201},
+		{name: "register with invalid input", method: "POST", path: "/auth/register", body: credentials, auth: fakeAuth{registerErr: auth.ErrInvalidInput}, want: 400},
+		{name: "register with a bad invitation", method: "POST", path: "/auth/register", body: credentials, auth: fakeAuth{registerErr: auth.ErrInvalidInvitation}, want: 403},
+		{name: "register with a taken username", method: "POST", path: "/auth/register", body: credentials, auth: fakeAuth{registerErr: auth.ErrUsernameTaken}, want: 409},
+		{name: "login", method: "POST", path: "/auth/login", body: `{"username":"alice","password":"x"}`, want: 200},
+		{name: "login with wrong credentials", method: "POST", path: "/auth/login", body: `{"username":"alice","password":"x"}`, auth: fakeAuth{loginErr: auth.ErrInvalidCredentials}, want: 401},
+		{name: "logout", method: "POST", path: "/auth/logout", session: true, want: 204},
+		{name: "current user", method: "GET", path: "/auth/me", session: true, want: 200},
+		{name: "current user without session", method: "GET", path: "/auth/me", want: 401},
+		{name: "create invitation", method: "POST", path: "/invitations", session: true, want: 201},
+		{name: "create invitation without session", method: "POST", path: "/invitations", want: 401},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, tt.path, nil)
-			route, pathParams, err := router.FindRoute(req)
-			if err != nil {
-				t.Fatalf("route %s is not in the specification: %v", tt.path, err)
-			}
+			handler := server.New(fakePinger{err: tt.pingErr}, &tt.auth, server.Options{})
 
-			rec := httptest.NewRecorder()
-			server.New(fakePinger{err: tt.pingErr}).ServeHTTP(rec, req)
+			// The same request is built twice: once for the router lookup, once
+			// to be served (a request body can only be read once).
+			lookup := httptest.NewRequest(tt.method, tt.path, nil)
+			route, pathParams, err := router.FindRoute(lookup)
+			if err != nil {
+				t.Fatalf("route %s %s is not in the specification: %v", tt.method, tt.path, err)
+			}
+			rec := send(handler, tt.method, tt.path, tt.body, tt.session)
 			if rec.Code != tt.want {
-				t.Fatalf("status = %d, want %d", rec.Code, tt.want)
+				t.Fatalf("status = %d, want %d (%s)", rec.Code, tt.want, rec.Body)
 			}
 
 			err = openapi3filter.ValidateResponse(context.Background(), &openapi3filter.ResponseValidationInput{
-				RequestValidationInput: &openapi3filter.RequestValidationInput{Request: req, PathParams: pathParams, Route: route},
+				RequestValidationInput: &openapi3filter.RequestValidationInput{Request: lookup, PathParams: pathParams, Route: route},
 				Status:                 rec.Code,
 				Header:                 rec.Header(),
 				Body:                   io.NopCloser(bytes.NewReader(rec.Body.Bytes())),
@@ -78,13 +99,29 @@ func TestResponsesMatchTheContract(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("every documented status is covered", func(t *testing.T) {
+		covered := map[string]bool{}
+		for _, tt := range tests {
+			covered[tt.method+" "+tt.path+" "+strconv.Itoa(tt.want)] = true
+		}
+		for path, item := range doc.Paths.Map() {
+			for method, op := range item.Operations() {
+				for status := range op.Responses.Map() {
+					if !covered[method+" "+path+" "+status] {
+						t.Errorf("%s %s answers %s in the specification but no contract test triggers it", method, path, status)
+					}
+				}
+			}
+		}
+	})
 }
 
 // TestEverySpecOperationIsServed fails when the specification declares an
 // operation that the handler does not answer.
 func TestEverySpecOperationIsServed(t *testing.T) {
 	doc := loadSpec(t)
-	h := server.New(fakePinger{})
+	h := server.New(fakePinger{}, &fakeAuth{}, server.Options{})
 
 	for path, item := range doc.Paths.Map() {
 		for method := range item.Operations() {
