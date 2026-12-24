@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
@@ -22,12 +23,39 @@ func TestHandler(t *testing.T) {
 		path       string
 		pingErr    error
 		wantStatus int
+		wantBody   map[string]string
 	}{
-		{name: "healthz is ok", path: "/healthz", wantStatus: http.StatusOK},
-		{name: "healthz ignores the database", path: "/healthz", pingErr: errors.New("down"), wantStatus: http.StatusOK},
-		{name: "readyz is ok", path: "/readyz", wantStatus: http.StatusOK},
-		{name: "readyz fails without database", path: "/readyz", pingErr: errors.New("down"), wantStatus: http.StatusServiceUnavailable},
-		{name: "unknown path", path: "/nope", wantStatus: http.StatusNotFound},
+		{
+			name:       "healthz is ok",
+			path:       "/healthz",
+			wantStatus: http.StatusOK,
+			wantBody:   map[string]string{"status": "ok"},
+		},
+		{
+			name:       "healthz ignores the database",
+			path:       "/healthz",
+			pingErr:    errors.New("down"),
+			wantStatus: http.StatusOK,
+			wantBody:   map[string]string{"status": "ok"},
+		},
+		{
+			name:       "readyz is ok",
+			path:       "/readyz",
+			wantStatus: http.StatusOK,
+			wantBody:   map[string]string{"status": "ok"},
+		},
+		{
+			name:       "readyz fails without database",
+			path:       "/readyz",
+			pingErr:    errors.New("down"),
+			wantStatus: http.StatusServiceUnavailable,
+			wantBody:   map[string]string{"code": "database_unavailable", "message": "The database is not reachable."},
+		},
+		{
+			name:       "unknown path",
+			path:       "/nope",
+			wantStatus: http.StatusNotFound,
+		},
 	}
 
 	for _, tt := range tests {
@@ -35,8 +63,21 @@ func TestHandler(t *testing.T) {
 			h := server.New(fakePinger{err: tt.pingErr})
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tt.path, nil))
+
 			if rec.Code != tt.wantStatus {
-				t.Errorf("GET %s = %d, want %d", tt.path, rec.Code, tt.wantStatus)
+				t.Fatalf("GET %s = %d, want %d", tt.path, rec.Code, tt.wantStatus)
+			}
+			if tt.wantBody == nil {
+				return
+			}
+			var got map[string]string
+			if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+				t.Fatalf("body %q is not JSON: %v", rec.Body.String(), err)
+			}
+			for k, want := range tt.wantBody {
+				if got[k] != want {
+					t.Errorf("body[%q] = %q, want %q", k, got[k], want)
+				}
 			}
 		})
 	}

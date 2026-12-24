@@ -7,7 +7,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a run on main: every merge needs its own result.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -48,10 +49,11 @@ jobs:
           version: v2.16.0
           working-directory: backend
 
+      # Fails for changed and for new (untracked) generated files.
       - name: Generated code is up to date
         run: |
           (cd backend && go generate ./...)
-          git diff --exit-code
+          test -z "$(git status --porcelain)" || { git status --short; git diff; exit 1; }
 
       # Testcontainers starts Postgres through the Docker daemon of the runner.
       - name: Test
@@ -108,6 +110,12 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
+
+      # Fails for changed and for new (untracked) generated files.
+      - name: API client is up to date
+        run: |
+          pnpm generate:api
+          test -z "$(git status --porcelain)" || { git status --short; git diff; exit 1; }
 
       # Vitest enforces the 100% thresholds (lines, statements, functions,
       # branches) itself and fails the run below them.
