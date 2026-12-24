@@ -24,6 +24,10 @@ func Run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 	}
 	defer pool.Close()
 
+	if err := db.Migrate(ctx, pool); err != nil {
+		return err
+	}
+
 	ln, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
 		return err
