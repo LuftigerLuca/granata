@@ -5,9 +5,229 @@
 package dbgen
 
 import (
+	"database/sql/driver"
+	"fmt"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+type GrenadeType string
+
+const (
+	GrenadeTypeSmoke   GrenadeType = "smoke"
+	GrenadeTypeFlash   GrenadeType = "flash"
+	GrenadeTypeMolotov GrenadeType = "molotov"
+	GrenadeTypeHe      GrenadeType = "he"
+)
+
+func (e *GrenadeType) Scan(src any) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = GrenadeType(s)
+	case string:
+		*e = GrenadeType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for GrenadeType: %T", src)
+	}
+	return nil
+}
+
+type NullGrenadeType struct {
+	GrenadeType GrenadeType
+	Valid       bool // Valid is true if GrenadeType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullGrenadeType) Scan(value any) error {
+	if value == nil {
+		ns.GrenadeType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.GrenadeType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullGrenadeType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.GrenadeType), nil
+}
+
+type MediaKind string
+
+const (
+	MediaKindImage MediaKind = "image"
+	MediaKindVideo MediaKind = "video"
+)
+
+func (e *MediaKind) Scan(src any) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = MediaKind(s)
+	case string:
+		*e = MediaKind(s)
+	default:
+		return fmt.Errorf("unsupported scan type for MediaKind: %T", src)
+	}
+	return nil
+}
+
+type NullMediaKind struct {
+	MediaKind MediaKind
+	Valid     bool // Valid is true if MediaKind is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullMediaKind) Scan(value any) error {
+	if value == nil {
+		ns.MediaKind, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.MediaKind.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullMediaKind) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.MediaKind), nil
+}
+
+type TeamSide string
+
+const (
+	TeamSideT  TeamSide = "t"
+	TeamSideCt TeamSide = "ct"
+)
+
+func (e *TeamSide) Scan(src any) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = TeamSide(s)
+	case string:
+		*e = TeamSide(s)
+	default:
+		return fmt.Errorf("unsupported scan type for TeamSide: %T", src)
+	}
+	return nil
+}
+
+type NullTeamSide struct {
+	TeamSide TeamSide
+	Valid    bool // Valid is true if TeamSide is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullTeamSide) Scan(value any) error {
+	if value == nil {
+		ns.TeamSide, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.TeamSide.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullTeamSide) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.TeamSide), nil
+}
+
+type ThrowStrength string
+
+const (
+	ThrowStrengthLeftClick  ThrowStrength = "left_click"
+	ThrowStrengthRightClick ThrowStrength = "right_click"
+	ThrowStrengthBothClicks ThrowStrength = "both_clicks"
+)
+
+func (e *ThrowStrength) Scan(src any) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ThrowStrength(s)
+	case string:
+		*e = ThrowStrength(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ThrowStrength: %T", src)
+	}
+	return nil
+}
+
+type NullThrowStrength struct {
+	ThrowStrength ThrowStrength
+	Valid         bool // Valid is true if ThrowStrength is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullThrowStrength) Scan(value any) error {
+	if value == nil {
+		ns.ThrowStrength, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ThrowStrength.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullThrowStrength) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ThrowStrength), nil
+}
+
+type ThrowTechnique string
+
+const (
+	ThrowTechniqueStanding ThrowTechnique = "standing"
+	ThrowTechniqueWalk     ThrowTechnique = "walk"
+	ThrowTechniqueRun      ThrowTechnique = "run"
+	ThrowTechniqueJump     ThrowTechnique = "jump"
+	ThrowTechniqueRunJump  ThrowTechnique = "run_jump"
+	ThrowTechniqueCrouch   ThrowTechnique = "crouch"
+)
+
+func (e *ThrowTechnique) Scan(src any) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ThrowTechnique(s)
+	case string:
+		*e = ThrowTechnique(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ThrowTechnique: %T", src)
+	}
+	return nil
+}
+
+type NullThrowTechnique struct {
+	ThrowTechnique ThrowTechnique
+	Valid          bool // Valid is true if ThrowTechnique is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullThrowTechnique) Scan(value any) error {
+	if value == nil {
+		ns.ThrowTechnique, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ThrowTechnique.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullThrowTechnique) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ThrowTechnique), nil
+}
 
 type Invitation struct {
 	ID        uuid.UUID
@@ -17,6 +237,45 @@ type Invitation struct {
 	UsedAt    pgtype.Timestamptz
 	ExpiresAt pgtype.Timestamptz
 	CreatedAt pgtype.Timestamptz
+}
+
+type Lineup struct {
+	ID            uuid.UUID
+	OwnerID       uuid.UUID
+	MapID         uuid.UUID
+	ThrowLayerID  uuid.UUID
+	TargetLayerID uuid.UUID
+	Title         string
+	Description   string
+	GrenadeType   GrenadeType
+	Side          TeamSide
+	Technique     ThrowTechnique
+	Strength      ThrowStrength
+	ThrowX        float64
+	ThrowY        float64
+	ThrowZ        float64
+	TargetX       float64
+	TargetY       float64
+	TargetZ       float64
+	Pitch         float64
+	Yaw           float64
+	CreatedAt     pgtype.Timestamptz
+	UpdatedAt     pgtype.Timestamptz
+}
+
+type LineupMedium struct {
+	ID          uuid.UUID
+	LineupID    uuid.UUID
+	Kind        MediaKind
+	StoragePath string
+	Caption     string
+	Position    int32
+	CreatedAt   pgtype.Timestamptz
+}
+
+type LineupTag struct {
+	LineupID uuid.UUID
+	TagID    uuid.UUID
 }
 
 type Map struct {
@@ -49,6 +308,11 @@ type Session struct {
 	UserID    uuid.UUID
 	CreatedAt pgtype.Timestamptz
 	ExpiresAt pgtype.Timestamptz
+}
+
+type Tag struct {
+	ID   uuid.UUID
+	Name string
 }
 
 type User struct {
