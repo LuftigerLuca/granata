@@ -41,6 +41,7 @@ Prerequisites: Go, Node (version in `frontend/.nvmrc`), pnpm and Docker (Testcon
 
 ```sh
 # whole stack: Postgres, backend on :8080, frontend on :3000
+# once: cp .env.example .env and set POSTGRES_PASSWORD (e.g. openssl rand -hex 16)
 docker compose up -d --build --wait
 
 # backend
