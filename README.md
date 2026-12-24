@@ -61,7 +61,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full rules.
 
 ## Status
 
-Early planning. The concept and the ticket backlog exist; the code base is yet to be set up.
+Early development. The repository skeleton (Go backend, Next.js frontend, Postgres, CI) is in place; the product features are tracked as tickets and not built yet.
 
 ## License
 
