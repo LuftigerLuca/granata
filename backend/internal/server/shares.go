@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/google/uuid"
+
 	"github.com/LuftigerLuca/granata/backend/internal/api"
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
@@ -28,7 +30,7 @@ func (s service) GetLineupShare(ctx context.Context, request api.GetLineupShareR
 	case err != nil:
 		return nil, err
 	}
-	return api.GetLineupShare200JSONResponse(toAPIShare(token)), nil
+	return api.GetLineupShare200JSONResponse{Token: optional(token)}, nil
 }
 
 func (s service) ShareLineup(ctx context.Context, request api.ShareLineupRequestObject) (api.ShareLineupResponseObject, error) {
@@ -46,7 +48,7 @@ func (s service) ShareLineup(ctx context.Context, request api.ShareLineupRequest
 	case err != nil:
 		return nil, err
 	}
-	return api.ShareLineup200JSONResponse(toAPIShare(token)), nil
+	return api.ShareLineup200JSONResponse{Token: optional(token)}, nil
 }
 
 func (s service) UnshareLineup(ctx context.Context, request api.UnshareLineupRequestObject) (api.UnshareLineupResponseObject, error) {
@@ -82,7 +84,7 @@ func (s service) GetSetShare(ctx context.Context, request api.GetSetShareRequest
 	case err != nil:
 		return nil, err
 	}
-	return api.GetSetShare200JSONResponse(toAPIShare(token)), nil
+	return api.GetSetShare200JSONResponse{Token: optional(token)}, nil
 }
 
 func (s service) ShareSet(ctx context.Context, request api.ShareSetRequestObject) (api.ShareSetResponseObject, error) {
@@ -100,7 +102,7 @@ func (s service) ShareSet(ctx context.Context, request api.ShareSetRequestObject
 	case err != nil:
 		return nil, err
 	}
-	return api.ShareSet200JSONResponse(toAPIShare(token)), nil
+	return api.ShareSet200JSONResponse{Token: optional(token)}, nil
 }
 
 func (s service) UnshareSet(ctx context.Context, request api.UnshareSetRequestObject) (api.UnshareSetResponseObject, error) {
@@ -122,39 +124,39 @@ func (s service) UnshareSet(ctx context.Context, request api.UnshareSetRequestOb
 }
 
 func (s service) GetSharedLineup(ctx context.Context, request api.GetSharedLineupRequestObject) (api.GetSharedLineupResponseObject, error) {
-	_, err := s.authenticate(ctx, request.Params.GranataSession)
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
 	switch {
 	case errors.Is(err, auth.ErrUnauthenticated):
 		return api.GetSharedLineup401JSONResponse(unauthenticated()), nil
 	case err != nil:
 		return nil, err
 	}
-	owner, lineup, err := s.lineups.SharedLineup(ctx, request.Token)
+	share, lineup, err := s.lineups.SharedLineup(ctx, user.ID, request.Token)
 	switch {
 	case errors.Is(err, lineups.ErrNotFound):
 		return api.GetSharedLineup404JSONResponse(shareNotFound()), nil
 	case err != nil:
 		return nil, err
 	}
-	return api.GetSharedLineup200JSONResponse{Owner: owner, Lineup: toAPILineup(lineup)}, nil
+	return api.GetSharedLineup200JSONResponse{Owner: share.Owner, LibraryId: libraryID(share), Lineup: toAPILineup(lineup)}, nil
 }
 
 func (s service) GetSharedSet(ctx context.Context, request api.GetSharedSetRequestObject) (api.GetSharedSetResponseObject, error) {
-	_, err := s.authenticate(ctx, request.Params.GranataSession)
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
 	switch {
 	case errors.Is(err, auth.ErrUnauthenticated):
 		return api.GetSharedSet401JSONResponse(unauthenticated()), nil
 	case err != nil:
 		return nil, err
 	}
-	owner, set, list, err := s.lineups.SharedSet(ctx, request.Token)
+	share, set, list, err := s.lineups.SharedSet(ctx, user.ID, request.Token)
 	switch {
 	case errors.Is(err, lineups.ErrNotFound):
 		return api.GetSharedSet404JSONResponse(shareNotFound()), nil
 	case err != nil:
 		return nil, err
 	}
-	return api.GetSharedSet200JSONResponse{Owner: owner, Set: toAPISet(set), Lineups: toAPILineups(list)}, nil
+	return api.GetSharedSet200JSONResponse{Owner: share.Owner, LibraryId: libraryID(share), Set: toAPISet(set), Lineups: toAPILineups(list)}, nil
 }
 
 func (s service) GetSharedLineupMedia(ctx context.Context, request api.GetSharedLineupMediaRequestObject) (api.GetSharedLineupMediaResponseObject, error) {
@@ -205,9 +207,49 @@ func shareNotFound() api.Error {
 	return api.Error{Code: "not_found", Message: "This link does not work, or not anymore."}
 }
 
-func toAPIShare(token string) api.Share {
-	if token == "" {
-		return api.Share{}
+func (s service) CopySharedLineup(ctx context.Context, request api.CopySharedLineupRequestObject) (api.CopySharedLineupResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.CopySharedLineup401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
 	}
-	return api.Share{Token: &token}
+	id, created, err := s.lineups.CopySharedLineup(ctx, user.ID, request.Token)
+	switch {
+	case errors.Is(err, lineups.ErrNotFound):
+		return api.CopySharedLineup404JSONResponse(shareNotFound()), nil
+	case err != nil:
+		return nil, err
+	case created:
+		return api.CopySharedLineup201JSONResponse{Id: id}, nil
+	}
+	return api.CopySharedLineup200JSONResponse{Id: id}, nil
+}
+
+func (s service) CopySharedSet(ctx context.Context, request api.CopySharedSetRequestObject) (api.CopySharedSetResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.CopySharedSet401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	id, created, err := s.lineups.CopySharedSet(ctx, user.ID, request.Token)
+	switch {
+	case errors.Is(err, lineups.ErrNotFound):
+		return api.CopySharedSet404JSONResponse(shareNotFound()), nil
+	case err != nil:
+		return nil, err
+	case created:
+		return api.CopySharedSet201JSONResponse{Id: id}, nil
+	}
+	return api.CopySharedSet200JSONResponse{Id: id}, nil
+}
+
+func libraryID(share lineups.Share) *uuid.UUID {
+	if !share.LibraryID.Valid {
+		return nil
+	}
+	return &share.LibraryID.UUID
 }

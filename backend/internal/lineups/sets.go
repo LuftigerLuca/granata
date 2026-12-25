@@ -32,8 +32,10 @@ type Set struct {
 	ID uuid.UUID
 	SetInput
 	LineupCount int
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	// CopiedFrom is the name of the user whose shared set this is a copy of, or empty.
+	CopiedFrom string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 // CreateSet stores a new, empty set of the owner.
@@ -180,6 +182,7 @@ func toSet(row dbgen.GetSetRow) Set {
 		ID:          row.ID,
 		SetInput:    SetInput{Name: row.Name, Description: row.Description},
 		LineupCount: int(row.LineupCount),
+		CopiedFrom:  row.CopiedFromOwner.String,
 		CreatedAt:   row.CreatedAt.Time,
 		UpdatedAt:   row.UpdatedAt.Time,
 	}

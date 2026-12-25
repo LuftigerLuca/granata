@@ -72,8 +72,10 @@ type Lineups interface {
 	SetShare(ctx context.Context, owner, id uuid.UUID) (string, error)
 	ShareSet(ctx context.Context, owner, id uuid.UUID) (string, error)
 	UnshareSet(ctx context.Context, owner, id uuid.UUID) error
-	SharedLineup(ctx context.Context, token string) (string, lineups.Lineup, error)
-	SharedSet(ctx context.Context, token string) (string, lineups.Set, []lineups.Lineup, error)
+	SharedLineup(ctx context.Context, viewer uuid.UUID, token string) (lineups.Share, lineups.Lineup, error)
+	SharedSet(ctx context.Context, viewer uuid.UUID, token string) (lineups.Share, lineups.Set, []lineups.Lineup, error)
+	CopySharedLineup(ctx context.Context, user uuid.UUID, token string) (id uuid.UUID, created bool, err error)
+	CopySharedSet(ctx context.Context, user uuid.UUID, token string) (id uuid.UUID, created bool, err error)
 	SharedLineupMedia(ctx context.Context, token string, media uuid.UUID) ([]byte, error)
 	SharedSetMedia(ctx context.Context, token string, media uuid.UUID) ([]byte, error)
 	Delete(ctx context.Context, owner, id uuid.UUID) error
@@ -276,6 +278,14 @@ func toLineupFilter(p api.ListLineupsParams) lineups.Filter {
 		filter.GrenadeTypes = append(filter.GrenadeTypes, dbgen.GrenadeType(t))
 	}
 	return filter
+}
+
+// optional leaves out an empty text.
+func optional(text string) *string {
+	if text == "" {
+		return nil
+	}
+	return &text
 }
 
 // valueOr returns the value of an optional parameter, or fallback without one.
@@ -530,9 +540,10 @@ func toAPILineup(l lineups.Lineup) api.Lineup {
 		Throw:  api.GamePosition{X: l.Throw.X, Y: l.Throw.Y, Z: l.Throw.Z},
 		Target: api.GamePosition{X: l.Target.X, Y: l.Target.Y, Z: l.Target.Z},
 		Pitch:  l.Pitch, Yaw: l.Yaw,
-		Tags:      l.Tags,
-		Media:     media,
-		CreatedAt: l.CreatedAt, UpdatedAt: l.UpdatedAt,
+		Tags:       l.Tags,
+		CopiedFrom: optional(l.CopiedFrom),
+		Media:      media,
+		CreatedAt:  l.CreatedAt, UpdatedAt: l.UpdatedAt,
 	}
 }
 

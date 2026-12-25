@@ -85,6 +85,8 @@ type Lineup struct {
 	ID      uuid.UUID
 	OwnerID uuid.UUID
 	Input
+	// CopiedFrom is the name of the user whose shared lineup this is a copy of, or empty.
+	CopiedFrom string
 	// Media are the screenshots in display order.
 	Media     []Media
 	CreatedAt time.Time
@@ -394,9 +396,10 @@ func toLineup(l dbgen.Lineup, mapSlug, throwLayer, targetLayer string, tags []st
 			Pitch:  l.Pitch, Yaw: l.Yaw,
 			Tags: tags,
 		},
-		Media:     media,
-		CreatedAt: l.CreatedAt.Time,
-		UpdatedAt: l.UpdatedAt.Time,
+		CopiedFrom: l.CopiedFromOwner.String,
+		Media:      media,
+		CreatedAt:  l.CreatedAt.Time,
+		UpdatedAt:  l.UpdatedAt.Time,
 	}
 }
 

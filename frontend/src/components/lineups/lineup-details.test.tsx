@@ -105,6 +105,16 @@ describe("LineupDetails", () => {
     );
   });
 
+  it("names the origin of a copy", () => {
+    const { rerender } = render(<LineupDetails lineup={lineup} map={nuke} />);
+    expect(screen.queryByText("Copied from")).toBeNull();
+
+    rerender(
+      <LineupDetails lineup={{ ...lineup, copiedFrom: "alice" }} map={nuke} />,
+    );
+    expect(fact("Copied from")).toHaveTextContent("alice");
+  });
+
   it("reads the screenshots of a shared lineup through the share", () => {
     const shared = { map: mirage, sharedPath: "/shared/sets/abc" };
     const { rerender } = render(

@@ -292,28 +292,30 @@ type Invitation struct {
 }
 
 type Lineup struct {
-	ID            uuid.UUID
-	OwnerID       uuid.UUID
-	MapID         uuid.UUID
-	ThrowLayerID  uuid.UUID
-	TargetLayerID uuid.UUID
-	Title         string
-	Description   string
-	GrenadeType   GrenadeType
-	Side          TeamSide
-	Technique     ThrowTechnique
-	Strength      ThrowStrength
-	ThrowX        float64
-	ThrowY        float64
-	ThrowZ        pgtype.Float8
-	TargetX       float64
-	TargetY       float64
-	TargetZ       pgtype.Float8
-	Pitch         float64
-	Yaw           float64
-	CreatedAt     pgtype.Timestamptz
-	UpdatedAt     pgtype.Timestamptz
-	ShareToken    pgtype.Text
+	ID              uuid.UUID
+	OwnerID         uuid.UUID
+	MapID           uuid.UUID
+	ThrowLayerID    uuid.UUID
+	TargetLayerID   uuid.UUID
+	Title           string
+	Description     string
+	GrenadeType     GrenadeType
+	Side            TeamSide
+	Technique       ThrowTechnique
+	Strength        ThrowStrength
+	ThrowX          float64
+	ThrowY          float64
+	ThrowZ          pgtype.Float8
+	TargetX         float64
+	TargetY         float64
+	TargetZ         pgtype.Float8
+	Pitch           float64
+	Yaw             float64
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	ShareToken      pgtype.Text
+	CopiedFromID    uuid.NullUUID
+	CopiedFromOwner pgtype.Text
 }
 
 type LineupMedium struct {
@@ -327,13 +329,15 @@ type LineupMedium struct {
 }
 
 type LineupSet struct {
-	ID          uuid.UUID
-	OwnerID     uuid.UUID
-	Name        string
-	Description string
-	CreatedAt   pgtype.Timestamptz
-	UpdatedAt   pgtype.Timestamptz
-	ShareToken  pgtype.Text
+	ID              uuid.UUID
+	OwnerID         uuid.UUID
+	Name            string
+	Description     string
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	ShareToken      pgtype.Text
+	CopiedFromID    uuid.NullUUID
+	CopiedFromOwner pgtype.Text
 }
 
 type LineupSetItem struct {

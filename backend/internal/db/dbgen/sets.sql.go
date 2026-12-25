@@ -37,7 +37,7 @@ func (q *Queries) AddSetLineup(ctx context.Context, arg AddSetLineupParams) (uui
 const createSet = `-- name: CreateSet :one
 
 INSERT INTO lineup_sets (owner_id, name, description) VALUES ($1, $2, $3)
-RETURNING id, name, description, created_at, updated_at, 0::bigint AS lineup_count
+RETURNING id, name, description, copied_from_owner, created_at, updated_at, 0::bigint AS lineup_count
 `
 
 type CreateSetParams struct {
@@ -47,12 +47,13 @@ type CreateSetParams struct {
 }
 
 type CreateSetRow struct {
-	ID          uuid.UUID
-	Name        string
-	Description string
-	CreatedAt   pgtype.Timestamptz
-	UpdatedAt   pgtype.Timestamptz
-	LineupCount int64
+	ID              uuid.UUID
+	Name            string
+	Description     string
+	CopiedFromOwner pgtype.Text
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	LineupCount     int64
 }
 
 // The queries that return a set have the same columns, so that they share one conversion.
@@ -63,6 +64,7 @@ func (q *Queries) CreateSet(ctx context.Context, arg CreateSetParams) (CreateSet
 		&i.ID,
 		&i.Name,
 		&i.Description,
+		&i.CopiedFromOwner,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LineupCount,
@@ -88,7 +90,7 @@ func (q *Queries) DeleteSet(ctx context.Context, arg DeleteSetParams) (uuid.UUID
 }
 
 const getSet = `-- name: GetSet :one
-SELECT s.id, s.name, s.description, s.created_at, s.updated_at,
+SELECT s.id, s.name, s.description, s.copied_from_owner, s.created_at, s.updated_at,
     (SELECT count(*) FROM lineup_set_items i WHERE i.set_id = s.id) AS lineup_count
 FROM lineup_sets s
 WHERE s.id = $1 AND s.owner_id = $2
@@ -100,12 +102,13 @@ type GetSetParams struct {
 }
 
 type GetSetRow struct {
-	ID          uuid.UUID
-	Name        string
-	Description string
-	CreatedAt   pgtype.Timestamptz
-	UpdatedAt   pgtype.Timestamptz
-	LineupCount int64
+	ID              uuid.UUID
+	Name            string
+	Description     string
+	CopiedFromOwner pgtype.Text
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	LineupCount     int64
 }
 
 func (q *Queries) GetSet(ctx context.Context, arg GetSetParams) (GetSetRow, error) {
@@ -115,6 +118,7 @@ func (q *Queries) GetSet(ctx context.Context, arg GetSetParams) (GetSetRow, erro
 		&i.ID,
 		&i.Name,
 		&i.Description,
+		&i.CopiedFromOwner,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LineupCount,
@@ -123,7 +127,7 @@ func (q *Queries) GetSet(ctx context.Context, arg GetSetParams) (GetSetRow, erro
 }
 
 const listLineupsOfSet = `-- name: ListLineupsOfSet :many
-SELECT l.id, l.owner_id, l.map_id, l.throw_layer_id, l.target_layer_id, l.title, l.description, l.grenade_type, l.side, l.technique, l.strength, l.throw_x, l.throw_y, l.throw_z, l.target_x, l.target_y, l.target_z, l.pitch, l.yaw, l.created_at, l.updated_at, l.share_token, m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug
+SELECT l.id, l.owner_id, l.map_id, l.throw_layer_id, l.target_layer_id, l.title, l.description, l.grenade_type, l.side, l.technique, l.strength, l.throw_x, l.throw_y, l.throw_z, l.target_x, l.target_y, l.target_z, l.pitch, l.yaw, l.created_at, l.updated_at, l.share_token, l.copied_from_id, l.copied_from_owner, m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug
 FROM lineup_set_items i
 JOIN lineups l ON l.id = i.lineup_id
 JOIN maps m ON m.id = l.map_id
@@ -172,6 +176,8 @@ func (q *Queries) ListLineupsOfSet(ctx context.Context, setID uuid.UUID) ([]List
 			&i.Lineup.CreatedAt,
 			&i.Lineup.UpdatedAt,
 			&i.Lineup.ShareToken,
+			&i.Lineup.CopiedFromID,
+			&i.Lineup.CopiedFromOwner,
 			&i.MapSlug,
 			&i.ThrowLayerSlug,
 			&i.TargetLayerSlug,
@@ -211,7 +217,7 @@ func (q *Queries) ListSetLineupIDs(ctx context.Context, setID uuid.UUID) ([]uuid
 }
 
 const listSets = `-- name: ListSets :many
-SELECT s.id, s.name, s.description, s.created_at, s.updated_at,
+SELECT s.id, s.name, s.description, s.copied_from_owner, s.created_at, s.updated_at,
     (SELECT count(*) FROM lineup_set_items i WHERE i.set_id = s.id) AS lineup_count
 FROM lineup_sets s
 WHERE s.owner_id = $1
@@ -219,12 +225,13 @@ ORDER BY s.created_at DESC, s.id
 `
 
 type ListSetsRow struct {
-	ID          uuid.UUID
-	Name        string
-	Description string
-	CreatedAt   pgtype.Timestamptz
-	UpdatedAt   pgtype.Timestamptz
-	LineupCount int64
+	ID              uuid.UUID
+	Name            string
+	Description     string
+	CopiedFromOwner pgtype.Text
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	LineupCount     int64
 }
 
 func (q *Queries) ListSets(ctx context.Context, ownerID uuid.UUID) ([]ListSetsRow, error) {
@@ -240,6 +247,7 @@ func (q *Queries) ListSets(ctx context.Context, ownerID uuid.UUID) ([]ListSetsRo
 			&i.ID,
 			&i.Name,
 			&i.Description,
+			&i.CopiedFromOwner,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.LineupCount,
@@ -309,7 +317,7 @@ func (q *Queries) SortSetLineups(ctx context.Context, arg SortSetLineupsParams) 
 const updateSet = `-- name: UpdateSet :one
 UPDATE lineup_sets s SET name = $1, description = $2, updated_at = now()
 WHERE s.id = $3 AND s.owner_id = $4
-RETURNING s.id, s.name, s.description, s.created_at, s.updated_at,
+RETURNING s.id, s.name, s.description, s.copied_from_owner, s.created_at, s.updated_at,
     (SELECT count(*) FROM lineup_set_items i WHERE i.set_id = s.id) AS lineup_count
 `
 
@@ -321,12 +329,13 @@ type UpdateSetParams struct {
 }
 
 type UpdateSetRow struct {
-	ID          uuid.UUID
-	Name        string
-	Description string
-	CreatedAt   pgtype.Timestamptz
-	UpdatedAt   pgtype.Timestamptz
-	LineupCount int64
+	ID              uuid.UUID
+	Name            string
+	Description     string
+	CopiedFromOwner pgtype.Text
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	LineupCount     int64
 }
 
 // Only the owner can change a set: for anybody else no row matches.
@@ -342,6 +351,7 @@ func (q *Queries) UpdateSet(ctx context.Context, arg UpdateSetParams) (UpdateSet
 		&i.ID,
 		&i.Name,
 		&i.Description,
+		&i.CopiedFromOwner,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.LineupCount,

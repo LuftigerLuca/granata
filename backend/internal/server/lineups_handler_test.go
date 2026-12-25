@@ -73,6 +73,8 @@ type fakeLineups struct {
 	setInput lineups.SetInput
 	order    []uuid.UUID
 
+	notCopied  bool   // whether shared content is missing in the library
+	created    bool   // whether a copy is new
 	shareToken string // the token that the service answers with
 	token      string // the token that the service was asked for
 }
@@ -159,6 +161,8 @@ var lineupEndpoints = []endpoint{
 	{"unshare set", http.MethodDelete, setPath + "/share", ""},
 	{"get shared lineup", http.MethodGet, sharedLineupPath, ""},
 	{"get shared set", http.MethodGet, sharedSetPath, ""},
+	{"copy shared lineup", http.MethodPost, sharedLineupPath + "/copy", ""},
+	{"copy shared set", http.MethodPost, sharedSetPath + "/copy", ""},
 	{"read media of shared lineup", http.MethodGet, sharedLineupPath + sharedMedia, ""},
 	{"read media of shared set", http.MethodGet, sharedSetPath + sharedMedia, ""},
 }

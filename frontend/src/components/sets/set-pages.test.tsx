@@ -97,6 +97,17 @@ describe("SetContent", () => {
     ).toBeInTheDocument();
   });
 
+  it("names the origin of a copy", async () => {
+    getSet.mockResolvedValue({
+      set: { id: "7", name: "A execute", description: "", copiedFrom: "alice" },
+      lineups: [],
+    });
+
+    render(await SetContent({ params }));
+
+    expect(screen.getByText("Copied from alice")).toBeInTheDocument();
+  });
+
   it("leaves out an empty description", async () => {
     getSet.mockResolvedValue({
       set: { id: "7", name: "A execute", description: "" },

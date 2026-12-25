@@ -459,6 +459,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/shared/lineups/{token}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a shared lineup into your library
+         * @description Creates an independent copy of the lineup, including the
+         *     screenshots. Nothing is copied twice: whoever already has a copy, or owns
+         *     the lineup, gets the id of that one.
+         */
+        post: operations["copySharedLineup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/shared/lineups/{token}/media/{mediaId}": {
         parameters: {
             query?: never;
@@ -493,6 +515,28 @@ export interface paths {
         get: operations["getSharedSet"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shared/sets/{token}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a shared set into your library
+         * @description Creates an independent copy of the set and of its lineups, including the
+         *     screenshots. Nothing is copied twice: whoever already has a copy, or owns
+         *     the set, gets the id of that one. Lineups that were copied before are used again.
+         */
+        post: operations["copySharedSet"];
         delete?: never;
         options?: never;
         head?: never;
@@ -676,6 +720,8 @@ export interface components {
             tags: string[];
             /** @description The screenshots in display order. */
             media: components["schemas"]["LineupMedia"][];
+            /** @description The username of the user whose shared lineup this is a copy of. Absent when it is not a copy. */
+            copiedFrom?: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -698,6 +744,8 @@ export interface components {
             name: string;
             description: string;
             lineupCount: number;
+            /** @description The username of the user whose shared set this is a copy of. Absent when it is not a copy. */
+            copiedFrom?: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -712,14 +760,31 @@ export interface components {
             /** @description The secret part of the link. Absent when nothing is shared. */
             token?: string;
         };
+        LibraryEntry: {
+            /**
+             * Format: uuid
+             * @description The id in your own library.
+             */
+            id: string;
+        };
         SharedLineup: {
             /** @description The username of the owner. */
             owner: string;
+            /**
+             * Format: uuid
+             * @description The id in your own library, absent when it is not there. It is your copy, or the original when you own it.
+             */
+            libraryId?: string;
             lineup: components["schemas"]["Lineup"];
         };
         SharedLineupSet: {
             /** @description The username of the owner. */
             owner: string;
+            /**
+             * Format: uuid
+             * @description The id in your own library, absent when it is not there. It is your copy, or the original when you own it.
+             */
+            libraryId?: string;
             set: components["schemas"]["LineupSet"];
             /** @description The lineups in the order of the set. */
             lineups: components["schemas"]["Lineup"][];
@@ -2450,6 +2515,62 @@ export interface operations {
             };
         };
     };
+    copySharedLineup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The secret part of a share link. */
+                token: components["parameters"]["ShareToken"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lineup was already in your library. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryEntry"];
+                };
+            };
+            /** @description The new copy. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryEntry"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The token is unknown or was revoked (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getSharedLineupMedia: {
         parameters: {
             query?: never;
@@ -2535,6 +2656,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SharedLineupSet"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The token is unknown or was revoked (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    copySharedSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The secret part of a share link. */
+                token: components["parameters"]["ShareToken"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The set was already in your library. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryEntry"];
+                };
+            };
+            /** @description The new copy. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryEntry"];
                 };
             };
             /** @description There is no valid session (`unauthenticated`). */
