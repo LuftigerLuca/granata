@@ -303,14 +303,18 @@ export interface components {
          * @enum {string}
          */
         ThrowStrength: "left_click" | "right_click" | "both_clicks";
-        /** @description A position in game coordinates, each between -100000 and 100000. */
+        /**
+         * @description A position in game coordinates, each between -100000 and 100000. The altitude
+         *     `z` is absent when it is not known, e.g. for a position picked on the radar;
+         *     the layer of the lineup says which level it is on.
+         */
         GamePosition: {
             /** Format: double */
             x: number;
             /** Format: double */
             y: number;
             /** Format: double */
-            z: number;
+            z?: number;
         };
         /** @description The data of a lineup, as sent to create or replace one. */
         LineupInput: {

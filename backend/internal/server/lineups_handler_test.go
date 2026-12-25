@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -32,8 +33,8 @@ var (
 			Title: "Vent smoke", Description: "Jump throw.",
 			GrenadeType: dbgen.GrenadeTypeSmoke, Side: dbgen.TeamSideT,
 			Technique: dbgen.ThrowTechniqueJump, Strength: dbgen.ThrowStrengthBothClicks,
-			Throw:  lineups.Position{X: 1.5, Y: -2, Z: 3},
-			Target: lineups.Position{X: 4, Y: 5.25, Z: -6},
+			Throw:  lineups.Position{X: 1.5, Y: -2, Z: new(3.0)},
+			Target: lineups.Position{X: 4, Y: 5.25, Z: new(-6.0)},
 			Pitch:  -12.5, Yaw: 90,
 			Tags: []string{"a-site", "retake"},
 		},
@@ -51,6 +52,7 @@ var (
 type fakeLineups struct {
 	list []lineups.Lineup
 	err  error
+	echo bool // Update answers with the input instead of the fixed lineup
 
 	owner uuid.UUID
 	id    uuid.UUID
@@ -64,6 +66,9 @@ func (f *fakeLineups) Create(_ context.Context, owner uuid.UUID, in lineups.Inpu
 
 func (f *fakeLineups) Update(_ context.Context, owner, id uuid.UUID, in lineups.Input) (lineups.Lineup, error) {
 	f.owner, f.id, f.input = owner, id, in
+	if f.echo {
+		return lineups.Lineup{ID: id, OwnerID: owner, Input: in}, f.err
+	}
 	return testLineup, f.err
 }
 
@@ -169,7 +174,7 @@ func checkSentInput(t *testing.T, f *fakeLineups) {
 	if f.owner != testUser.ID || f.input.Map != want.Map || f.input.ThrowLayer != want.ThrowLayer || f.input.TargetLayer != want.TargetLayer ||
 		f.input.Title != want.Title || f.input.Description != want.Description || f.input.GrenadeType != want.GrenadeType ||
 		f.input.Side != want.Side || f.input.Technique != want.Technique || f.input.Strength != want.Strength ||
-		f.input.Throw != want.Throw || f.input.Target != want.Target || f.input.Pitch != want.Pitch || f.input.Yaw != want.Yaw ||
+		!reflect.DeepEqual(f.input.Throw, want.Throw) || !reflect.DeepEqual(f.input.Target, want.Target) || f.input.Pitch != want.Pitch || f.input.Yaw != want.Yaw ||
 		!slices.Equal(f.input.Tags, want.Tags) {
 		t.Errorf("the service got owner %v and input %+v, want the logged-in user and %+v", f.owner, f.input, want)
 	}
@@ -253,6 +258,20 @@ func TestGetLineup(t *testing.T) {
 		checkTestLineup(t, rec.Body.Bytes())
 		if f.owner != testUser.ID || f.id != lineupID {
 			t.Errorf("asked for %v of %v, want the id of the path and the logged-in user", f.id, f.owner)
+		}
+	})
+
+	t.Run("an unknown altitude is left out", func(t *testing.T) {
+		var out struct{ Throw map[string]float64 }
+		body := strings.Replace(lineupBody, `"y":-2,"z":3`, `"y":-2`, 1)
+		f := &fakeLineups{echo: true}
+		rec := send(newLineupServer(f, &fakeAuth{}), http.MethodPut, lineupPath, body, true)
+
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		if _, hasZ := out.Throw["z"]; f.input.Throw.Z != nil || hasZ || out.Throw["x"] != 1.5 {
+			t.Errorf("input = %+v, answer = %s, want a throw position without z", f.input.Throw, rec.Body)
 		}
 	})
 

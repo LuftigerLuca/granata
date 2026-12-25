@@ -14,6 +14,7 @@ import {
   type Point,
 } from "@/lib/radar/transform";
 import {
+  clampToImage,
   clientToPixel,
   FULL_VIEW,
   IMAGE_SIZE,
@@ -60,6 +61,8 @@ interface RadarMapProps {
   selectedMarkerId?: string;
   onMapClick?: (position: MapPosition) => void;
   onMarkerClick?: (marker: MapMarker) => void;
+  /** Makes the markers draggable. Called with every movement of a dragged marker. */
+  onMarkerMove?: (marker: MapMarker, position: MapPosition) => void;
   /** The accessible name of the map. */
   label?: string;
 }
@@ -100,6 +103,7 @@ export function RadarMap({
   selectedMarkerId,
   onMapClick,
   onMarkerClick,
+  onMarkerMove,
   label = "Radar map",
 }: RadarMapProps) {
   const radarLayers = useMemo(
@@ -114,6 +118,8 @@ export function RadarMap({
     start: { x: 0, y: 0 },
     dragging: false,
     suppressClick: false,
+    /** The dragged marker and the way from the pointer to its center, in image pixels. */
+    grabbed: null as { marker: MapMarker; grip: Point } | null,
   });
 
   // Not passive, so that zooming with the wheel does not scroll the page as well.
@@ -158,6 +164,24 @@ export function RadarMap({
   });
   const markerRadius = view.size / 64;
 
+  /** The marker under the pointer if markers can be moved. */
+  function grabMarker(event: PointerEvent<SVGSVGElement>) {
+    const id = (event.target as Element)
+      .closest("[data-marker]")
+      ?.getAttribute("data-marker");
+    const marker = shown.find((m) => m.id === id);
+    if (!marker || !onMarkerMove) {
+      return null;
+    }
+    const frame = event.currentTarget.getBoundingClientRect();
+    const pointer = clientToPixel(view, frame, event.clientX, event.clientY);
+    const at = toPixel(transform, marker.position);
+    return {
+      marker,
+      grip: { x: at.x - pointer.x, y: at.y - pointer.y },
+    };
+  }
+
   function onPointerDown(event: PointerEvent<SVGSVGElement>) {
     gesture.current.suppressClick = false;
     pointers.current.set(event.pointerId, {
@@ -167,9 +191,11 @@ export function RadarMap({
     if (pointers.current.size === 1) {
       gesture.current.start = { x: event.clientX, y: event.clientY };
       gesture.current.dragging = false;
+      gesture.current.grabbed = grabMarker(event);
     } else {
       // a second finger starts a pinch
       gesture.current.dragging = true;
+      gesture.current.grabbed = null;
     }
   }
 
@@ -204,6 +230,19 @@ export function RadarMap({
       gesture.current.dragging = true;
       // Only a real drag captures the pointer, so a plain click still reaches its target.
       event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    const { grabbed } = gesture.current;
+    if (grabbed) {
+      const pointer = clientToPixel(view, frame, current.x, current.y);
+      const pixel = clampToImage({
+        x: pointer.x + grabbed.grip.x,
+        y: pointer.y + grabbed.grip.y,
+      });
+      onMarkerMove?.(grabbed.marker, {
+        ...toWorld(transform, pixel),
+        layer: layer.slug,
+      });
+      return;
     }
     setView((v) => {
       const delta = screenToImageDelta(
@@ -313,7 +352,11 @@ export function RadarMap({
                 tabIndex={0}
                 aria-label={marker.label}
                 aria-pressed={selected}
-                className="cursor-pointer outline-none"
+                className={
+                  onMarkerMove
+                    ? "cursor-grab outline-none"
+                    : "cursor-pointer outline-none"
+                }
                 onClick={(event) => {
                   event.stopPropagation();
                   onMarkerClick?.(marker);

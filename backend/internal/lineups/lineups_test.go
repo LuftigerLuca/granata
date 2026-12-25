@@ -54,8 +54,8 @@ func valid() lineups.Input {
 		Description: "Aim at the pipe, jump throw.",
 		GrenadeType: dbgen.GrenadeTypeSmoke, Side: dbgen.TeamSideT,
 		Technique: dbgen.ThrowTechniqueJump, Strength: dbgen.ThrowStrengthLeftClick,
-		Throw:  lineups.Position{X: 100.5, Y: -200, Z: 10},
-		Target: lineups.Position{X: -300, Y: 400.25, Z: -600},
+		Throw:  lineups.Position{X: 100.5, Y: -200, Z: new(10.0)},
+		Target: lineups.Position{X: -300, Y: 400.25, Z: new(-600.0)},
 		Pitch:  -12.5, Yaw: 90,
 		Tags: []string{"b-site", "Retake"},
 	}
@@ -70,6 +70,11 @@ func mustCreate(t *testing.T, svc *lineups.Service, owner uuid.UUID, in lineups.
 	return l
 }
 
+func samePosition(a, b lineups.Position) bool {
+	sameZ := (a.Z == nil) == (b.Z == nil) && (a.Z == nil || *a.Z == *b.Z)
+	return a.X == b.X && a.Y == b.Y && sameZ
+}
+
 func TestCreate(t *testing.T) {
 	svc, _ := fixture(t)
 
@@ -82,7 +87,7 @@ func TestCreate(t *testing.T) {
 	want.Tags = []string{"b-site", "retake"} // lower case and sorted
 	if got.Title != want.Title || got.Map != "nuke" || got.ThrowLayer != "default" || got.TargetLayer != "lower" ||
 		got.GrenadeType != want.GrenadeType || got.Side != want.Side || got.Technique != want.Technique || got.Strength != want.Strength ||
-		got.Throw != want.Throw || got.Target != want.Target || got.Pitch != want.Pitch || got.Yaw != want.Yaw ||
+		!samePosition(got.Throw, want.Throw) || !samePosition(got.Target, want.Target) || got.Pitch != want.Pitch || got.Yaw != want.Yaw ||
 		got.Description != want.Description || !slices.Equal(got.Tags, want.Tags) {
 		t.Errorf("Create() = %+v, want %+v", got, want)
 	}
@@ -101,6 +106,22 @@ func TestCreateTrimsTheTitleAndKeepsNoTagsAsAnEmptyList(t *testing.T) {
 
 	if got.Title != "Vent smoke" || got.Tags == nil || len(got.Tags) != 0 {
 		t.Errorf("title %q, tags %#v, want a trimmed title and an empty, non-nil tag list", got.Title, got.Tags)
+	}
+}
+
+func TestAnUnknownAltitudeStaysUnknown(t *testing.T) {
+	svc, _ := fixture(t)
+	in := valid()
+	in.Throw.Z = nil
+
+	created := mustCreate(t, svc, alice, in)
+	stored, err := svc.Get(context.Background(), alice, created.ID)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !samePosition(stored.Throw, in.Throw) || !samePosition(stored.Target, in.Target) {
+		t.Errorf("throw = %+v, target = %+v, want only the altitude of the throw to be unknown", stored.Throw, stored.Target)
 	}
 }
 
@@ -218,7 +239,7 @@ func TestUpdateReplacesEverything(t *testing.T) {
 		Map: "mirage", ThrowLayer: "default", TargetLayer: "default",
 		Title: "Window flash", GrenadeType: dbgen.GrenadeTypeFlash, Side: dbgen.TeamSideCt,
 		Technique: dbgen.ThrowTechniqueRun, Strength: dbgen.ThrowStrengthBothClicks,
-		Throw: lineups.Position{X: 1, Y: 2, Z: 3}, Target: lineups.Position{X: 4, Y: 5, Z: 6},
+		Throw: lineups.Position{X: 1, Y: 2, Z: new(3.0)}, Target: lineups.Position{X: 4, Y: 5, Z: new(6.0)},
 		Pitch: 45, Yaw: -170, Tags: []string{"mid"},
 	}
 	got, err := svc.Update(context.Background(), alice, created.ID, in)
@@ -228,7 +249,7 @@ func TestUpdateReplacesEverything(t *testing.T) {
 	}
 	if got.ID != created.ID || got.OwnerID != alice || got.Map != "mirage" || got.Title != "Window flash" || got.Description != "" ||
 		got.GrenadeType != dbgen.GrenadeTypeFlash || got.Side != dbgen.TeamSideCt || got.Technique != dbgen.ThrowTechniqueRun ||
-		got.Strength != dbgen.ThrowStrengthBothClicks || got.Throw != in.Throw || got.Target != in.Target ||
+		got.Strength != dbgen.ThrowStrengthBothClicks || !samePosition(got.Throw, in.Throw) || !samePosition(got.Target, in.Target) ||
 		got.Pitch != 45 || got.Yaw != -170 || !slices.Equal(got.Tags, []string{"mid"}) {
 		t.Errorf("Update() = %+v", got)
 	}
@@ -318,10 +339,10 @@ func TestValidation(t *testing.T) {
 		{"yaw too low", func(in *lineups.Input) { in.Yaw = -180.1 }, "yaw must be between"},
 		{"throw x too large", func(in *lineups.Input) { in.Throw.X = 100001 }, "coordinates must be numbers"},
 		{"throw y is NaN", func(in *lineups.Input) { in.Throw.Y = math.NaN() }, "coordinates must be numbers"},
-		{"throw z is infinite", func(in *lineups.Input) { in.Throw.Z = math.Inf(1) }, "coordinates must be numbers"},
+		{"throw z is infinite", func(in *lineups.Input) { in.Throw.Z = new(math.Inf(1)) }, "coordinates must be numbers"},
 		{"target x too small", func(in *lineups.Input) { in.Target.X = -100001 }, "coordinates must be numbers"},
 		{"target y is NaN", func(in *lineups.Input) { in.Target.Y = math.NaN() }, "coordinates must be numbers"},
-		{"target z is infinite", func(in *lineups.Input) { in.Target.Z = math.Inf(-1) }, "coordinates must be numbers"},
+		{"target z is infinite", func(in *lineups.Input) { in.Target.Z = new(math.Inf(-1)) }, "coordinates must be numbers"},
 		{"tag with capital letters is fine but one with a symbol is not", func(in *lineups.Input) { in.Tags = []string{"a$"} }, "the tag"},
 		{"empty tag", func(in *lineups.Input) { in.Tags = []string{"  "} }, "the tag"},
 		{"too long tag", func(in *lineups.Input) { in.Tags = []string{strings.Repeat("a", 33)} }, "the tag"},
@@ -352,8 +373,8 @@ func TestValidation(t *testing.T) {
 		in.Title = strings.Repeat("ä", 120) // 120 characters, more than 120 bytes
 		in.Description = strings.Repeat("a", 4000)
 		in.Pitch, in.Yaw = 90, -180
-		in.Throw = lineups.Position{X: 100000, Y: -100000, Z: 100000}
-		in.Target = lineups.Position{X: -100000, Y: 100000, Z: -100000}
+		in.Throw = lineups.Position{X: 100000, Y: -100000, Z: new(100000.0)}
+		in.Target = lineups.Position{X: -100000, Y: 100000, Z: new(-100000.0)}
 		in.Tags = []string{"a", strings.Repeat("a", 32), "t01", "t02", "t03", "t04", "t05", "t06", "t07", "t08"}
 		if _, err := svc.Create(ctx, alice, in); err != nil {
 			t.Errorf("Create() = %v, want nil", err)

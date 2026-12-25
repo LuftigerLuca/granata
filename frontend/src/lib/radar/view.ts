@@ -76,6 +76,11 @@ export function clientToPixel(
   };
 }
 
+/** The closest point on the image, for something that is dragged past its edge. */
+export function clampToImage(p: Point): Point {
+  return { x: clamp(p.x, 0, IMAGE_SIZE), y: clamp(p.y, 0, IMAGE_SIZE) };
+}
+
 /** The screen distance as image pixels, for dragging. */
 export function screenToImageDelta(
   view: View,
