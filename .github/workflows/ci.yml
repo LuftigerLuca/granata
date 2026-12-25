@@ -146,6 +146,17 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
 
+      # The image build takes the radar images from here, so that not every run depends
+      # on a download. The script verifies the checksums and loads only what is missing.
+      - uses: actions/cache@v6
+        with:
+          path: frontend/public/radar
+          key: radars-${{ hashFiles('frontend/radars.json') }}
+
+      - name: Radar images
+        working-directory: frontend
+        run: node scripts/fetch-radars.ts
+
       # Random per run; GITHUB_ENV applies from the next step on.
       - name: Generate a database password
         run: echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
