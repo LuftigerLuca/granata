@@ -23,6 +23,9 @@ export async function Account() {
         <Link href="/practice" className="font-medium underline">
           Practice your lineups
         </Link>
+        <Link href="/quiz" className="font-medium underline">
+          Map quiz
+        </Link>
         <Link href="/maps" className="font-medium underline">
           Browse the maps
         </Link>
