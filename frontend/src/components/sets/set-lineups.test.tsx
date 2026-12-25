@@ -57,12 +57,16 @@ describe("the lineups of a set", () => {
       params: { path: { id: "7" } },
       body: { lineupIds: ["a", "c", "b"] },
     });
+    // Clicks are ignored until the previous change is done.
+    await waitFor(() =>
+      expect(screen.getByRole("region")).toHaveAttribute("aria-busy", "false"),
+    );
     await userEvent.click(button("Move Lineup a down"));
     expect(put).toHaveBeenLastCalledWith("/sets/{id}/lineups", {
       params: { path: { id: "7" } },
       body: { lineupIds: ["b", "a", "c"] },
     });
-    expect(refresh).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
   });
 
   it("can be taken out", async () => {

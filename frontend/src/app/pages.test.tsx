@@ -18,6 +18,11 @@ vi.mock("@/components/sets/set-page-content", () => ({
   SetContent: () => <p>set details</p>,
   EditSetContent: () => <p>edit set</p>,
 }));
+vi.mock("@/components/shares/shared-page-content", () => ({
+  SharedLineupContent: () => <p>shared lineup</p>,
+  SharedSetContent: () => <p>shared set</p>,
+  SharedSetLineupContent: () => <p>lineup of a shared set</p>,
+}));
 vi.mock("@/components/sets/set-form", () => ({
   SetForm: () => <p>set form</p>,
 }));
@@ -39,6 +44,9 @@ import RegisterPage from "./register/page";
 import EditSetPage from "./sets/[id]/edit/page";
 import SetPage from "./sets/[id]/page";
 import SetsPage from "./sets/page";
+import SharedLineupPage from "./shared/lineups/[token]/page";
+import SharedSetLineupPage from "./shared/sets/[token]/lineups/[lineupId]/page";
+import SharedSetPage from "./shared/sets/[token]/page";
 
 describe("pages", () => {
   it("the start page shows the account card", () => {
@@ -132,6 +140,21 @@ describe("pages", () => {
     render(
       <Page
         params={Promise.resolve({ id: "1" })}
+        searchParams={Promise.resolve({})}
+      />,
+    );
+
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it.each([
+    [SharedLineupPage, "shared lineup"],
+    [SharedSetPage, "shared set"],
+    [SharedSetLineupPage, "lineup of a shared set"],
+  ])("the shared pages show their content (%#)", (Page, text) => {
+    render(
+      <Page
+        params={Promise.resolve({ token: "abc", lineupId: "1" })}
         searchParams={Promise.resolve({})}
       />,
     );

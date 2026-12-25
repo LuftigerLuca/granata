@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { createApiClient } from "@/lib/api/client";
 import { callApi } from "@/lib/api/call";
+import { returnPath } from "@/lib/auth/return-path";
 import { loginSchema, type LoginValues } from "@/lib/auth/schemas";
 
 export function LoginForm() {
@@ -35,7 +36,7 @@ export function LoginForm() {
       setError(outcome.message);
       return;
     }
-    router.replace("/");
+    router.replace(returnPath(window.location.search));
     router.refresh();
   }
 

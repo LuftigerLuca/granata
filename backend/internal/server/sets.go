@@ -61,11 +61,7 @@ func (s service) GetSet(ctx context.Context, request api.GetSetRequestObject) (a
 	case err != nil:
 		return nil, err
 	}
-	items := make([]api.Lineup, 0, len(list))
-	for _, l := range list {
-		items = append(items, toAPILineup(l))
-	}
-	return api.GetSet200JSONResponse{Set: toAPISet(set), Lineups: items}, nil
+	return api.GetSet200JSONResponse{Set: toAPISet(set), Lineups: toAPILineups(list)}, nil
 }
 
 func (s service) UpdateSet(ctx context.Context, request api.UpdateSetRequestObject) (api.UpdateSetResponseObject, error) {

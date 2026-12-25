@@ -881,6 +881,354 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /lineups/{id}/share:
+    get:
+      operationId: getLineupShare
+      summary: How one of your lineups is shared
+      description: Only the owner can see this.
+      tags: [sharing]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LineupId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The share. Without a token the lineup is private.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Share"
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no lineup with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      operationId: shareLineup
+      summary: Share a lineup by link
+      description: Every logged-in user who has the token can read the lineup from then on. Sharing it again keeps the token.
+      tags: [sharing]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LineupId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The share with its token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Share"
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no lineup with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: unshareLineup
+      summary: Make a lineup private again
+      description: The token stops working right away and for good; sharing again creates a new one.
+      tags: [sharing]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LineupId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "204":
+          description: The lineup is private.
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no lineup with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /sets/{id}/share:
+    get:
+      operationId: getSetShare
+      summary: How one of your sets is shared
+      description: Only the owner can see this.
+      tags: [sharing]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SetId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The share. Without a token the set is private.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Share"
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no set with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      operationId: shareSet
+      summary: Share a set by link
+      description: Every logged-in user who has the token can read the set from then on. Sharing it again keeps the token.
+      tags: [sharing]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SetId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The share with its token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Share"
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no set with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: unshareSet
+      summary: Make a set private again
+      description: The token stops working right away and for good; sharing again creates a new one.
+      tags: [sharing]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SetId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "204":
+          description: The set is private.
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no set with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /shared/lineups/{token}:
+    get:
+      operationId: getSharedLineup
+      summary: A lineup that somebody shared
+      description: For every logged-in user who has the token.
+      tags: [sharing]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ShareToken"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The lineup.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SharedLineup"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The token is unknown or was revoked (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /shared/lineups/{token}/media/{mediaId}:
+    get:
+      operationId: getSharedLineupMedia
+      summary: The image file of a screenshot in a shared lineup
+      description: For every logged-in user who has the token.
+      tags: [sharing]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ShareToken"
+        - $ref: "#/components/parameters/MediaId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The image, 1920 x 1080 pixels.
+          headers:
+            Cache-Control:
+              description: Nobody may keep the image, so that it is gone when the token is revoked.
+              required: true
+              schema:
+                type: string
+          content:
+            image/webp:
+              schema: { type: string, format: binary }
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The token is unknown or was revoked, or it does not lead to this screenshot (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /shared/sets/{token}:
+    get:
+      operationId: getSharedSet
+      summary: A set that somebody shared
+      description: For every logged-in user who has the token.
+      tags: [sharing]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ShareToken"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The set.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SharedLineupSet"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The token is unknown or was revoked (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /shared/sets/{token}/media/{mediaId}:
+    get:
+      operationId: getSharedSetMedia
+      summary: The image file of a screenshot in a shared set
+      description: For every logged-in user who has the token.
+      tags: [sharing]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ShareToken"
+        - $ref: "#/components/parameters/MediaId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The image, 1920 x 1080 pixels.
+          headers:
+            Cache-Control:
+              description: Nobody may keep the image, so that it is gone when the token is revoked.
+              required: true
+              schema:
+                type: string
+          content:
+            image/webp:
+              schema: { type: string, format: binary }
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The token is unknown or was revoked, or it does not lead to this screenshot (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     sessionCookie:
@@ -920,6 +1268,13 @@ components:
       schema:
         type: string
         format: uuid
+    ShareToken:
+      name: token
+      in: path
+      required: true
+      description: The secret part of a share link.
+      schema:
+        type: string
     MapFilter:
       name: map
       in: query
@@ -1191,6 +1546,35 @@ components:
       type: object
       required: [set, lineups]
       properties:
+        set:
+          $ref: "#/components/schemas/LineupSet"
+        lineups:
+          type: array
+          description: The lineups in the order of the set.
+          items:
+            $ref: "#/components/schemas/Lineup"
+    Share:
+      type: object
+      properties:
+        token:
+          type: string
+          description: The secret part of the link. Absent when nothing is shared.
+    SharedLineup:
+      type: object
+      required: [owner, lineup]
+      properties:
+        owner:
+          type: string
+          description: The username of the owner.
+        lineup:
+          $ref: "#/components/schemas/Lineup"
+    SharedLineupSet:
+      type: object
+      required: [owner, set, lineups]
+      properties:
+        owner:
+          type: string
+          description: The username of the owner.
         set:
           $ref: "#/components/schemas/LineupSet"
         lineups:

@@ -72,6 +72,9 @@ type fakeLineups struct {
 
 	setInput lineups.SetInput
 	order    []uuid.UUID
+
+	shareToken string // the token that the service answers with
+	token      string // the token that the service was asked for
 }
 
 func (f *fakeLineups) AddMedia(_ context.Context, owner, lineup uuid.UUID, data []byte) (lineups.Media, error) {
@@ -148,6 +151,16 @@ var lineupEndpoints = []endpoint{
 	{"add media", http.MethodPost, lineupPath + "/media", "image data"},
 	{"read media", http.MethodGet, mediaPath, ""},
 	{"delete media", http.MethodDelete, mediaPath, ""},
+	{"get share of lineup", http.MethodGet, lineupPath + "/share", ""},
+	{"share lineup", http.MethodPut, lineupPath + "/share", ""},
+	{"unshare lineup", http.MethodDelete, lineupPath + "/share", ""},
+	{"get share of set", http.MethodGet, setPath + "/share", ""},
+	{"share set", http.MethodPut, setPath + "/share", ""},
+	{"unshare set", http.MethodDelete, setPath + "/share", ""},
+	{"get shared lineup", http.MethodGet, sharedLineupPath, ""},
+	{"get shared set", http.MethodGet, sharedSetPath, ""},
+	{"read media of shared lineup", http.MethodGet, sharedLineupPath + sharedMedia, ""},
+	{"read media of shared set", http.MethodGet, sharedSetPath + sharedMedia, ""},
 }
 
 func TestLineupEndpointsNeedASession(t *testing.T) {
@@ -171,7 +184,7 @@ func TestLineupEndpointsNeedASession(t *testing.T) {
 				if tc.status == http.StatusUnauthorized && errorCode(t, rec) != "unauthenticated" {
 					t.Errorf("%s: code = %q, want unauthenticated", name, errorCode(t, rec))
 				}
-				if f.owner != uuid.Nil {
+				if f.owner != uuid.Nil || f.token != "" {
 					t.Errorf("%s: the service was called without a user", name)
 				}
 			}

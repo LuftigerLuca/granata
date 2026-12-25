@@ -123,7 +123,7 @@ func (q *Queries) GetSet(ctx context.Context, arg GetSetParams) (GetSetRow, erro
 }
 
 const listLineupsOfSet = `-- name: ListLineupsOfSet :many
-SELECT l.id, l.owner_id, l.map_id, l.throw_layer_id, l.target_layer_id, l.title, l.description, l.grenade_type, l.side, l.technique, l.strength, l.throw_x, l.throw_y, l.throw_z, l.target_x, l.target_y, l.target_z, l.pitch, l.yaw, l.created_at, l.updated_at, m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug
+SELECT l.id, l.owner_id, l.map_id, l.throw_layer_id, l.target_layer_id, l.title, l.description, l.grenade_type, l.side, l.technique, l.strength, l.throw_x, l.throw_y, l.throw_z, l.target_x, l.target_y, l.target_z, l.pitch, l.yaw, l.created_at, l.updated_at, l.share_token, m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug
 FROM lineup_set_items i
 JOIN lineups l ON l.id = i.lineup_id
 JOIN maps m ON m.id = l.map_id
@@ -171,6 +171,7 @@ func (q *Queries) ListLineupsOfSet(ctx context.Context, setID uuid.UUID) ([]List
 			&i.Lineup.Yaw,
 			&i.Lineup.CreatedAt,
 			&i.Lineup.UpdatedAt,
+			&i.Lineup.ShareToken,
 			&i.MapSlug,
 			&i.ThrowLayerSlug,
 			&i.TargetLayerSlug,

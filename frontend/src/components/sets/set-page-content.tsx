@@ -2,11 +2,13 @@ import Link from "next/link";
 import { DeleteSet } from "@/components/sets/delete-set";
 import { SetForm } from "@/components/sets/set-form";
 import { SetLineups } from "@/components/sets/set-lineups";
+import { ShareLink } from "@/components/shares/share-link";
 import { buttonVariants } from "@/components/ui/button";
 import { NO_FILTERS } from "@/lib/lineups/filters";
 import { getLineups } from "@/lib/lineups/queries";
 import { getMaps } from "@/lib/maps";
 import { getSet, getSets } from "@/lib/sets/queries";
+import { getShareToken } from "@/lib/shares/queries";
 import { cn } from "@/lib/utils";
 
 /** The visitor's sets as links. Reads the session, so it needs a Suspense boundary. */
@@ -45,10 +47,11 @@ export async function SetContent({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [{ set, lineups }, library, maps] = await Promise.all([
+  const [{ set, lineups }, library, maps, token] = await Promise.all([
     getSet(id),
     getLineups(undefined, NO_FILTERS),
     getMaps(),
+    getShareToken("sets", id),
   ]);
   return (
     <>
@@ -80,6 +83,7 @@ export async function SetContent({
         library={library}
         maps={maps}
       />
+      <ShareLink kind="sets" id={set.id} token={token} />
     </>
   );
 }
