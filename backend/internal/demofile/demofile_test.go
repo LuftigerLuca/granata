@@ -19,7 +19,7 @@ import (
 // readDemo unpacks a demo of testdata/demos.
 func readDemo(t *testing.T, name string) []byte {
 	t.Helper()
-	file, err := os.Open("../../../testdata/demos/" + name + ".dem.gz")
+	file, err := os.DirFS("../../../testdata/demos").Open(name + ".dem.gz")
 	if err != nil {
 		t.Fatal(err)
 	}
