@@ -267,7 +267,7 @@ describe("a stored lineup", () => {
     await userEvent.selectOptions(field("Throw position", "Level"), "Lower");
     await submit("Save changes");
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/maps/nuke"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/lineups/7"));
     expect(put).toHaveBeenCalledWith("/lineups/{id}", {
       params: { path: { id: "7" } },
       body: expect.objectContaining({

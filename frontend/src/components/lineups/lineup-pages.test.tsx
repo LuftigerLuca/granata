@@ -29,6 +29,16 @@ vi.mock("./lineup-form", () => ({
     </>
   ),
 }));
+vi.mock("./lineup-details", () => ({
+  LineupDetails: (props: {
+    map: { name: string };
+    lineup: { title: string };
+  }) => (
+    <p>
+      details of {props.lineup.title} on {props.map.name}
+    </p>
+  ),
+}));
 vi.mock("./lineup-media", () => ({
   LineupMedia: (props: { lineupId: string; media: unknown[] }) => (
     <p>
@@ -37,7 +47,11 @@ vi.mock("./lineup-media", () => ({
   ),
 }));
 
-import { EditLineupContent, NewLineupContent } from "./lineup-page-content";
+import {
+  EditLineupContent,
+  LineupContent,
+  NewLineupContent,
+} from "./lineup-page-content";
 import { MapLineups } from "./map-lineups";
 
 beforeEach(() => vi.clearAllMocks());
@@ -57,6 +71,27 @@ describe("NewLineupContent", () => {
   });
 });
 
+describe("LineupContent", () => {
+  it("shows the lineup and the ways to its map and its form", async () => {
+    render(await LineupContent({ params: Promise.resolve({ id: "7" }) }));
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Vent smoke" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("details of Vent smoke on Map nuke"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Map nuke" })).toHaveAttribute(
+      "href",
+      "/maps/nuke",
+    );
+    expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute(
+      "href",
+      "/lineups/7/edit",
+    );
+  });
+});
+
 describe("EditLineupContent", () => {
   it("shows the form of the lineup on its map", async () => {
     render(await EditLineupContent({ params: Promise.resolve({ id: "7" }) }));
@@ -68,6 +103,9 @@ describe("EditLineupContent", () => {
       screen.getByText("form for Vent smoke on Map nuke"),
     ).toBeInTheDocument();
     expect(screen.getByText("1 screenshot of 7")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Back to the lineup" }),
+    ).toHaveAttribute("href", "/lineups/7");
   });
 });
 
@@ -86,7 +124,7 @@ describe("MapLineups", () => {
     );
     expect(screen.getByRole("link", { name: "Vent smoke" })).toHaveAttribute(
       "href",
-      "/lineups/1/edit",
+      "/lineups/1",
     );
     expect(screen.queryByText("Window smoke")).not.toBeInTheDocument();
   });

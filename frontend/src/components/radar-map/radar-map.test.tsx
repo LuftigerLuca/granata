@@ -130,6 +130,15 @@ describe("the layer switch", () => {
     );
   });
 
+  it.each([
+    ["lower", "/radar/lower.png"],
+    ["unknown", "/radar/default.png"],
+  ])("can start on another layer: %s", (initialLayer, image) => {
+    const { svg } = renderMap({ layers: nuke, initialLayer });
+
+    expect(svg.querySelector("image")).toHaveAttribute("href", image);
+  });
+
   it("only shows the layers that have a radar", () => {
     renderMap({
       layers: [...nuke, { id: "x", slug: "x", name: "No radar", position: 3 }],
