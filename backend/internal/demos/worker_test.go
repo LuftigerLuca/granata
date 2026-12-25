@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -11,18 +12,33 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
+	"github.com/LuftigerLuca/granata/backend/internal/demofile"
 	"github.com/LuftigerLuca/granata/backend/internal/demos"
 )
 
-func TestFailuresAreRecordedWithTheirReason(t *testing.T) {
+func TestTheOutcomeOfTheProcessing(t *testing.T) {
+	nuke := func(throws int, err error) demos.Process {
+		return func(context.Context, io.Reader) (demofile.Demo, error) {
+			return demofile.Demo{Map: "de_nuke", Throws: slices.Repeat([]demofile.Throw{testThrow}, throws)}, err
+		}
+	}
 	for name, tc := range map[string]struct {
-		process func(io.Reader) error
-		want    dbgen.DemoProblem
+		process demos.Process
+		status  dbgen.DemoStatus
+		problem dbgen.DemoProblem
+		throws  int
 	}{
-		"incomplete": {func(io.Reader) error { return demos.ErrIncomplete }, dbgen.DemoProblemIncomplete},
-		"damaged":    {func(io.Reader) error { return demos.ErrDamaged }, dbgen.DemoProblemDamaged},
-		"unexpected": {func(io.Reader) error { return errDisk }, dbgen.DemoProblemInternal},
-		"a panic":    {func(io.Reader) error { panic("boom") }, dbgen.DemoProblemInternal},
+		"throws":                   {nuke(2, nil), dbgen.DemoStatusDone, "", 2},
+		"no throws":                {nuke(0, nil), dbgen.DemoStatusDone, "", 0},
+		"incomplete":               {nuke(0, demofile.ErrIncomplete), dbgen.DemoStatusFailed, dbgen.DemoProblemIncomplete, 0},
+		"incomplete, after throws": {nuke(1, demofile.ErrIncomplete), dbgen.DemoStatusDone, dbgen.DemoProblemIncomplete, 1},
+		"damaged":                  {nuke(0, demofile.ErrDamaged), dbgen.DemoStatusFailed, dbgen.DemoProblemDamaged, 0},
+		"damaged, after throws":    {nuke(1, demofile.ErrDamaged), dbgen.DemoStatusDone, dbgen.DemoProblemDamaged, 1},
+		"unexpected, after throws": {nuke(1, errDisk), dbgen.DemoStatusFailed, dbgen.DemoProblemInternal, 0},
+		"a panic":                  {func(context.Context, io.Reader) (demofile.Demo, error) { panic("boom") }, dbgen.DemoStatusFailed, dbgen.DemoProblemInternal, 0},
+		"an unknown map": {func(context.Context, io.Reader) (demofile.Demo, error) {
+			return demofile.Demo{Map: "aim_redline", Throws: []demofile.Throw{testThrow}}, nil
+		}, dbgen.DemoStatusFailed, dbgen.DemoProblemUnknownMap, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t, tc.process)
@@ -30,8 +46,12 @@ func TestFailuresAreRecordedWithTheirReason(t *testing.T) {
 			if err := f.ProcessWaiting(context.Background()); err != nil {
 				t.Fatal(err)
 			}
-			if got := f.get(t, id); got.Status != dbgen.DemoStatusFailed || got.Problem != tc.want {
-				t.Errorf("status = %s, problem = %s, want failed, %s", got.Status, got.Problem, tc.want)
+			wantMap := ""
+			if tc.status == dbgen.DemoStatusDone {
+				wantMap = "nuke"
+			}
+			if got := f.get(t, id); got.Status != tc.status || got.Problem != tc.problem || got.Throws != tc.throws || got.Map != wantMap {
+				t.Errorf("demo = %+v, want %s with the problem %q and %d throws", got, tc.status, tc.problem, tc.throws)
 			}
 			if left := f.files.names(t); len(left) != 0 {
 				t.Errorf("files = %v, want none", left)
@@ -40,8 +60,53 @@ func TestFailuresAreRecordedWithTheirReason(t *testing.T) {
 	}
 }
 
+func TestThrowsAreStoredWithTheLayersOfTheMap(t *testing.T) {
+	f := newFixture(t, oneThrow)
+	id := f.upload(t, validDemo)
+	if err := f.ProcessWaiting(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	var got demofile.Throw
+	var path []float64
+	var demo uuid.UUID
+	var throwLayer, targetLayer string
+	if err := f.pool.QueryRow(context.Background(), `
+		SELECT demo_id, round, tick, player, grenade_type, side, technique, strength,
+			throw_x, throw_y, throw_z, target_x, target_y, target_z, pitch, yaw, path, a.slug, b.slug
+		FROM demo_throws JOIN map_layers a ON a.id = throw_layer_id JOIN map_layers b ON b.id = target_layer_id`).Scan(
+		&demo, &got.Round, &got.Tick, &got.Player, &got.GrenadeType, &got.Side, &got.Technique, &got.Strength,
+		&got.Position.X, &got.Position.Y, &got.Position.Z, &got.Target.X, &got.Target.Y, &got.Target.Z,
+		&got.Pitch, &got.Yaw, &path, &throwLayer, &targetLayer); err != nil {
+		t.Fatal(err)
+	}
+	got.Path = testThrow.Path
+	if demo != id || !reflect.DeepEqual(got, testThrow) || !slices.Equal(path, []float64{1, 2, -36, 4, 5, -600}) {
+		t.Errorf("stored %+v with the path %v for %v, want %+v", got, path, demo, testThrow)
+	}
+	if throwLayer != "default" || targetLayer != "lower" {
+		t.Errorf("layers = %s, %s, want default, lower", throwLayer, targetLayer)
+	}
+}
+
+func TestADemoThatIsDeletedWhileItRunsLeavesNothing(t *testing.T) {
+	var f fixture
+	f = newFixture(t, func(ctx context.Context, r io.Reader) (demofile.Demo, error) {
+		f.exec(t, `DELETE FROM demo_imports`)
+		return oneThrow(ctx, r)
+	})
+	f.upload(t, validDemo)
+	if err := f.ProcessWaiting(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var throws int
+	if err := f.pool.QueryRow(context.Background(), `SELECT count(*) FROM demo_throws`).Scan(&throws); err != nil || throws != 0 {
+		t.Errorf("%d throws are left, %v", throws, err)
+	}
+}
+
 func TestAMissingFileFailsTheDemo(t *testing.T) {
-	f := newFixture(t, demos.Check)
+	f := newFixture(t, nothing)
 	id := f.upload(t, validDemo)
 	if err := f.files.Dir.Remove(id.String()); err != nil {
 		t.Fatal(err)
@@ -56,10 +121,10 @@ func TestAMissingFileFailsTheDemo(t *testing.T) {
 
 func TestDemosAreProcessedInTheOrderOfTheirArrival(t *testing.T) {
 	var order []string
-	f := newFixture(t, func(r io.Reader) error {
-		data, err := io.ReadAll(r)
+	f := newFixture(t, func(ctx context.Context, r io.Reader) (demofile.Demo, error) {
+		data, _ := io.ReadAll(r)
 		order = append(order, string(data[len(data)-1:]))
-		return err
+		return nothing(ctx, r)
 	})
 	for _, name := range []string{"1", "2", "3"} {
 		f.upload(t, validDemo+name)
@@ -74,10 +139,9 @@ func TestDemosAreProcessedInTheOrderOfTheirArrival(t *testing.T) {
 
 func TestADemoSurvivesTheStopOfTheServer(t *testing.T) {
 	ctx, stop := context.WithCancel(context.Background())
-	f := newFixture(t, func(r io.Reader) error {
+	f := newFixture(t, func(ctx context.Context, _ io.Reader) (demofile.Demo, error) {
 		stop() // in the middle of the processing
-		_, err := io.ReadAll(r)
-		return err
+		return demofile.Demo{}, ctx.Err()
 	})
 	id := f.upload(t, validDemo)
 	if err := f.ProcessWaiting(ctx); !errors.Is(err, context.Canceled) {
@@ -87,7 +151,7 @@ func TestADemoSurvivesTheStopOfTheServer(t *testing.T) {
 		t.Fatalf("status after the stop = %s, want running", got.Status)
 	}
 
-	restarted := demos.NewService(f.pool, f.files, demos.Check)
+	restarted := demos.NewService(f.pool, f.files, nothing)
 	if err := restarted.ProcessWaiting(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +161,7 @@ func TestADemoSurvivesTheStopOfTheServer(t *testing.T) {
 }
 
 func TestADemoThatNeverEndsIsGivenUp(t *testing.T) {
-	f := newFixture(t, demos.Check)
+	f := newFixture(t, nothing)
 	id := f.upload(t, validDemo)
 	f.exec(t, `UPDATE demo_imports SET status = 'running', attempts = 3`)
 
@@ -111,7 +175,7 @@ func TestADemoThatNeverEndsIsGivenUp(t *testing.T) {
 
 func TestLeftoversAreCleanedUp(t *testing.T) {
 	ctx := context.Background()
-	f := newFixture(t, demos.Check)
+	f := newFixture(t, nothing)
 	abandoned, active := f.create(t, validDemo), f.create(t, validDemo)
 	for _, demo := range []demos.Import{abandoned, active} {
 		if _, err := f.AddPart(ctx, alice, demo.ID, 0, []byte(validDemo[:100])); err != nil {
@@ -146,7 +210,7 @@ func TestLeftoversAreCleanedUp(t *testing.T) {
 func TestRunProcessesDemosAsTheyArrive(t *testing.T) {
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
-	f := newFixture(t, demos.Check)
+	f := newFixture(t, nothing)
 	f.files.namesErr = errDisk // the first round fails, which must not end Run
 	started := f.upload(t, validDemo)
 

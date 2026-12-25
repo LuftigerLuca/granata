@@ -49,9 +49,9 @@ func (f *fakeDemos) Create(_ context.Context, owner uuid.UUID, fileName string, 
 
 func (f *fakeDemos) List(_ context.Context, owner uuid.UUID) ([]demos.Import, error) {
 	f.owner = owner
-	waiting := testDemo
-	waiting.Status, waiting.Problem = dbgen.DemoStatusWaiting, ""
-	return []demos.Import{testDemo, waiting}, f.err
+	done := testDemo
+	done.Status, done.Problem, done.Map = dbgen.DemoStatusDone, "", "nuke" // without any throws
+	return []demos.Import{testDemo, done}, f.err
 }
 
 func (f *fakeDemos) Get(_ context.Context, owner, id uuid.UUID) (demos.Import, error) {
@@ -111,14 +111,14 @@ func TestDemoEndpointsReportUnexpectedFailures(t *testing.T) {
 }
 
 func TestDemoEndpoints(t *testing.T) {
-	waiting := strings.Replace(strings.Replace(demoJSON, `"problem":"damaged",`, "", 1), "failed", "waiting", 1)
+	done := strings.NewReplacer(`"problem":"damaged",`, "", `"failed"`, `"done","throws":0`, `"received"`, `"map":"nuke","received"`).Replace(demoJSON)
 	for name, tc := range map[string]struct {
 		endpoint endpoint
 		status   int
 		body     string
 		want     fakeDemos
 	}{
-		"list":     {demoEndpoints[0], http.StatusOK, "[" + demoJSON + "," + waiting + "]", fakeDemos{owner: testUser.ID}},
+		"list":     {demoEndpoints[0], http.StatusOK, "[" + demoJSON + "," + done + "]", fakeDemos{owner: testUser.ID}},
 		"create":   {demoEndpoints[1], http.StatusCreated, demoJSON, fakeDemos{owner: testUser.ID, fileName: "match.dem", size: 100}},
 		"get":      {demoEndpoints[2], http.StatusOK, demoJSON, fakeDemos{owner: testUser.ID, id: demoID}},
 		"add part": {demoEndpoints[3], http.StatusOK, demoJSON, fakeDemos{owner: testUser.ID, id: demoID, offset: 40, data: "part"}},

@@ -33,22 +33,31 @@ const STATUSES: Record<
 > = {
   uploading: { label: "Upload not finished", variant: "outline" },
   waiting: { label: "Waiting", variant: "secondary" },
-  running: { label: "Checking…", variant: "secondary" },
-  done: { label: "Checked", variant: "default" },
+  running: { label: "Processing…", variant: "secondary" },
+  done: { label: "Done", variant: "default" },
   failed: { label: "Failed", variant: "destructive" },
 };
 
 const PROBLEMS: Record<NonNullable<Demo["problem"]>, string> = {
-  incomplete:
-    "The file ends too early. Download the demo again and upload it once more.",
+  incomplete: "The file ends too early. Download the demo again.",
   damaged: "The file is damaged. Download the demo again.",
+  unknown_map: "Granata does not have the map of this demo.",
   internal: "Something went wrong on the server. Upload the demo once more.",
 };
 
 const megabytes = (bytes: number) => `${Math.ceil(bytes / 1_000_000)} MB`;
 
+function throwsOf({ throws }: Demo) {
+  return throws === 1 ? "1 throw" : `${throws} throws`;
+}
+
+interface DemoUploadsProps {
+  demos: Demo[];
+  maps: { slug: string; name: string }[];
+}
+
 /** Uploads demos and shows the state of their processing. */
-export function DemoUploads({ demos }: { demos: Demo[] }) {
+export function DemoUploads({ demos, maps }: DemoUploadsProps) {
   const id = useId();
   const [items, setItems] = useState(demos);
   /** The demo that this page is uploading. */
@@ -158,8 +167,8 @@ export function DemoUploads({ demos }: { demos: Demo[] }) {
           onChange={onFileChange}
         />
         <FieldDescription>
-          A CS2 demo (.dem) of at most 600 MB. For now Granata only checks that
-          the file is complete; picking grenade throws from it comes next.
+          A CS2 demo (.dem) of at most 600 MB. For now Granata only finds the
+          grenade throws; picking them as lineups comes next.
         </FieldDescription>
       </Field>
       <FormError message={error} />
@@ -203,8 +212,18 @@ export function DemoUploads({ demos }: { demos: Demo[] }) {
                 <p className="text-sm text-muted-foreground">
                   {megabytes(demo.size)}
                 </p>
+                {demo.map && (
+                  <p className="text-sm">
+                    {maps.find(({ slug }) => slug === demo.map)?.name}:{" "}
+                    {throwsOf(demo)}
+                  </p>
+                )}
                 {demo.problem && (
-                  <p className="text-sm">{PROBLEMS[demo.problem]}</p>
+                  <p className="text-sm">
+                    {PROBLEMS[demo.problem]}
+                    {demo.status === "done" &&
+                      " Only the throws before that were found."}
+                  </p>
                 )}
               </div>
               <Badge role="status" variant={STATUSES[demo.status].variant}>

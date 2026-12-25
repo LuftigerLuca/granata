@@ -129,6 +129,9 @@ func toAPIDemo(d demos.Import) api.Demo {
 	if d.Problem != "" {
 		demo.Problem = new(api.DemoProblem(d.Problem))
 	}
+	if d.Map != "" {
+		demo.Map, demo.Throws = &d.Map, &d.Throws
+	}
 	return demo
 }
 

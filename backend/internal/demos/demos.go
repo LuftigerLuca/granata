@@ -6,6 +6,7 @@
 package demos
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -20,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
+	"github.com/LuftigerLuca/granata/backend/internal/demofile"
 )
 
 const (
@@ -31,7 +33,12 @@ const (
 	MaxUnfinished = 3
 
 	maxFileName = 255
+	// minSize is the size of what comes before the content of a demo.
+	minSize = 16
 )
+
+// magic is how every CS2 demo starts. CS:GO demos start with "HL2DEMO".
+var magic = []byte("PBDEMS2\x00")
 
 // Errors of the service. ErrInvalidInput is wrapped and explains what is wrong.
 var (
@@ -66,8 +73,13 @@ type Import struct {
 	// Received is the number of bytes that have arrived, which is the offset of the next part.
 	Received int64
 	Status   dbgen.DemoStatus
-	// Problem says why the import failed. It is empty for every other status.
-	Problem   dbgen.DemoProblem
+	// Problem says why the import failed, or why a demo that is done has only the throws
+	// up to some point. It is empty when everything is fine.
+	Problem dbgen.DemoProblem
+	// Map is the slug of the map and Throws the number of grenade throws that were found.
+	// Both are empty until the demo is done.
+	Map       string
+	Throws    int
 	CreatedAt time.Time
 }
 
@@ -76,13 +88,16 @@ type Service struct {
 	db      DB
 	q       *dbgen.Queries
 	files   Files
-	process func(demo io.Reader) error
+	process Process
 	wake    chan struct{}
 }
 
-// NewService returns a Service on top of db and files. process reads a demo; it returns
-// ErrIncomplete or ErrDamaged when the file is the reason why it cannot.
-func NewService(db DB, files Files, process func(demo io.Reader) error) *Service {
+// Process reads a demo (demofile.Parse). It returns demofile.ErrIncomplete or
+// demofile.ErrDamaged and what it has found so far when the file cannot be read to its end.
+type Process func(ctx context.Context, demo io.Reader) (demofile.Demo, error)
+
+// NewService returns a Service on top of db and files.
+func NewService(db DB, files Files, process Process) *Service {
 	return &Service{db: db, q: dbgen.New(db), files: files, process: process, wake: make(chan struct{}, 1)}
 }
 
@@ -92,7 +107,7 @@ func (s *Service) Create(ctx context.Context, owner uuid.UUID, fileName string, 
 	switch {
 	case fileName == "" || utf8.RuneCountInString(fileName) > maxFileName || strings.ContainsFunc(fileName, unicode.IsControl):
 		return Import{}, fmt.Errorf("%w: the file name must have 1 to %d printable characters", ErrInvalidInput, maxFileName)
-	case size < headerSize:
+	case size < minSize:
 		return Import{}, ErrNotADemo
 	case size > MaxSize:
 		return Import{}, ErrTooLarge
@@ -133,7 +148,7 @@ func (s *Service) List(ctx context.Context, owner uuid.UUID) ([]Import, error) {
 	}
 	imports := make([]Import, len(rows))
 	for i, row := range rows {
-		imports[i] = toImport(row)
+		imports[i] = withResult(row.DemoImport, row.Map, row.Throws)
 	}
 	return imports, nil
 }
@@ -147,7 +162,7 @@ func (s *Service) Get(ctx context.Context, owner, id uuid.UUID) (Import, error) 
 	if err != nil {
 		return Import{}, fmt.Errorf("get demo: %w", err)
 	}
-	return toImport(row), nil
+	return withResult(row.DemoImport, row.Map, row.Throws), nil
 }
 
 // AddPart stores the next part of a demo. With the last one the demo waits for its
@@ -163,7 +178,7 @@ func (s *Service) AddPart(ctx context.Context, owner, id uuid.UUID, offset int64
 		return Import{}, ErrWrongOffset
 	case size == 0 || size > demo.Size-offset:
 		return Import{}, fmt.Errorf("%w: the part is empty or longer than the rest of the demo", ErrInvalidInput)
-	case offset == 0 && !isDemo(data):
+	case offset == 0 && !bytes.HasPrefix(data, magic):
 		if err := s.Delete(ctx, owner, id); err != nil {
 			return Import{}, err
 		}
@@ -216,4 +231,10 @@ func toImport(row dbgen.DemoImport) Import {
 		ID: row.ID, FileName: row.FileName, Size: row.Size, Received: row.Received,
 		Status: row.Status, Problem: row.Problem.DemoProblem, CreatedAt: row.CreatedAt.Time,
 	}
+}
+
+func withResult(row dbgen.DemoImport, mapSlug string, throws int64) Import {
+	demo := toImport(row)
+	demo.Map, demo.Throws = mapSlug, int(throws)
+	return demo
 }

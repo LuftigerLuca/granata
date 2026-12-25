@@ -17,6 +17,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
 	"github.com/LuftigerLuca/granata/backend/internal/config"
 	"github.com/LuftigerLuca/granata/backend/internal/db"
+	"github.com/LuftigerLuca/granata/backend/internal/demofile"
 	"github.com/LuftigerLuca/granata/backend/internal/demos"
 	"github.com/LuftigerLuca/granata/backend/internal/imaging"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
@@ -64,7 +65,7 @@ func Run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 	}
 
 	// The worker ends before the files and the database are closed.
-	demoSvc := demos.NewService(pool, demoFiles, demos.Check)
+	demoSvc := demos.NewService(pool, demoFiles, demofile.Parse)
 	workerCtx, stopWorker := context.WithCancel(ctx)
 	var worker sync.WaitGroup
 	worker.Go(func() { demoSvc.Run(workerCtx) })

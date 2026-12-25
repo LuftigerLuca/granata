@@ -18,6 +18,7 @@ const (
 	DemoProblemIncomplete DemoProblem = "incomplete"
 	DemoProblemDamaged    DemoProblem = "damaged"
 	DemoProblemInternal   DemoProblem = "internal"
+	DemoProblemUnknownMap DemoProblem = "unknown_map"
 )
 
 func (e *DemoProblem) Scan(src any) error {
@@ -59,7 +60,8 @@ func (e DemoProblem) Valid() bool {
 	switch e {
 	case DemoProblemIncomplete,
 		DemoProblemDamaged,
-		DemoProblemInternal:
+		DemoProblemInternal,
+		DemoProblemUnknownMap:
 		return true
 	}
 	return false
@@ -461,6 +463,30 @@ type DemoImport struct {
 	Attempts  int32
 	CreatedAt pgtype.Timestamptz
 	UpdatedAt pgtype.Timestamptz
+	MapID     uuid.NullUUID
+}
+
+type DemoThrow struct {
+	ID            uuid.UUID
+	DemoID        uuid.UUID
+	Round         int32
+	Tick          int32
+	Player        string
+	ThrowLayerID  uuid.UUID
+	TargetLayerID uuid.UUID
+	GrenadeType   GrenadeType
+	Side          TeamSide
+	Technique     ThrowTechnique
+	Strength      ThrowStrength
+	ThrowX        float64
+	ThrowY        float64
+	ThrowZ        float64
+	TargetX       float64
+	TargetY       float64
+	TargetZ       float64
+	Pitch         float64
+	Yaw           float64
+	Path          []float64
 }
 
 type Invitation struct {

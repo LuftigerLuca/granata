@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -491,14 +492,27 @@ func TestDemosAreProcessedAfterARestart(t *testing.T) {
 	for _, stmt := range []string{
 		`INSERT INTO users (id, username, password_hash) VALUES ('00000000-0000-0000-0000-0000000000a1', 'alice', 'hash')`,
 		`INSERT INTO demo_imports (id, owner_id, file_name, size, received, status, attempts)
-		 VALUES ('` + id + `', '00000000-0000-0000-0000-0000000000a1', 'a.dem', 19, 19, 'running', 1)`,
+		 VALUES ('` + id + `', '00000000-0000-0000-0000-0000000000a1', 'a.dem', 100, 100, 'running', 1)`,
 	} {
 		if _, err := conn.Exec(ctx, stmt); err != nil {
 			t.Fatal(err)
 		}
 	}
 	file := filepath.Join(env["MEDIA_DIR"], "demos", id)
-	if err := os.WriteFile(file, []byte("PBDEMS2\x00offsets.\x00\x00\x00"), 0o600); err != nil {
+	packed, err := os.Open("../../../testdata/demos/inferno.dem.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = packed.Close() }()
+	demo, err := gzip.NewReader(packed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content, err := io.ReadAll(demo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, content, 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -510,7 +524,8 @@ func TestDemosAreProcessedAfterARestart(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if status != "done" {
-		t.Errorf("status = %s, want done", status)
+	var throws int
+	if err := conn.QueryRow(ctx, `SELECT count(*) FROM demo_throws`).Scan(&throws); err != nil || status != "done" || throws != 3 {
+		t.Errorf("status = %s with %d throws, %v, want done with 3", status, throws, err)
 	}
 }

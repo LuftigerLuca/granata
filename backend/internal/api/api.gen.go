@@ -23,6 +23,7 @@ const (
 	Damaged    DemoProblem = "damaged"
 	Incomplete DemoProblem = "incomplete"
 	Internal   DemoProblem = "internal"
+	UnknownMap DemoProblem = "unknown_map"
 )
 
 // Valid indicates whether the value is a known member of the DemoProblem enum.
@@ -33,6 +34,8 @@ func (e DemoProblem) Valid() bool {
 	case Incomplete:
 		return true
 	case Internal:
+		return true
+	case UnknownMap:
 		return true
 	default:
 		return false
@@ -225,8 +228,15 @@ type Demo struct {
 	FileName  string             `json:"fileName"`
 	Id        openapi_types.UUID `json:"id"`
 
-	// Problem Why a demo failed: the file ends too early (`incomplete`), is `damaged`, or
-	// something went wrong on the server (`internal`).
+	// Map The slug of the map, as soon as the demo is done.
+	//
+	// Example: nuke
+	Map *string `json:"map,omitempty"`
+
+	// Problem Why a demo failed: the file ends too early (`incomplete`), is `damaged`, is on a
+	// map that Granata does not have (`unknown_map`), or something went wrong on the
+	// server (`internal`). A demo that is `done` can be `incomplete` or `damaged` as
+	// well; then only the throws before the problem were found.
 	Problem *DemoProblem `json:"problem,omitempty"`
 
 	// Received The number of bytes that have arrived.
@@ -236,6 +246,9 @@ type Demo struct {
 	// Status `uploading` until the last part has arrived, then `waiting`, `running` and at the
 	// end `done` or `failed`.
 	Status DemoStatus `json:"status"`
+
+	// Throws The number of grenade throws that were found, as soon as the demo is done.
+	Throws *int `json:"throws,omitempty"`
 }
 
 // DemoInput defines model for DemoInput.
@@ -249,8 +262,10 @@ type DemoInput struct {
 	Size int64 `json:"size"`
 }
 
-// DemoProblem Why a demo failed: the file ends too early (`incomplete`), is `damaged`, or
-// something went wrong on the server (`internal`).
+// DemoProblem Why a demo failed: the file ends too early (`incomplete`), is `damaged`, is on a
+// map that Granata does not have (`unknown_map`), or something went wrong on the
+// server (`internal`). A demo that is `done` can be `incomplete` or `damaged` as
+// well; then only the throws before the problem were found.
 type DemoProblem string
 
 // DemoStatus `uploading` until the last part has arrived, then `waiting`, `running` and at the
