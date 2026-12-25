@@ -1036,11 +1036,13 @@ export interface components {
          */
         DemoStatus: "uploading" | "waiting" | "running" | "done" | "failed";
         /**
-         * @description Why a demo failed: the file ends too early (`incomplete`), is `damaged`, or
-         *     something went wrong on the server (`internal`).
+         * @description Why a demo failed: the file ends too early (`incomplete`), is `damaged`, is on a
+         *     map that Granata does not have (`unknown_map`), or something went wrong on the
+         *     server (`internal`). A demo that is `done` can be `incomplete` or `damaged` as
+         *     well; then only the throws before the problem were found.
          * @enum {string}
          */
-        DemoProblem: "incomplete" | "damaged" | "internal";
+        DemoProblem: "incomplete" | "damaged" | "unknown_map" | "internal";
         Demo: {
             /** Format: uuid */
             id: string;
@@ -1054,6 +1056,13 @@ export interface components {
             received: number;
             status: components["schemas"]["DemoStatus"];
             problem?: components["schemas"]["DemoProblem"];
+            /**
+             * @description The slug of the map, as soon as the demo is done.
+             * @example nuke
+             */
+            map?: string;
+            /** @description The number of grenade throws that were found, as soon as the demo is done. */
+            throws?: number;
             /** Format: date-time */
             createdAt: string;
         };

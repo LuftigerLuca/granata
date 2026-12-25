@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { gunzipSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
 import {
   createInvitationCode,
@@ -7,24 +10,35 @@ import {
   uniqueUsername,
 } from "./support";
 
-/** A frame of a demo: command, tick and size as varints, then the data. */
-function frame(command: number, size: number) {
-  const varint = [];
-  let rest = size;
-  for (; rest > 127; rest = Math.floor(rest / 128)) {
-    varint.push((rest % 128) + 128);
-  }
-  return Buffer.concat([
-    Buffer.from([command, 1, ...varint, rest]),
-    Buffer.alloc(size, "x"),
-  ]);
-}
+/** The start of a real demo with three throws on Inferno, see testdata/demos. */
+const inferno = gunzipSync(
+  readFileSync(
+    path.resolve(import.meta.dirname, "../../testdata/demos/inferno.dem.gz"),
+  ),
+);
 
-/** A demo that is larger than the 10 MB that Next.js lets through in one request. */
+/**
+ * A frame with an unknown command (60), which is skipped. It makes the demo larger than
+ * the 10 MB that Next.js lets through in one request. The size is a varint.
+ */
+const PADDING = 14_000_000;
+const padding = Buffer.concat([
+  Buffer.from([
+    60,
+    0,
+    (PADDING & 127) | 128,
+    ((PADDING >> 7) & 127) | 128,
+    ((PADDING >> 14) & 127) | 128,
+    PADDING >> 21,
+  ]),
+  Buffer.alloc(PADDING),
+]);
+/** Magic bytes and two offsets are in front of the first frame. */
+const HEADER = 16;
 const demo = Buffer.concat([
-  Buffer.from("PBDEMS2\0offsets."),
-  frame(7, 17_000_000),
-  frame(0, 0),
+  inferno.subarray(0, HEADER),
+  padding,
+  inferno.subarray(HEADER),
 ]);
 const demoFile = (name: string, buffer: Buffer) => ({
   name,
@@ -32,7 +46,7 @@ const demoFile = (name: string, buffer: Buffer) => ({
   buffer,
 });
 
-test("a demo is uploaded in parts and checked in the background", async ({
+test("a demo is uploaded in parts and its throws are found", async ({
   page,
   playwright,
   baseURL,
@@ -45,12 +59,12 @@ test("a demo is uploaded in parts and checked in the background", async ({
     page.getByRole("listitem").filter({ hasText: name });
 
   await picker.setInputFiles(demoFile("match.dem", demo));
-  await expect(row("match.dem").getByText("Checked")).toBeVisible({
+  await expect(row("match.dem").getByText("Inferno: 3 throws")).toBeVisible({
     timeout: 20_000,
   });
 
   await picker.setInputFiles(
-    demoFile("cut-off.dem", demo.subarray(0, 9_000_000)),
+    demoFile("cut-off.dem", inferno.subarray(0, 1_000_000)),
   );
   await expect(row("cut-off.dem").getByText("ends too early")).toBeVisible({
     timeout: 20_000,
@@ -62,7 +76,7 @@ test("a demo is uploaded in parts and checked in the background", async ({
 
   // The demos are stored, and only for the owner.
   await page.reload();
-  await expect(row("match.dem").getByText("Checked")).toBeVisible();
+  await expect(row("match.dem").getByText("Inferno: 3 throws")).toBeVisible();
   const [{ id }] = await (await page.request.get("/api/demos")).json();
   const other = await playwright.request.newContext({ baseURL });
   expect((await other.get(`/api/demos/${id}`)).status()).toBe(401);

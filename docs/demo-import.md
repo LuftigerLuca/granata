@@ -79,7 +79,7 @@ The first 8 bytes (`PBDEMS2` and a zero) are enough for the type check at upload
 ## Consequences for the next tickets
 
 - **#27 Upload:** done, see "Upload and processing" below.
-- **#28 Parser:** still wrap the parser in `recover` and a timeout, because it reads files from strangers. A damaged file should keep the throws found so far and mark the import as incomplete. Test files: the smallest demo here has 22 MB, too large for the repository, so the logic after the parser should be testable without a demo.
+- **#28 Parser:** done, see "Parser" below. The advice was: still wrap the parser in `recover` and a timeout, because it reads files from strangers. A damaged file should keep the throws found so far and mark the import as incomplete. Test files: the smallest demo here has 22 MB, too large for the repository, so the logic after the parser should be testable without a demo.
 - **#29 Selection:** a match has 80 to 600 throws, so filters for player, round and type are needed, and warmup throws should be left out.
 
 ## Upload and processing
@@ -98,9 +98,22 @@ A demo is therefore uploaded in parts of 8 MB (`frontend/src/lib/demos/upload.ts
 | `uploading` | parts are missing; deleted after a day without a new one |
 | `waiting` | complete, in the queue |
 | `running` | being processed. After a restart it waits again, at most 3 times |
-| `done` | processed |
-| `failed` | with the problem `incomplete`, `damaged` or `internal` |
+| `done` | processed. With the problem `incomplete` or `damaged` when only the throws before it were found |
+| `failed` | no throws, with the problem `incomplete`, `damaged`, `unknown_map` or `internal` |
 
 The files are in the directory `demos` in `MEDIA_DIR`. At the start, after every upload and once a minute the worker removes files that no unfinished demo needs.
 
-**Until the parser exists (#28)** the processing is `demos.Check`: it walks through the frames up to the end mark without looking into them, which finds downloads that broke off. The parser replaces it as the `process` function of `demos.NewService`.
+## Parser
+
+`demofile.Parse` (`backend/internal/demofile`) reads the throws, and the worker stores them in `demo_throws` as candidates for lineups. `demofile.go` only connects the library; the rules are pure functions in `throw.go`:
+
+- **Left out:** decoys, throws of the warmup, and grenades that were still in the air when the demo ended.
+- **Position:** the one of the throw. For a jump throw the last one on the ground within the second before.
+- **Technique:** below 10 units per second `standing` or `crouch`, up to 150 `walk`, above that `run`. A jump throw is `run_jump` from 60 on.
+- **Strength:** the last value of the weapon before the throw, rounded to 0, 0.5 or 1. For 532 of 534 throws of players who stood still it fits the speed of the grenade.
+- **Target:** where the grenade went off. For a molotov the start of the fire, or the end of the flight when there was none.
+- **Layers:** by the altitudes of position and target with `radar.SelectLayer`. The positions stay game coordinates, like those of `lineups`; the map view converts them with the radar transform.
+
+With the 14 demos of the feasibility test it finds 3760 throws: the 3799 from above without 21 decoys, 16 warmup throws and 2 that were in the air at the end.
+
+The test files in `testdata/demos` are the starts of two of these demos, see the README there.

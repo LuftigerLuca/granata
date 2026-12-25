@@ -9,10 +9,16 @@ SELECT count(*) FROM demo_imports WHERE owner_id = @owner_id AND status IN ('upl
 INSERT INTO demo_imports (owner_id, file_name, size) VALUES (@owner_id, @file_name, @size) RETURNING *;
 
 -- name: ListDemos :many
-SELECT * FROM demo_imports WHERE owner_id = @owner_id ORDER BY created_at DESC, id;
+SELECT sqlc.embed(d), coalesce(m.slug, '')::text AS map,
+    (SELECT count(*) FROM demo_throws t WHERE t.demo_id = d.id) AS throws
+FROM demo_imports d LEFT JOIN maps m ON m.id = d.map_id
+WHERE d.owner_id = @owner_id ORDER BY d.created_at DESC, d.id;
 
 -- name: GetDemo :one
-SELECT * FROM demo_imports WHERE id = @id AND owner_id = @owner_id;
+SELECT sqlc.embed(d), coalesce(m.slug, '')::text AS map,
+    (SELECT count(*) FROM demo_throws t WHERE t.demo_id = d.id) AS throws
+FROM demo_imports d LEFT JOIN maps m ON m.id = d.map_id
+WHERE d.id = @id AND d.owner_id = @owner_id;
 
 -- Only succeeds when no other request has added this part in the meantime.
 -- name: AddDemoPart :one
@@ -33,8 +39,9 @@ WHERE id = (
 )
 RETURNING *;
 
--- name: FinishDemo :exec
-UPDATE demo_imports SET status = @status, problem = @problem, updated_at = now() WHERE id = @id AND status = 'running';
+-- Changes nothing when the demo was deleted in the meantime.
+-- name: FinishDemo :execrows
+UPDATE demo_imports SET status = @status, problem = @problem, map_id = @map_id, updated_at = now() WHERE id = @id AND status = 'running';
 
 -- Demos that were running when the server stopped wait again, but not forever: one that
 -- brings the server down would do that again and again.
@@ -50,3 +57,12 @@ DELETE FROM demo_imports WHERE status = 'uploading' AND updated_at < @before::ti
 -- The demos whose file is still needed.
 -- name: ListUnfinishedDemos :many
 SELECT id FROM demo_imports WHERE status IN ('uploading', 'waiting', 'running');
+
+-- name: CreateDemoThrow :exec
+INSERT INTO demo_throws (
+    demo_id, round, tick, player, throw_layer_id, target_layer_id, grenade_type, side, technique, strength,
+    throw_x, throw_y, throw_z, target_x, target_y, target_z, pitch, yaw, path
+) VALUES (
+    @demo_id, @round, @tick, @player, @throw_layer_id, @target_layer_id, @grenade_type, @side, @technique, @strength,
+    @throw_x, @throw_y, @throw_z, @target_x, @target_y, @target_z, @pitch, @yaw, @path
+);

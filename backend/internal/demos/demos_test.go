@@ -15,6 +15,7 @@ import (
 
 	"github.com/LuftigerLuca/granata/backend/internal/db"
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
+	"github.com/LuftigerLuca/granata/backend/internal/demofile"
 	"github.com/LuftigerLuca/granata/backend/internal/demos"
 	"github.com/LuftigerLuca/granata/backend/internal/storage"
 	"github.com/LuftigerLuca/granata/backend/internal/testutil"
@@ -25,6 +26,28 @@ var (
 	bobby   = uuid.MustParse("00000000-0000-0000-0000-0000000000b2")
 	errDisk = errors.New("disk failure")
 )
+
+// validDemo is accepted by the upload; its content does not matter to the fake processing.
+var validDemo = "PBDEMS2\x00" + strings.Repeat("content ", 130)
+
+var testThrow = demofile.Throw{
+	Round: 3, Tick: 4000, Player: "s1mple",
+	GrenadeType: dbgen.GrenadeTypeSmoke, Side: dbgen.TeamSideT,
+	Technique: dbgen.ThrowTechniqueJump, Strength: dbgen.ThrowStrengthLeftClick,
+	Position: demofile.Position{X: 1, Y: 2, Z: -100}, Target: demofile.Position{X: 4, Y: 5, Z: -600},
+	Pitch: -12.5, Yaw: 90,
+	Path: []demofile.Position{{X: 1, Y: 2, Z: -36}, {X: 4, Y: 5, Z: -600}},
+}
+
+// nothing finds no throws in any demo.
+func nothing(context.Context, io.Reader) (demofile.Demo, error) {
+	return demofile.Demo{Map: "de_nuke"}, nil
+}
+
+// oneThrow finds the same throw in every demo.
+func oneThrow(context.Context, io.Reader) (demofile.Demo, error) {
+	return demofile.Demo{Map: "de_nuke", Throws: []demofile.Throw{testThrow}}, nil
+}
 
 // testFiles is a real directory whose operations can fail.
 type testFiles struct {
@@ -64,7 +87,7 @@ type fixture struct {
 }
 
 // newFixture is a database with two users and an empty directory.
-func newFixture(t *testing.T, process func(io.Reader) error) fixture {
+func newFixture(t *testing.T, process demos.Process) fixture {
 	t.Helper()
 	ctx := context.Background()
 	pool, err := db.Connect(ctx, testutil.StartPostgres(t))
@@ -73,6 +96,9 @@ func newFixture(t *testing.T, process func(io.Reader) error) fixture {
 	}
 	t.Cleanup(pool.Close)
 	if err := db.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Seed(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
 	for id, name := range map[uuid.UUID]string{alice: "alice", bobby: "bobby"} {
@@ -127,10 +153,10 @@ func (f fixture) exec(t *testing.T, sql string, args ...any) {
 func TestADemoIsUploadedInPartsAndProcessed(t *testing.T) {
 	ctx := context.Background()
 	var processed string
-	f := newFixture(t, func(r io.Reader) error {
+	f := newFixture(t, func(_ context.Context, r io.Reader) (demofile.Demo, error) {
 		data, err := io.ReadAll(r)
 		processed = string(data)
-		return err
+		return demofile.Demo{Map: "de_nuke", Throws: []demofile.Throw{testThrow}}, err
 	})
 
 	demo, err := f.Create(ctx, alice, "  match.dem ", int64(len(validDemo)))
@@ -152,8 +178,8 @@ func TestADemoIsUploadedInPartsAndProcessed(t *testing.T) {
 	if err := f.ProcessWaiting(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.get(t, demo.ID); got.Status != dbgen.DemoStatusDone || got.Problem != "" {
-		t.Errorf("after the processing = %+v, want done", got)
+	if got := f.get(t, demo.ID); got.Status != dbgen.DemoStatusDone || got.Problem != "" || got.Map != "nuke" || got.Throws != 1 {
+		t.Errorf("after the processing = %+v, want done with one throw on Nuke", got)
 	}
 	if processed != validDemo {
 		t.Errorf("processed %d bytes that differ from the %d uploaded ones", len(processed), len(validDemo))
@@ -164,7 +190,7 @@ func TestADemoIsUploadedInPartsAndProcessed(t *testing.T) {
 }
 
 func TestCreateRefusesUnusableFiles(t *testing.T) {
-	f := newFixture(t, demos.Check)
+	f := newFixture(t, nothing)
 	for name, tc := range map[string]struct {
 		fileName string
 		size     int64
@@ -187,7 +213,7 @@ func TestCreateRefusesUnusableFiles(t *testing.T) {
 
 func TestUnfinishedDemosAreLimited(t *testing.T) {
 	ctx := context.Background()
-	f := newFixture(t, demos.Check)
+	f := newFixture(t, nothing)
 
 	// Also for parallel requests.
 	var wg sync.WaitGroup
@@ -219,7 +245,7 @@ func TestUnfinishedDemosAreLimited(t *testing.T) {
 
 func TestPartsHaveToContinueTheUpload(t *testing.T) {
 	ctx := context.Background()
-	f := newFixture(t, demos.Check)
+	f := newFixture(t, nothing)
 	demo := f.create(t, validDemo)
 	add := func(offset int64, data string) error {
 		_, err := f.AddPart(ctx, alice, demo.ID, offset, []byte(data))
@@ -254,7 +280,7 @@ func TestPartsHaveToContinueTheUpload(t *testing.T) {
 }
 
 func TestTheSamePartInParallelCountsOnce(t *testing.T) {
-	f := newFixture(t, demos.Check)
+	f := newFixture(t, nothing)
 	demo := f.create(t, validDemo)
 
 	var wg sync.WaitGroup
@@ -279,12 +305,12 @@ func TestTheSamePartInParallelCountsOnce(t *testing.T) {
 }
 
 func TestAPartThatOvertakesAnotherIsRefused(t *testing.T) {
-	f := newFixture(t, demos.Check)
+	f := newFixture(t, nothing)
 	demo := f.create(t, validDemo)
 	// Another request adds a part while this one is writing.
 	overtaking := demos.NewService(f.pool, overtaken{f.files, func() {
 		f.exec(t, `UPDATE demo_imports SET received = 100`)
-	}}, demos.Check)
+	}}, nothing)
 
 	if _, err := overtaking.AddPart(context.Background(), alice, demo.ID, 0, []byte(validDemo[:100])); !errors.Is(err, demos.ErrWrongOffset) {
 		t.Errorf("AddPart() = %v, want %v", err, demos.ErrWrongOffset)
@@ -303,7 +329,7 @@ func (o overtaken) WriteAt(name string, data []byte, offset int64) error {
 
 func TestAFileThatIsNoDemoIsForgotten(t *testing.T) {
 	ctx := context.Background()
-	f := newFixture(t, demos.Check)
+	f := newFixture(t, nothing)
 	demo := f.create(t, strings.Repeat("x", 100))
 
 	if _, err := f.AddPart(ctx, alice, demo.ID, 0, []byte(strings.Repeat("x", 100))); !errors.Is(err, demos.ErrNotADemo) {
@@ -315,7 +341,7 @@ func TestAFileThatIsNoDemoIsForgotten(t *testing.T) {
 }
 
 func TestAPartThatCannotBeWrittenDoesNotCount(t *testing.T) {
-	f := newFixture(t, demos.Check)
+	f := newFixture(t, nothing)
 	demo := f.create(t, validDemo)
 	f.files.writeErr = errDisk
 
@@ -329,7 +355,7 @@ func TestAPartThatCannotBeWrittenDoesNotCount(t *testing.T) {
 
 func TestDemosBelongToTheirOwner(t *testing.T) {
 	ctx := context.Background()
-	f := newFixture(t, demos.Check)
+	f := newFixture(t, nothing)
 	demo := f.create(t, validDemo)
 
 	_, getErr := f.Get(ctx, bobby, demo.ID)
@@ -345,7 +371,7 @@ func TestDemosBelongToTheirOwner(t *testing.T) {
 }
 
 func TestListShowsTheNewestFirst(t *testing.T) {
-	f := newFixture(t, demos.Check)
+	f := newFixture(t, nothing)
 	first, second := f.create(t, validDemo), f.create(t, validDemo)
 	f.exec(t, `UPDATE demo_imports SET created_at = now() - interval '1 hour' WHERE id = $1`, first.ID)
 
@@ -357,7 +383,7 @@ func TestListShowsTheNewestFirst(t *testing.T) {
 
 func TestDeleteAlsoRemovesTheFile(t *testing.T) {
 	ctx := context.Background()
-	f := newFixture(t, demos.Check)
+	f := newFixture(t, nothing)
 	id := f.upload(t, validDemo)
 	if got := f.files.names(t); !slices.Equal(got, []string{id.String()}) {
 		t.Fatalf("files = %v, want the demo", got)
@@ -375,7 +401,7 @@ func TestDeleteAlsoRemovesTheFile(t *testing.T) {
 
 func TestDatabaseFailuresSurface(t *testing.T) {
 	ctx := context.Background()
-	f := newFixture(t, demos.Check)
+	f := newFixture(t, nothing)
 	content := []byte(validDemo)
 	notADemo := []byte(strings.Repeat("x", len(content)))
 
@@ -407,7 +433,7 @@ func TestDatabaseFailuresSurface(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			testutil.SweepDBFaults(t, f.pool, func(db *testutil.FaultDB) error {
-				return op(demos.NewService(db, f.files, demos.Check))
+				return op(demos.NewService(db, f.files, oneThrow))
 			})
 		})
 	}

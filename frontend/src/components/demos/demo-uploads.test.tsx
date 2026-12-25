@@ -25,8 +25,12 @@ vi.mock("@/lib/demos/queries", () => ({
   getDemos: async () => [demo({ fileName: "stored.dem" })],
 }));
 
+vi.mock("@/lib/maps", () => ({ getMaps: async () => maps }));
+
 import { DemoUploads } from "./demo-uploads";
 import { DemosContent } from "./demos-page-content";
+
+const maps = [{ slug: "nuke", name: "Nuke" }];
 
 function demo(values: Partial<Demo> = {}): Demo {
   return {
@@ -35,6 +39,8 @@ function demo(values: Partial<Demo> = {}): Demo {
     size: 250_400_000,
     received: 250_400_000,
     status: "done",
+    map: "nuke",
+    throws: 312,
     createdAt: "2031-02-03T04:05:06Z",
     ...values,
   };
@@ -55,11 +61,12 @@ describe("DemoUploads", () => {
     expect(rows()).toHaveLength(1);
     expect(rows()[0]).toHaveTextContent("stored.dem");
     expect(rows()[0]).toHaveTextContent("251 MB");
-    expect(screen.getByRole("status")).toHaveTextContent("Checked");
+    expect(rows()[0]).toHaveTextContent("Nuke: 312 throws");
+    expect(screen.getByRole("status")).toHaveTextContent("Done");
   });
 
   it("says when there are no demos", () => {
-    render(<DemoUploads demos={[]} />);
+    render(<DemoUploads maps={maps} demos={[]} />);
 
     expect(screen.getByText("You have no demos yet.")).toBeInTheDocument();
   });
@@ -67,18 +74,43 @@ describe("DemoUploads", () => {
   it.each([
     ["incomplete", "ends too early"],
     ["damaged", "is damaged"],
+    ["unknown_map", "does not have the map"],
     ["internal", "went wrong on the server"],
   ] as const)("explains the problem %s", (problem, text) => {
-    render(<DemoUploads demos={[demo({ status: "failed", problem })]} />);
+    render(
+      <DemoUploads
+        maps={maps}
+        demos={[demo({ status: "failed", problem, map: undefined })]}
+      />,
+    );
 
     expect(screen.getByRole("status")).toHaveTextContent("Failed");
     expect(rows()[0]).toHaveTextContent(text);
+    expect(rows()[0]).not.toHaveTextContent("Only the throws before that");
+  });
+
+  it("says when only a part of the throws was found", () => {
+    render(
+      <DemoUploads
+        maps={maps}
+        demos={[demo({ problem: "incomplete", throws: 1 })]}
+      />,
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent("Done");
+    expect(rows()[0]).toHaveTextContent("Nuke: 1 throw");
+    expect(rows()[0]).toHaveTextContent("Only the throws before that");
   });
 
   it("shows the progress of an upload and then the demo", async () => {
     let finish: (result: unknown) => void = () => {};
     uploadDemo.mockReturnValue(new Promise((resolve) => (finish = resolve)));
-    render(<DemoUploads demos={[demo({ id: "2", status: "uploading" })]} />);
+    render(
+      <DemoUploads
+        maps={maps}
+        demos={[demo({ id: "2", status: "uploading" })]}
+      />,
+    );
 
     await userEvent.upload(picker(), file);
     expect(picker()).toBeDisabled();
@@ -117,7 +149,7 @@ describe("DemoUploads", () => {
           );
         }),
     );
-    render(<DemoUploads demos={[]} />);
+    render(<DemoUploads maps={maps} demos={[]} />);
     await userEvent.upload(picker(), file);
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -130,7 +162,7 @@ describe("DemoUploads", () => {
 
   it("shows why an upload failed", async () => {
     uploadDemo.mockResolvedValue({ status: "failed", message: "not a demo" });
-    render(<DemoUploads demos={[]} />);
+    render(<DemoUploads maps={maps} demos={[]} />);
 
     await userEvent.upload(picker(), file);
 
@@ -138,7 +170,7 @@ describe("DemoUploads", () => {
   });
 
   it("refuses another file without an upload", () => {
-    render(<DemoUploads demos={[]} />);
+    render(<DemoUploads maps={maps} demos={[]} />);
 
     fireEvent.change(picker(), {
       target: { files: [new File(["x"], "match.zip")] },
@@ -149,7 +181,7 @@ describe("DemoUploads", () => {
   });
 
   it("does nothing when the file dialog is cancelled", () => {
-    render(<DemoUploads demos={[]} />);
+    render(<DemoUploads maps={maps} demos={[]} />);
 
     fireEvent.change(picker(), { target: { files: [] } });
 
@@ -157,14 +189,14 @@ describe("DemoUploads", () => {
   });
 
   it("takes no file before the page reacts to input", () => {
-    expect(renderToString(<DemoUploads demos={[]} />)).toMatch(
+    expect(renderToString(<DemoUploads maps={maps} demos={[]} />)).toMatch(
       /<input[^>]* disabled=""/,
     );
   });
 
   it("follows the processing until it has ended", async () => {
     vi.useFakeTimers();
-    render(<DemoUploads demos={[demo({ status: "waiting" })]} />);
+    render(<DemoUploads maps={maps} demos={[demo({ status: "waiting" })]} />);
     expect(screen.getByRole("status")).toHaveTextContent("Waiting");
     const next = () => act(() => vi.advanceTimersByTimeAsync(2000));
 
@@ -173,15 +205,15 @@ describe("DemoUploads", () => {
       response: { ok: true },
     });
     await next();
-    expect(screen.getByRole("status")).toHaveTextContent("Checking…");
+    expect(screen.getByRole("status")).toHaveTextContent("Processing…");
 
     get.mockRejectedValueOnce(new TypeError("network"));
     await next();
-    expect(screen.getByRole("status")).toHaveTextContent("Checking…");
+    expect(screen.getByRole("status")).toHaveTextContent("Processing…");
 
     get.mockResolvedValueOnce({ data: [demo()], response: { ok: true } });
     await next();
-    expect(screen.getByRole("status")).toHaveTextContent("Checked");
+    expect(screen.getByRole("status")).toHaveTextContent("Done");
 
     await next();
     expect(get).toHaveBeenCalledTimes(3);
@@ -192,7 +224,7 @@ describe("DemoUploads", () => {
     let finish: (result: unknown) => void = () => {};
     get.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     const { unmount } = render(
-      <DemoUploads demos={[demo({ status: "running" })]} />,
+      <DemoUploads maps={maps} demos={[demo({ status: "running" })]} />,
     );
     await act(() => vi.advanceTimersByTimeAsync(2000));
 
@@ -206,7 +238,10 @@ describe("DemoUploads", () => {
   it("deletes a demo", async () => {
     del.mockResolvedValue({ response: { ok: true } });
     render(
-      <DemoUploads demos={[demo(), demo({ id: "2", fileName: "b.dem" })]} />,
+      <DemoUploads
+        maps={maps}
+        demos={[demo(), demo({ id: "2", fileName: "b.dem" })]}
+      />,
     );
 
     await userEvent.click(
@@ -222,7 +257,7 @@ describe("DemoUploads", () => {
 
   it("keeps a demo that could not be deleted", async () => {
     del.mockRejectedValue(new TypeError("network"));
-    render(<DemoUploads demos={[demo()]} />);
+    render(<DemoUploads maps={maps} demos={[demo()]} />);
 
     await userEvent.click(
       screen.getByRole("button", { name: "Delete match.dem" }),

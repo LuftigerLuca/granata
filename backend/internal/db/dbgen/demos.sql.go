@@ -18,7 +18,7 @@ UPDATE demo_imports SET
     status = CASE WHEN received + $1::bigint = size THEN 'waiting' ELSE 'uploading' END::demo_status,
     updated_at = now()
 WHERE id = $2 AND owner_id = $3 AND status = 'uploading' AND received = $4::bigint
-RETURNING id, owner_id, file_name, size, received, status, problem, attempts, created_at, updated_at
+RETURNING id, owner_id, file_name, size, received, status, problem, attempts, created_at, updated_at, map_id
 `
 
 type AddDemoPartParams struct {
@@ -48,6 +48,7 @@ func (q *Queries) AddDemoPart(ctx context.Context, arg AddDemoPartParams) (DemoI
 		&i.Attempts,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MapID,
 	)
 	return i, err
 }
@@ -57,7 +58,7 @@ UPDATE demo_imports SET status = 'running', attempts = attempts + 1
 WHERE id = (
     SELECT w.id FROM demo_imports w WHERE w.status = 'waiting' ORDER BY w.updated_at, w.id LIMIT 1 FOR UPDATE SKIP LOCKED
 )
-RETURNING id, owner_id, file_name, size, received, status, problem, attempts, created_at, updated_at
+RETURNING id, owner_id, file_name, size, received, status, problem, attempts, created_at, updated_at, map_id
 `
 
 func (q *Queries) ClaimDemo(ctx context.Context) (DemoImport, error) {
@@ -74,6 +75,7 @@ func (q *Queries) ClaimDemo(ctx context.Context) (DemoImport, error) {
 		&i.Attempts,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MapID,
 	)
 	return i, err
 }
@@ -90,7 +92,7 @@ func (q *Queries) CountUnfinishedDemos(ctx context.Context, ownerID uuid.UUID) (
 }
 
 const createDemo = `-- name: CreateDemo :one
-INSERT INTO demo_imports (owner_id, file_name, size) VALUES ($1, $2, $3) RETURNING id, owner_id, file_name, size, received, status, problem, attempts, created_at, updated_at
+INSERT INTO demo_imports (owner_id, file_name, size) VALUES ($1, $2, $3) RETURNING id, owner_id, file_name, size, received, status, problem, attempts, created_at, updated_at, map_id
 `
 
 type CreateDemoParams struct {
@@ -113,8 +115,66 @@ func (q *Queries) CreateDemo(ctx context.Context, arg CreateDemoParams) (DemoImp
 		&i.Attempts,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MapID,
 	)
 	return i, err
+}
+
+const createDemoThrow = `-- name: CreateDemoThrow :exec
+INSERT INTO demo_throws (
+    demo_id, round, tick, player, throw_layer_id, target_layer_id, grenade_type, side, technique, strength,
+    throw_x, throw_y, throw_z, target_x, target_y, target_z, pitch, yaw, path
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+    $11, $12, $13, $14, $15, $16, $17, $18, $19
+)
+`
+
+type CreateDemoThrowParams struct {
+	DemoID        uuid.UUID
+	Round         int32
+	Tick          int32
+	Player        string
+	ThrowLayerID  uuid.UUID
+	TargetLayerID uuid.UUID
+	GrenadeType   GrenadeType
+	Side          TeamSide
+	Technique     ThrowTechnique
+	Strength      ThrowStrength
+	ThrowX        float64
+	ThrowY        float64
+	ThrowZ        float64
+	TargetX       float64
+	TargetY       float64
+	TargetZ       float64
+	Pitch         float64
+	Yaw           float64
+	Path          []float64
+}
+
+func (q *Queries) CreateDemoThrow(ctx context.Context, arg CreateDemoThrowParams) error {
+	_, err := q.db.Exec(ctx, createDemoThrow,
+		arg.DemoID,
+		arg.Round,
+		arg.Tick,
+		arg.Player,
+		arg.ThrowLayerID,
+		arg.TargetLayerID,
+		arg.GrenadeType,
+		arg.Side,
+		arg.Technique,
+		arg.Strength,
+		arg.ThrowX,
+		arg.ThrowY,
+		arg.ThrowZ,
+		arg.TargetX,
+		arg.TargetY,
+		arg.TargetZ,
+		arg.Pitch,
+		arg.Yaw,
+		arg.Path,
+	)
+	return err
 }
 
 const deleteAbandonedDemos = `-- name: DeleteAbandonedDemos :exec
@@ -143,23 +203,36 @@ func (q *Queries) DeleteDemo(ctx context.Context, arg DeleteDemoParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
-const finishDemo = `-- name: FinishDemo :exec
-UPDATE demo_imports SET status = $1, problem = $2, updated_at = now() WHERE id = $3 AND status = 'running'
+const finishDemo = `-- name: FinishDemo :execrows
+UPDATE demo_imports SET status = $1, problem = $2, map_id = $3, updated_at = now() WHERE id = $4 AND status = 'running'
 `
 
 type FinishDemoParams struct {
 	Status  DemoStatus
 	Problem NullDemoProblem
+	MapID   uuid.NullUUID
 	ID      uuid.UUID
 }
 
-func (q *Queries) FinishDemo(ctx context.Context, arg FinishDemoParams) error {
-	_, err := q.db.Exec(ctx, finishDemo, arg.Status, arg.Problem, arg.ID)
-	return err
+// Changes nothing when the demo was deleted in the meantime.
+func (q *Queries) FinishDemo(ctx context.Context, arg FinishDemoParams) (int64, error) {
+	result, err := q.db.Exec(ctx, finishDemo,
+		arg.Status,
+		arg.Problem,
+		arg.MapID,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getDemo = `-- name: GetDemo :one
-SELECT id, owner_id, file_name, size, received, status, problem, attempts, created_at, updated_at FROM demo_imports WHERE id = $1 AND owner_id = $2
+SELECT d.id, d.owner_id, d.file_name, d.size, d.received, d.status, d.problem, d.attempts, d.created_at, d.updated_at, d.map_id, coalesce(m.slug, '')::text AS map,
+    (SELECT count(*) FROM demo_throws t WHERE t.demo_id = d.id) AS throws
+FROM demo_imports d LEFT JOIN maps m ON m.id = d.map_id
+WHERE d.id = $1 AND d.owner_id = $2
 `
 
 type GetDemoParams struct {
@@ -167,48 +240,69 @@ type GetDemoParams struct {
 	OwnerID uuid.UUID
 }
 
-func (q *Queries) GetDemo(ctx context.Context, arg GetDemoParams) (DemoImport, error) {
+type GetDemoRow struct {
+	DemoImport DemoImport
+	Map        string
+	Throws     int64
+}
+
+func (q *Queries) GetDemo(ctx context.Context, arg GetDemoParams) (GetDemoRow, error) {
 	row := q.db.QueryRow(ctx, getDemo, arg.ID, arg.OwnerID)
-	var i DemoImport
+	var i GetDemoRow
 	err := row.Scan(
-		&i.ID,
-		&i.OwnerID,
-		&i.FileName,
-		&i.Size,
-		&i.Received,
-		&i.Status,
-		&i.Problem,
-		&i.Attempts,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.DemoImport.ID,
+		&i.DemoImport.OwnerID,
+		&i.DemoImport.FileName,
+		&i.DemoImport.Size,
+		&i.DemoImport.Received,
+		&i.DemoImport.Status,
+		&i.DemoImport.Problem,
+		&i.DemoImport.Attempts,
+		&i.DemoImport.CreatedAt,
+		&i.DemoImport.UpdatedAt,
+		&i.DemoImport.MapID,
+		&i.Map,
+		&i.Throws,
 	)
 	return i, err
 }
 
 const listDemos = `-- name: ListDemos :many
-SELECT id, owner_id, file_name, size, received, status, problem, attempts, created_at, updated_at FROM demo_imports WHERE owner_id = $1 ORDER BY created_at DESC, id
+SELECT d.id, d.owner_id, d.file_name, d.size, d.received, d.status, d.problem, d.attempts, d.created_at, d.updated_at, d.map_id, coalesce(m.slug, '')::text AS map,
+    (SELECT count(*) FROM demo_throws t WHERE t.demo_id = d.id) AS throws
+FROM demo_imports d LEFT JOIN maps m ON m.id = d.map_id
+WHERE d.owner_id = $1 ORDER BY d.created_at DESC, d.id
 `
 
-func (q *Queries) ListDemos(ctx context.Context, ownerID uuid.UUID) ([]DemoImport, error) {
+type ListDemosRow struct {
+	DemoImport DemoImport
+	Map        string
+	Throws     int64
+}
+
+func (q *Queries) ListDemos(ctx context.Context, ownerID uuid.UUID) ([]ListDemosRow, error) {
 	rows, err := q.db.Query(ctx, listDemos, ownerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []DemoImport
+	var items []ListDemosRow
 	for rows.Next() {
-		var i DemoImport
+		var i ListDemosRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.OwnerID,
-			&i.FileName,
-			&i.Size,
-			&i.Received,
-			&i.Status,
-			&i.Problem,
-			&i.Attempts,
-			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.DemoImport.ID,
+			&i.DemoImport.OwnerID,
+			&i.DemoImport.FileName,
+			&i.DemoImport.Size,
+			&i.DemoImport.Received,
+			&i.DemoImport.Status,
+			&i.DemoImport.Problem,
+			&i.DemoImport.Attempts,
+			&i.DemoImport.CreatedAt,
+			&i.DemoImport.UpdatedAt,
+			&i.DemoImport.MapID,
+			&i.Map,
+			&i.Throws,
 		); err != nil {
 			return nil, err
 		}

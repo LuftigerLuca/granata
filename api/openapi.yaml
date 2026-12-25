@@ -2217,10 +2217,12 @@ components:
       enum: [uploading, waiting, running, done, failed]
     DemoProblem:
       description: |
-        Why a demo failed: the file ends too early (`incomplete`), is `damaged`, or
-        something went wrong on the server (`internal`).
+        Why a demo failed: the file ends too early (`incomplete`), is `damaged`, is on a
+        map that Granata does not have (`unknown_map`), or something went wrong on the
+        server (`internal`). A demo that is `done` can be `incomplete` or `damaged` as
+        well; then only the throws before the problem were found.
       type: string
-      enum: [incomplete, damaged, internal]
+      enum: [incomplete, damaged, unknown_map, internal]
     Demo:
       type: object
       required: [id, fileName, size, received, status, createdAt]
@@ -2241,6 +2243,13 @@ components:
           $ref: "#/components/schemas/DemoStatus"
         problem:
           $ref: "#/components/schemas/DemoProblem"
+        map:
+          type: string
+          description: The slug of the map, as soon as the demo is done.
+          example: nuke
+        throws:
+          type: integer
+          description: The number of grenade throws that were found, as soon as the demo is done.
         createdAt:
           type: string
           format: date-time
