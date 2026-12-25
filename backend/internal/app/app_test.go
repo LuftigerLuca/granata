@@ -437,7 +437,7 @@ func TestLineupsBelongToTheirOwner(t *testing.T) {
 	if status, _ := bobby.call(http.MethodDelete, "/lineups/"+id, nil); status != http.StatusNotFound {
 		t.Errorf("a foreign delete = %d, want 404", status)
 	}
-	if status, raw := bobby.call(http.MethodGet, "/lineups", nil); status != http.StatusOK || strings.TrimSpace(string(raw)) != "[]" {
+	if status, raw := bobby.call(http.MethodGet, "/lineups", nil); status != http.StatusOK || strings.TrimSpace(string(raw)) != "{\"hasMore\":false,\"items\":[]}" {
 		t.Errorf("a foreign list = %d %s, want an empty list", status, raw)
 	}
 

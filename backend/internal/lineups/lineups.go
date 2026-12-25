@@ -26,6 +26,11 @@ const (
 	maxDescriptionLength = 4000
 	maxCoordinate        = 100000.0
 	maxTags              = 10
+	maxSearchLength      = 100
+	maxPageSize          = 200
+
+	// DefaultPageSize is the size of a page when the caller does not name one.
+	DefaultPageSize = 50
 )
 
 var (
@@ -84,6 +89,29 @@ type Lineup struct {
 	Media     []Media
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+// Filter says which lineups to list. A zero field does not filter.
+type Filter struct {
+	// Map is the slug of a map; an unknown one has no lineups.
+	Map string
+	// GrenadeTypes matches lineups of any of the types.
+	GrenadeTypes []dbgen.GrenadeType
+	Side         dbgen.TeamSide
+	// Tags matches lineups that have all of the tags.
+	Tags []string
+	// Search is text in the title or the description, in upper or lower case.
+	Search string
+
+	// Limit is the size of the page, Offset the number of lineups before it.
+	Limit, Offset int
+}
+
+// Page is a part of a list.
+type Page struct {
+	Lineups []Lineup
+	// HasMore says whether there are matching lineups after this page.
+	HasMore bool
 }
 
 // Service stores lineups in the database and their images in files.
@@ -178,11 +206,28 @@ func (s *Service) Get(ctx context.Context, owner, id uuid.UUID) (Lineup, error) 
 	return toLineup(row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tagNames(tags), media[id]), nil
 }
 
-// List returns the lineups of the owner, the newest first.
-func (s *Service) List(ctx context.Context, owner uuid.UUID) ([]Lineup, error) {
-	rows, err := s.q.ListLineupsByOwner(ctx, owner)
+// List returns a page of the owner's lineups that match the filter, the newest first.
+func (s *Service) List(ctx context.Context, owner uuid.UUID, filter Filter) (Page, error) {
+	filter, err := filter.normalized()
 	if err != nil {
-		return nil, fmt.Errorf("list lineups: %w", err)
+		return Page{}, err
+	}
+	types := make([]string, len(filter.GrenadeTypes))
+	for i, t := range filter.GrenadeTypes {
+		types[i] = string(t)
+	}
+	rows, err := s.q.ListLineups(ctx, dbgen.ListLineupsParams{
+		OwnerID: owner, Map: filter.Map, GrenadeTypes: types, Side: string(filter.Side),
+		Search: filter.Search, Tags: filter.Tags,
+		// One more than asked for tells whether there is another page.
+		MaxRows: int64(filter.Limit) + 1, SkipRows: int64(filter.Offset),
+	})
+	if err != nil {
+		return Page{}, fmt.Errorf("list lineups: %w", err)
+	}
+	hasMore := len(rows) > filter.Limit
+	if hasMore {
+		rows = rows[:filter.Limit]
 	}
 	ids := make([]uuid.UUID, len(rows))
 	for i, row := range rows {
@@ -190,11 +235,11 @@ func (s *Service) List(ctx context.Context, owner uuid.UUID) ([]Lineup, error) {
 	}
 	tags, err := s.q.ListTagsOfLineups(ctx, ids)
 	if err != nil {
-		return nil, fmt.Errorf("list tags: %w", err)
+		return Page{}, fmt.Errorf("list tags: %w", err)
 	}
 	media, err := mediaOf(ctx, s.q, ids)
 	if err != nil {
-		return nil, err
+		return Page{}, err
 	}
 
 	byLineup := make(map[uuid.UUID][]string)
@@ -205,7 +250,20 @@ func (s *Service) List(ctx context.Context, owner uuid.UUID) ([]Lineup, error) {
 	for i, row := range rows {
 		lineups[i] = toLineup(row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, byLineup[row.Lineup.ID], media[row.Lineup.ID])
 	}
-	return lineups, nil
+	return Page{Lineups: lineups, HasMore: hasMore}, nil
+}
+
+// Tags returns the tags that the owner's lineups have in alphabetical order, on one
+// map or, without a slug, on all.
+func (s *Service) Tags(ctx context.Context, owner uuid.UUID, mapSlug string) ([]string, error) {
+	if !isText(mapSlug) {
+		return nil, nil // no map has such a slug
+	}
+	tags, err := s.q.ListTagsOfOwner(ctx, dbgen.ListTagsOfOwnerParams{OwnerID: owner, Map: mapSlug})
+	if err != nil {
+		return nil, fmt.Errorf("list tags: %w", err)
+	}
+	return tags, nil
 }
 
 // Delete removes a lineup of the owner and its images.
@@ -401,6 +459,43 @@ func (in Input) normalized() (Input, error) {
 	}
 	in.Tags = tags
 	return in, nil
+}
+
+// normalized checks the filter against the rules and returns it with the search
+// trimmed and the tags normalized.
+func (f Filter) normalized() (Filter, error) {
+	f.Search = strings.TrimSpace(f.Search)
+	switch {
+	case !isText(f.Map):
+		return f, invalid("the map is not valid text")
+	case !isText(f.Search):
+		return f, invalid("the search is not valid text")
+	case utf8.RuneCountInString(f.Search) > maxSearchLength:
+		return f, invalid("the search must have at most %d characters", maxSearchLength)
+	case f.Side != "" && !f.Side.Valid():
+		return f, invalid("unknown side %q", f.Side)
+	case f.Limit < 1 || f.Limit > maxPageSize:
+		return f, invalid("the limit must be between 1 and %d", maxPageSize)
+	case f.Offset < 0:
+		return f, invalid("the offset must not be negative")
+	}
+	for _, t := range f.GrenadeTypes {
+		if !t.Valid() {
+			return f, invalid("unknown grenade type %q", t)
+		}
+	}
+	tags, err := normalizeTags(f.Tags)
+	if err != nil {
+		return f, err
+	}
+	f.Tags = tags
+	return f, nil
+}
+
+// isText reports whether PostgreSQL accepts s as text. A query string can carry
+// any bytes.
+func isText(s string) bool {
+	return utf8.ValidString(s) && !strings.Contains(s, "\x00")
 }
 
 // normalizeTags lowercases and trims the tags, drops duplicates and sorts them.

@@ -232,32 +232,65 @@ func (q *Queries) GetMediaPath(ctx context.Context, arg GetMediaPathParams) (str
 	return storage_path, err
 }
 
-const listLineupsByOwner = `-- name: ListLineupsByOwner :many
+const listLineups = `-- name: ListLineups :many
 SELECT l.id, l.owner_id, l.map_id, l.throw_layer_id, l.target_layer_id, l.title, l.description, l.grenade_type, l.side, l.technique, l.strength, l.throw_x, l.throw_y, l.throw_z, l.target_x, l.target_y, l.target_z, l.pitch, l.yaw, l.created_at, l.updated_at, m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug
 FROM lineups l
 JOIN maps m ON m.id = l.map_id
 JOIN map_layers tl ON tl.id = l.throw_layer_id
 JOIN map_layers gl ON gl.id = l.target_layer_id
 WHERE l.owner_id = $1
+  AND ($2::text = '' OR m.slug = $2::text)
+  AND (cardinality($3::text[]) = 0 OR l.grenade_type::text = ANY($3::text[]))
+  AND ($4::text = '' OR l.side::text = $4::text)
+  AND ($5::text = ''
+    OR strpos(lower(l.title), lower($5::text)) > 0
+    OR strpos(lower(l.description), lower($5::text)) > 0)
+  AND (
+    SELECT count(*) FROM lineup_tags lt JOIN tags t ON t.id = lt.tag_id
+    WHERE lt.lineup_id = l.id AND t.name = ANY($6::text[])
+  ) = cardinality($6::text[])
 ORDER BY l.created_at DESC, l.id
+LIMIT $7::bigint OFFSET $8::bigint
 `
 
-type ListLineupsByOwnerRow struct {
+type ListLineupsParams struct {
+	OwnerID      uuid.UUID
+	Map          string
+	GrenadeTypes []string
+	Side         string
+	Search       string
+	Tags         []string
+	MaxRows      int64
+	SkipRows     int64
+}
+
+type ListLineupsRow struct {
 	Lineup          Lineup
 	MapSlug         string
 	ThrowLayerSlug  string
 	TargetLayerSlug string
 }
 
-func (q *Queries) ListLineupsByOwner(ctx context.Context, ownerID uuid.UUID) ([]ListLineupsByOwnerRow, error) {
-	rows, err := q.db.Query(ctx, listLineupsByOwner, ownerID)
+// An empty filter matches everything. A lineup needs all of the tags, so the list
+// of tags must not have duplicates.
+func (q *Queries) ListLineups(ctx context.Context, arg ListLineupsParams) ([]ListLineupsRow, error) {
+	rows, err := q.db.Query(ctx, listLineups,
+		arg.OwnerID,
+		arg.Map,
+		arg.GrenadeTypes,
+		arg.Side,
+		arg.Search,
+		arg.Tags,
+		arg.MaxRows,
+		arg.SkipRows,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListLineupsByOwnerRow
+	var items []ListLineupsRow
 	for rows.Next() {
-		var i ListLineupsByOwnerRow
+		var i ListLineupsRow
 		if err := rows.Scan(
 			&i.Lineup.ID,
 			&i.Lineup.OwnerID,
@@ -375,6 +408,41 @@ func (q *Queries) ListTagsOfLineups(ctx context.Context, dollar_1 []uuid.UUID) (
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTagsOfOwner = `-- name: ListTagsOfOwner :many
+SELECT DISTINCT t.name
+FROM tags t
+JOIN lineup_tags lt ON lt.tag_id = t.id
+JOIN lineups l ON l.id = lt.lineup_id
+JOIN maps m ON m.id = l.map_id
+WHERE l.owner_id = $1 AND ($2::text = '' OR m.slug = $2::text)
+ORDER BY t.name
+`
+
+type ListTagsOfOwnerParams struct {
+	OwnerID uuid.UUID
+	Map     string
+}
+
+func (q *Queries) ListTagsOfOwner(ctx context.Context, arg ListTagsOfOwnerParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listTagsOfOwner, arg.OwnerID, arg.Map)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

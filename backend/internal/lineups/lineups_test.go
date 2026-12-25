@@ -23,6 +23,9 @@ var (
 	bobby = uuid.MustParse("00000000-0000-0000-0000-0000000000b2")
 )
 
+// everything is the filter that matches all lineups.
+var everything = lineups.Filter{Limit: 200}
+
 // fixture is a seeded database with two users.
 func fixture(t *testing.T) (*lineups.Service, *pgxpool.Pool) {
 	t.Helper()
@@ -195,8 +198,8 @@ func TestList(t *testing.T) {
 	svc, _ := fixture(t)
 	ctx := context.Background()
 
-	empty, err := svc.List(ctx, alice)
-	if err != nil || empty == nil || len(empty) != 0 {
+	empty, err := svc.List(ctx, alice, everything)
+	if err != nil || empty.Lineups == nil || len(empty.Lineups) != 0 || empty.HasMore {
 		t.Fatalf("List() of nobody = %#v, %v, want an empty, non-nil list", empty, err)
 	}
 
@@ -210,15 +213,144 @@ func TestList(t *testing.T) {
 	mustCreate(t, svc, alice, second)
 	mustCreate(t, svc, bobby, valid())
 
-	got, err := svc.List(ctx, alice)
+	page, err := svc.List(ctx, alice, everything)
 	if err != nil {
 		t.Fatal(err)
 	}
+	got := page.Lineups
 	if len(got) != 2 || got[0].Title != "Second" || got[1].Title != "First" {
 		t.Fatalf("titles = %v, want the newest first and only the own lineups", titles(got))
 	}
 	if len(got[0].Tags) != 0 || !slices.Equal(got[1].Tags, []string{"a-site"}) {
 		t.Errorf("tags = %v / %v, want each lineup with its own tags", got[0].Tags, got[1].Tags)
+	}
+}
+
+// filterFixture has four lineups of Alice (created in this order) and one of Bobby.
+func filterFixture(t *testing.T) *lineups.Service {
+	t.Helper()
+	svc, _ := fixture(t)
+	add := func(owner uuid.UUID, title, mapSlug, description string, grenade dbgen.GrenadeType, side dbgen.TeamSide, tags ...string) {
+		in := valid()
+		in.Title, in.Map, in.TargetLayer, in.Description = title, mapSlug, "default", description
+		in.GrenadeType, in.Side, in.Tags = grenade, side, tags
+		mustCreate(t, svc, owner, in)
+	}
+	add(alice, "Window", "mirage", "Aim at 100% of the antenna", dbgen.GrenadeTypeSmoke, dbgen.TeamSideT, "mid", "exec")
+	add(alice, "Short", "mirage", "", dbgen.GrenadeTypeFlash, dbgen.TeamSideCt, "mid")
+	add(alice, "Ramp", "mirage", "Below the WINDOW", dbgen.GrenadeTypeMolotov, dbgen.TeamSideT, "exec")
+	add(alice, "Vent", "nuke", "", dbgen.GrenadeTypeSmoke, dbgen.TeamSideT, "outside")
+	add(bobby, "Window of Bobby", "mirage", "", dbgen.GrenadeTypeSmoke, dbgen.TeamSideT, "secret")
+	return svc
+}
+
+func TestListFilters(t *testing.T) {
+	svc := filterFixture(t)
+	smoke, flash, molotov, he := dbgen.GrenadeTypeSmoke, dbgen.GrenadeTypeFlash, dbgen.GrenadeTypeMolotov, dbgen.GrenadeTypeHe
+
+	tests := map[string]struct {
+		filter lineups.Filter
+		want   []string
+	}{
+		"nothing":                       {lineups.Filter{}, []string{"Vent", "Ramp", "Short", "Window"}},
+		"map":                           {lineups.Filter{Map: "mirage"}, []string{"Ramp", "Short", "Window"}},
+		"unknown map":                   {lineups.Filter{Map: "atlantis"}, []string{}},
+		"one type":                      {lineups.Filter{GrenadeTypes: []dbgen.GrenadeType{smoke}}, []string{"Vent", "Window"}},
+		"any of two types":              {lineups.Filter{GrenadeTypes: []dbgen.GrenadeType{flash, molotov}}, []string{"Ramp", "Short"}},
+		"a type without lineups":        {lineups.Filter{GrenadeTypes: []dbgen.GrenadeType{he}}, []string{}},
+		"side":                          {lineups.Filter{Side: dbgen.TeamSideCt}, []string{"Short"}},
+		"tag, normalized":               {lineups.Filter{Tags: []string{" MID "}}, []string{"Short", "Window"}},
+		"all of two tags":               {lineups.Filter{Tags: []string{"exec", "mid"}}, []string{"Window"}},
+		"the same tag twice":            {lineups.Filter{Tags: []string{"mid", "mid"}}, []string{"Short", "Window"}},
+		"unknown tag":                   {lineups.Filter{Tags: []string{"mid", "nope"}}, []string{}},
+		"a tag of somebody else":        {lineups.Filter{Tags: []string{"secret"}}, []string{}},
+		"text in title or description":  {lineups.Filter{Search: " window "}, []string{"Ramp", "Window"}},
+		"wildcards are plain text":      {lineups.Filter{Search: "100%"}, []string{"Window"}},
+		"an underscore is no wildcard":  {lineups.Filter{Search: "W_ndow"}, []string{}},
+		"map and type":                  {lineups.Filter{Map: "mirage", GrenadeTypes: []dbgen.GrenadeType{smoke}}, []string{"Window"}},
+		"type and side without a match": {lineups.Filter{GrenadeTypes: []dbgen.GrenadeType{flash}, Side: dbgen.TeamSideT}, []string{}},
+		"side, tag and text":            {lineups.Filter{Side: dbgen.TeamSideT, Tags: []string{"exec"}, Search: "below"}, []string{"Ramp"}},
+		"everything at once": {lineups.Filter{
+			Map: "mirage", GrenadeTypes: []dbgen.GrenadeType{smoke, he}, Side: dbgen.TeamSideT, Tags: []string{"mid"}, Search: "antenna",
+		}, []string{"Window"}},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			tt.filter.Limit = 200
+			page, err := svc.List(context.Background(), alice, tt.filter)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := titles(page.Lineups); !slices.Equal(got, tt.want) || page.HasMore {
+				t.Errorf("titles = %v (more: %v), want %v", got, page.HasMore, tt.want)
+			}
+		})
+	}
+}
+
+func TestListPages(t *testing.T) {
+	svc := filterFixture(t)
+
+	for name, tt := range map[string]struct {
+		filter lineups.Filter
+		want   []string
+		more   bool
+	}{
+		"first page":           {lineups.Filter{Limit: 2}, []string{"Vent", "Ramp"}, true},
+		"last page":            {lineups.Filter{Limit: 2, Offset: 2}, []string{"Short", "Window"}, false},
+		"behind the end":       {lineups.Filter{Limit: 2, Offset: 4}, []string{}, false},
+		"of the filtered ones": {lineups.Filter{Limit: 1, Offset: 1, Map: "mirage"}, []string{"Short"}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			page, err := svc.List(context.Background(), alice, tt.filter)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := titles(page.Lineups); !slices.Equal(got, tt.want) || page.HasMore != tt.more {
+				t.Errorf("titles = %v (more: %v), want %v (more: %v)", got, page.HasMore, tt.want, tt.more)
+			}
+		})
+	}
+}
+
+func TestInvalidFilters(t *testing.T) {
+	// The rules are checked before the database is needed.
+	svc := newService(nil, newFakeFiles())
+
+	for name, change := range map[string]func(*lineups.Filter){
+		"unknown type":       func(f *lineups.Filter) { f.GrenadeTypes = []dbgen.GrenadeType{"decoy"} },
+		"unknown side":       func(f *lineups.Filter) { f.Side = "x" },
+		"malformed tag":      func(f *lineups.Filter) { f.Tags = []string{"-"} },
+		"search too long":    func(f *lineups.Filter) { f.Search = strings.Repeat("ä", 101) },
+		"search with a NUL":  func(f *lineups.Filter) { f.Search = "a\x00b" },
+		"map is not UTF-8":   func(f *lineups.Filter) { f.Map = "\xff" },
+		"no limit":           func(f *lineups.Filter) { f.Limit = 0 },
+		"limit too large":    func(f *lineups.Filter) { f.Limit = 201 },
+		"offset is negative": func(f *lineups.Filter) { f.Offset = -1 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			filter := everything
+			change(&filter)
+			if _, err := svc.List(context.Background(), alice, filter); !errors.Is(err, lineups.ErrInvalidInput) {
+				t.Errorf("List() = %v, want ErrInvalidInput", err)
+			}
+		})
+	}
+}
+
+func TestTags(t *testing.T) {
+	svc := filterFixture(t)
+
+	for mapSlug, want := range map[string][]string{
+		"":         {"exec", "mid", "outside"},
+		"mirage":   {"exec", "mid"},
+		"atlantis": {},
+		"\xff":     {},
+	} {
+		got, err := svc.Tags(context.Background(), alice, mapSlug)
+		if err != nil || !slices.Equal(got, want) {
+			t.Errorf("Tags(%q) = %v, %v, want %v", mapSlug, got, err, want)
+		}
 	}
 }
 
@@ -406,7 +538,8 @@ func TestADatabaseFailureIsReported(t *testing.T) {
 	sweep("create", func(s *lineups.Service) error { _, err := s.Create(ctx, alice, in); return err })
 	sweep("update", func(s *lineups.Service) error { _, err := s.Update(ctx, alice, existing.ID, in); return err })
 	sweep("get", func(s *lineups.Service) error { _, err := s.Get(ctx, alice, existing.ID); return err })
-	sweep("list", func(s *lineups.Service) error { _, err := s.List(ctx, alice); return err })
+	sweep("list", func(s *lineups.Service) error { _, err := s.List(ctx, alice, everything); return err })
+	sweep("tags", func(s *lineups.Service) error { _, err := s.Tags(ctx, alice, ""); return err })
 	sweep("add media", func(s *lineups.Service) error { _, err := s.AddMedia(ctx, alice, existing.ID, picture); return err })
 	media, err := seed.AddMedia(ctx, alice, existing.ID, picture)
 	if err != nil {

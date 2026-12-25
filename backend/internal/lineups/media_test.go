@@ -111,11 +111,11 @@ func TestMediaAreStoredNormalizedAndListedInOrder(t *testing.T) {
 	if got, err := svc.Update(ctx, alice, lineup.ID, valid()); err != nil || !slices.Equal(got.Media, want) {
 		t.Errorf("Update().Media = %v, %v, want them kept", got.Media, err)
 	}
-	list, err := svc.List(ctx, alice)
+	list, err := svc.List(ctx, alice, everything)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, l := range list {
+	for _, l := range list.Lineups {
 		if l.ID == lineup.ID && !slices.Equal(l.Media, want) || l.ID == other.ID && len(l.Media) != 0 {
 			t.Errorf("List(): lineup %v has media %v", l.ID, l.Media)
 		}
