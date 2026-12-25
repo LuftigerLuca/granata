@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
 )
@@ -42,9 +43,11 @@ type DB interface {
 	Begin(ctx context.Context) (pgx.Tx, error)
 }
 
-// Position is a game position.
+// Position is a game position. Z is nil when the altitude is not known, e.g. for a
+// position picked on the radar.
 type Position struct {
-	X, Y, Z float64
+	X, Y float64
+	Z    *float64
 }
 
 // Input is what a caller provides to create or replace a lineup. Map and layers
@@ -106,8 +109,8 @@ func (s *Service) Create(ctx context.Context, owner uuid.UUID, in Input) (Lineup
 			OwnerID: owner, MapID: ids.mapID, ThrowLayerID: ids.throwLayerID, TargetLayerID: ids.targetLayerID,
 			Title: in.Title, Description: in.Description,
 			GrenadeType: in.GrenadeType, Side: in.Side, Technique: in.Technique, Strength: in.Strength,
-			ThrowX: in.Throw.X, ThrowY: in.Throw.Y, ThrowZ: in.Throw.Z,
-			TargetX: in.Target.X, TargetY: in.Target.Y, TargetZ: in.Target.Z,
+			ThrowX: in.Throw.X, ThrowY: in.Throw.Y, ThrowZ: toFloat8(in.Throw.Z),
+			TargetX: in.Target.X, TargetY: in.Target.Y, TargetZ: toFloat8(in.Target.Z),
 			Pitch: in.Pitch, Yaw: in.Yaw,
 		})
 		if err != nil {
@@ -133,8 +136,8 @@ func (s *Service) Update(ctx context.Context, owner, id uuid.UUID, in Input) (Li
 			MapID: ids.mapID, ThrowLayerID: ids.throwLayerID, TargetLayerID: ids.targetLayerID,
 			Title: in.Title, Description: in.Description,
 			GrenadeType: in.GrenadeType, Side: in.Side, Technique: in.Technique, Strength: in.Strength,
-			ThrowX: in.Throw.X, ThrowY: in.Throw.Y, ThrowZ: in.Throw.Z,
-			TargetX: in.Target.X, TargetY: in.Target.Y, TargetZ: in.Target.Z,
+			ThrowX: in.Throw.X, ThrowY: in.Throw.Y, ThrowZ: toFloat8(in.Throw.Z),
+			TargetX: in.Target.X, TargetY: in.Target.Y, TargetZ: toFloat8(in.Target.Z),
 			Pitch: in.Pitch, Yaw: in.Yaw,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -288,14 +291,28 @@ func toLineup(l dbgen.Lineup, mapSlug, throwLayer, targetLayer string, tags []st
 			Map: mapSlug, ThrowLayer: throwLayer, TargetLayer: targetLayer,
 			Title: l.Title, Description: l.Description,
 			GrenadeType: l.GrenadeType, Side: l.Side, Technique: l.Technique, Strength: l.Strength,
-			Throw:  Position{X: l.ThrowX, Y: l.ThrowY, Z: l.ThrowZ},
-			Target: Position{X: l.TargetX, Y: l.TargetY, Z: l.TargetZ},
+			Throw:  Position{X: l.ThrowX, Y: l.ThrowY, Z: fromFloat8(l.ThrowZ)},
+			Target: Position{X: l.TargetX, Y: l.TargetY, Z: fromFloat8(l.TargetZ)},
 			Pitch:  l.Pitch, Yaw: l.Yaw,
 			Tags: tags,
 		},
 		CreatedAt: l.CreatedAt.Time,
 		UpdatedAt: l.UpdatedAt.Time,
 	}
+}
+
+func toFloat8(v *float64) pgtype.Float8 {
+	if v == nil {
+		return pgtype.Float8{}
+	}
+	return pgtype.Float8{Float64: *v, Valid: true}
+}
+
+func fromFloat8(v pgtype.Float8) *float64 {
+	if !v.Valid {
+		return nil
+	}
+	return &v.Float64
 }
 
 func tagNames(rows []dbgen.ListTagsOfLineupsRow) []string {
@@ -334,7 +351,13 @@ func (in Input) normalized() (Input, error) {
 	case !(in.Yaw >= -180 && in.Yaw <= 180):
 		return in, invalid("the yaw must be between -180 and 180 degrees")
 	}
-	for _, v := range []float64{in.Throw.X, in.Throw.Y, in.Throw.Z, in.Target.X, in.Target.Y, in.Target.Z} {
+	coordinates := []float64{in.Throw.X, in.Throw.Y, in.Target.X, in.Target.Y}
+	for _, z := range []*float64{in.Throw.Z, in.Target.Z} {
+		if z != nil {
+			coordinates = append(coordinates, *z)
+		}
+	}
+	for _, v := range coordinates {
 		if !(v >= -maxCoordinate && v <= maxCoordinate) {
 			return in, invalid("coordinates must be numbers between -%d and %d", int(maxCoordinate), int(maxCoordinate))
 		}

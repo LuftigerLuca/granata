@@ -518,9 +518,12 @@ components:
       type: string
       enum: [left_click, right_click, both_clicks]
     GamePosition:
-      description: A position in game coordinates, each between -100000 and 100000.
+      description: |
+        A position in game coordinates, each between -100000 and 100000. The altitude
+        `z` is absent when it is not known, e.g. for a position picked on the radar;
+        the layer of the lineup says which level it is on.
       type: object
-      required: [x, y, z]
+      required: [x, y]
       properties:
         x:
           type: number

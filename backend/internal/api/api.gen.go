@@ -135,11 +135,13 @@ type Error struct {
 	Message string `json:"message"`
 }
 
-// GamePosition A position in game coordinates, each between -100000 and 100000.
+// GamePosition A position in game coordinates, each between -100000 and 100000. The altitude
+// `z` is absent when it is not known, e.g. for a position picked on the radar;
+// the layer of the lineup says which level it is on.
 type GamePosition struct {
-	X float64 `json:"x"`
-	Y float64 `json:"y"`
-	Z float64 `json:"z"`
+	X float64  `json:"x"`
+	Y float64  `json:"y"`
+	Z *float64 `json:"z,omitempty"`
 }
 
 // GrenadeType defines model for GrenadeType.
@@ -167,14 +169,18 @@ type Lineup struct {
 	// Tags Normalized and sorted.
 	Tags []string `json:"tags"`
 
-	// Target A position in game coordinates, each between -100000 and 100000.
+	// Target A position in game coordinates, each between -100000 and 100000. The altitude
+	// `z` is absent when it is not known, e.g. for a position picked on the radar;
+	// the layer of the lineup says which level it is on.
 	Target      GamePosition `json:"target"`
 	TargetLayer string       `json:"targetLayer"`
 
 	// Technique How the player moves while throwing.
 	Technique ThrowTechnique `json:"technique"`
 
-	// Throw A position in game coordinates, each between -100000 and 100000.
+	// Throw A position in game coordinates, each between -100000 and 100000. The altitude
+	// `z` is absent when it is not known, e.g. for a position picked on the radar;
+	// the layer of the lineup says which level it is on.
 	Throw      GamePosition `json:"throw"`
 	ThrowLayer string       `json:"throwLayer"`
 	Title      string       `json:"title"`
@@ -203,7 +209,9 @@ type LineupInput struct {
 	// Tags At most 10. Names are lowercased, trimmed and deduplicated; 1 to 32 characters of letters, digits, spaces, hyphens and underscores.
 	Tags *[]string `json:"tags,omitempty"`
 
-	// Target A position in game coordinates, each between -100000 and 100000.
+	// Target A position in game coordinates, each between -100000 and 100000. The altitude
+	// `z` is absent when it is not known, e.g. for a position picked on the radar;
+	// the layer of the lineup says which level it is on.
 	Target GamePosition `json:"target"`
 
 	// TargetLayer The slug of the layer the grenade lands on. It can differ from the throw layer.
@@ -214,7 +222,9 @@ type LineupInput struct {
 	// Technique How the player moves while throwing.
 	Technique ThrowTechnique `json:"technique"`
 
-	// Throw A position in game coordinates, each between -100000 and 100000.
+	// Throw A position in game coordinates, each between -100000 and 100000. The altitude
+	// `z` is absent when it is not known, e.g. for a position picked on the radar;
+	// the layer of the lineup says which level it is on.
 	Throw GamePosition `json:"throw"`
 
 	// ThrowLayer The slug of the layer the player stands on.

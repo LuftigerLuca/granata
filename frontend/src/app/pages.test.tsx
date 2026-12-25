@@ -8,6 +8,10 @@ vi.mock("@/components/maps/map-list", () => ({
 vi.mock("@/components/maps/map-page-content", () => ({
   MapPageContent: () => <p>map content</p>,
 }));
+vi.mock("@/components/lineups/lineup-page-content", () => ({
+  NewLineupContent: () => <p>new lineup</p>,
+  EditLineupContent: () => <p>edit lineup</p>,
+}));
 vi.mock("@/components/auth/login-form", () => ({
   LoginForm: () => <p>login form</p>,
 }));
@@ -16,9 +20,11 @@ vi.mock("@/components/auth/register-form", () => ({
 }));
 
 import Home from "./page";
+import EditLineupPage from "./lineups/[id]/edit/page";
 import LoginPage from "./login/page";
 import MapsPage from "./maps/page";
 import MapPage from "./maps/[slug]/page";
+import NewLineupPage from "./maps/[slug]/lineups/new/page";
 import RegisterPage from "./register/page";
 
 describe("pages", () => {
@@ -64,5 +70,27 @@ describe("pages", () => {
     );
 
     expect(screen.getByText("map content")).toBeInTheDocument();
+  });
+
+  it("the page for a new lineup shows its form", () => {
+    render(
+      <NewLineupPage
+        params={Promise.resolve({ slug: "nuke" })}
+        searchParams={Promise.resolve({})}
+      />,
+    );
+
+    expect(screen.getByText("new lineup")).toBeInTheDocument();
+  });
+
+  it("the page of a stored lineup shows its form", () => {
+    render(
+      <EditLineupPage
+        params={Promise.resolve({ id: "1" })}
+        searchParams={Promise.resolve({})}
+      />,
+    );
+
+    expect(screen.getByText("edit lineup")).toBeInTheDocument();
   });
 });

@@ -366,6 +366,98 @@ describe("dragging", () => {
   });
 });
 
+describe("dragging a marker", () => {
+  const press = (target: Element, clientX: number, clientY: number) =>
+    fireEvent.pointerDown(target, { pointerId: 1, clientX, clientY });
+  const move = (svg: Element, clientX: number, clientY: number) =>
+    fireEvent.pointerMove(svg, { pointerId: 1, clientX, clientY });
+
+  it("reports the new position, keeps the grip and does not pan", async () => {
+    const onMarkerMove = vi.fn();
+    const onMapClick = vi.fn();
+    const a = marker("a", 512, -512);
+    const { svg } = renderMap({ markers: [a], onMarkerMove, onMapClick });
+    await userEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reset view" }));
+    const before = viewBox(svg);
+    const circle = svg.querySelector('[data-marker="a"] circle')!;
+
+    // the marker is at (256, 256) on the screen and is grabbed 2 pixels beside its center
+    press(circle, 258, 256);
+    move(svg, 260, 256); // too short for a drag
+    expect(onMarkerMove).not.toHaveBeenCalled();
+    move(svg, 308, 206);
+    fireEvent.pointerUp(svg, { pointerId: 1 });
+    fireEvent.click(svg, { clientX: 308, clientY: 206 });
+
+    expect(onMarkerMove).toHaveBeenCalledTimes(1);
+    expect(onMarkerMove).toHaveBeenCalledWith(a, {
+      x: 612,
+      y: -412,
+      layer: "default",
+    });
+    expect(viewBox(svg)).toEqual(before);
+    expect(onMapClick).not.toHaveBeenCalled();
+  });
+
+  it("stays on the image", () => {
+    const onMarkerMove = vi.fn();
+    const { svg } = renderMap({
+      markers: [marker("a", 512, -512)],
+      onMarkerMove,
+    });
+
+    press(svg.querySelector('[data-marker="a"]')!, 256, 256);
+    move(svg, 900, -50);
+
+    expect(onMarkerMove.mock.calls[0][1]).toMatchObject({ x: 1024, y: 0 });
+  });
+
+  it("pans when the map is dragged beside the markers", async () => {
+    const onMarkerMove = vi.fn();
+    const { svg } = renderMap({
+      markers: [marker("a", 512, -512)],
+      onMarkerMove,
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    const before = viewBox(svg);
+
+    press(svg, 100, 100);
+    move(svg, 50, 100);
+
+    expect(onMarkerMove).not.toHaveBeenCalled();
+    expect(viewBox(svg)).not.toEqual(before);
+  });
+
+  it("pans on a marker when markers cannot be moved", async () => {
+    const { svg } = renderMap({ markers: [marker("a", 512, -512)] });
+    await userEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    const before = viewBox(svg);
+
+    press(svg.querySelector('[data-marker="a"]')!, 256, 256);
+    move(svg, 200, 256);
+
+    expect(viewBox(svg)).not.toEqual(before);
+  });
+
+  it("lets go of the marker when a second finger starts a pinch", () => {
+    const onMarkerMove = vi.fn();
+    const { svg } = renderMap({
+      markers: [marker("a", 512, -512)],
+      onMarkerMove,
+    });
+
+    press(svg.querySelector('[data-marker="a"]')!, 256, 256);
+    fireEvent.pointerDown(svg, { pointerId: 2, clientX: 300, clientY: 256 });
+    fireEvent.pointerMove(svg, { pointerId: 2, clientX: 400, clientY: 256 });
+    fireEvent.pointerUp(svg, { pointerId: 2 });
+    move(svg, 200, 200);
+
+    expect(onMarkerMove).not.toHaveBeenCalled();
+    expect(viewBox(svg)[2]).toBeLessThan(1024);
+  });
+});
+
 describe("pinching", () => {
   it("zooms when two fingers move apart and does not click afterwards", () => {
     const onMapClick = vi.fn();

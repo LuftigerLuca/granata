@@ -14,6 +14,9 @@ vi.mock("@/components/maps/map-explorer", () => ({
     <p>explorer of {map.name}</p>
   ),
 }));
+vi.mock("@/components/lineups/map-lineups", () => ({
+  MapLineups: ({ mapSlug }: { mapSlug: string }) => <p>lineups on {mapSlug}</p>,
+}));
 
 import { MapList } from "./map-list";
 import { MapPageContent } from "./map-page-content";
@@ -34,12 +37,13 @@ describe("MapList", () => {
 });
 
 describe("MapPageContent", () => {
-  it("shows the name and the explorer of the map of the slug", async () => {
+  it("shows the name, the explorer and the lineups of the map of the slug", async () => {
     render(await MapPageContent({ params: Promise.resolve({ slug: "nuke" }) }));
 
     expect(
       screen.getByRole("heading", { level: 1, name: "Nuke" }),
     ).toBeInTheDocument();
     expect(screen.getByText("explorer of Nuke")).toBeInTheDocument();
+    expect(screen.getByText("lineups on nuke")).toBeInTheDocument();
   });
 });

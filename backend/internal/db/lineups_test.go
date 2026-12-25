@@ -172,6 +172,7 @@ func TestLineupConstraints(t *testing.T) {
 		{"target x too small", map[string]string{"target_x": "-100001"}, "23514", "lineups_coordinates_sane"},
 		{"target y is NaN", map[string]string{"target_y": "'NaN'"}, "23514", "lineups_coordinates_sane"},
 		{"target z is infinite", map[string]string{"target_z": "'-Infinity'"}, "23514", "lineups_coordinates_sane"},
+		{"an unknown altitude does not hide a bad x", map[string]string{"throw_z": "NULL", "throw_x": "'NaN'"}, "23514", "lineups_coordinates_sane"},
 		{"pitch above 90", map[string]string{"pitch": "90.5"}, "23514", "lineups_pitch_range"},
 		{"pitch below -90", map[string]string{"pitch": "-91"}, "23514", "lineups_pitch_range"},
 		{"pitch is NaN", map[string]string{"pitch": "'NaN'"}, "23514", "lineups_pitch_range"},
@@ -195,6 +196,7 @@ func TestLineupConstraints(t *testing.T) {
 			{"pitch": "90"}, {"pitch": "-90"}, {"yaw": "180"}, {"yaw": "-180"},
 			{"title": "repeat('a', 120)"}, {"description": "repeat('a', 4000)"},
 			{"throw_x": "100000"}, {"target_z": "-100000"},
+			{"throw_z": "NULL", "target_z": "NULL"},                                         // the altitude is not known
 			{"throw_layer_id": "'" + layerA1 + "'", "target_layer_id": "'" + layerA2 + "'"}, // a throw between the layers
 		} {
 			mustExec(t, pool, `DELETE FROM lineups`)

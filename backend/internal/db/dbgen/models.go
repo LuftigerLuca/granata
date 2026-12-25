@@ -305,10 +305,10 @@ type Lineup struct {
 	Strength      ThrowStrength
 	ThrowX        float64
 	ThrowY        float64
-	ThrowZ        float64
+	ThrowZ        pgtype.Float8
 	TargetX       float64
 	TargetY       float64
-	TargetZ       float64
+	TargetZ       pgtype.Float8
 	Pitch         float64
 	Yaw           float64
 	CreatedAt     pgtype.Timestamptz
