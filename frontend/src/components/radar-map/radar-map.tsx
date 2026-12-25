@@ -29,6 +29,14 @@ import {
 export type MapLayer = components["schemas"]["MapLayer"];
 type RadarLayer = MapLayer & { radar: NonNullable<MapLayer["radar"]> };
 
+type MarkerKind = "throw" | "target" | "guess";
+
+const MARKER_STYLES: Record<MarkerKind, string> = {
+  throw: "fill-primary stroke-background",
+  target: "fill-transparent stroke-primary",
+  guess: "fill-destructive stroke-background",
+};
+
 export interface MapMarker {
   id: string;
   /** Names the marker for screen readers and as a tooltip. */
@@ -39,7 +47,7 @@ export interface MapMarker {
    */
   position: { x: number; y: number; z?: number };
   layer?: string;
-  kind?: "throw" | "target";
+  kind?: MarkerKind;
   /** Draws the marker as the symbol of this grenade type instead of its kind. */
   grenade?: components["schemas"]["GrenadeType"];
 }
@@ -388,11 +396,7 @@ export function RadarMap({
                     cx={pixel.x}
                     cy={pixel.y}
                     r={radius}
-                    className={
-                      marker.kind === "target"
-                        ? "fill-transparent stroke-primary"
-                        : "fill-primary stroke-background"
-                    }
+                    className={MARKER_STYLES[marker.kind ?? "throw"]}
                     strokeWidth={2}
                     vectorEffect="non-scaling-stroke"
                   />

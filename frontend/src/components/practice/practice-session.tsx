@@ -9,6 +9,7 @@ import { RadarMap, type MapLayer } from "@/components/radar-map/radar-map";
 import { Button } from "@/components/ui/button";
 import { callApi } from "@/lib/api/call";
 import { createApiClient } from "@/lib/api/client";
+import { focusHeading } from "@/lib/focus";
 import {
   GRENADE_TYPES,
   REVIEW_GRADES,
@@ -72,12 +73,6 @@ export function PracticeSession({ cards, hasMore }: PracticeSessionProps) {
     </div>
   );
 }
-
-/**
- * Moves the focus to a heading that appears. The button that was pressed is gone by
- * then, and this also scrolls to the start of the new content.
- */
-const focusHeading = (heading: HTMLElement | null) => heading?.focus();
 
 function Flashcard({
   card: { lineup, map },

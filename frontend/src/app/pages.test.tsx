@@ -16,6 +16,9 @@ vi.mock("@/components/lineups/lineup-page-content", () => ({
 vi.mock("@/components/practice/practice-page-content", () => ({
   PracticeContent: () => <p>practice session</p>,
 }));
+vi.mock("@/components/quiz/quiz-page-content", () => ({
+  QuizContent: () => <p>quiz round</p>,
+}));
 vi.mock("@/components/sets/set-page-content", () => ({
   SetList: () => <p>set list</p>,
   SetContent: () => <p>set details</p>,
@@ -44,6 +47,7 @@ import MapsPage from "./maps/page";
 import MapPage from "./maps/[slug]/page";
 import NewLineupPage from "./maps/[slug]/lineups/new/page";
 import PracticePage from "./practice/page";
+import QuizPage from "./quiz/page";
 import RegisterPage from "./register/page";
 import EditSetPage from "./sets/[id]/edit/page";
 import SetPage from "./sets/[id]/page";
@@ -137,6 +141,15 @@ describe("pages", () => {
       screen.getByRole("heading", { level: 1, name: "Practice" }),
     ).toBeInTheDocument();
     expect(screen.getByText("practice session")).toBeInTheDocument();
+  });
+
+  it("the quiz page shows the round", () => {
+    render(<QuizPage />);
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Map quiz" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("quiz round")).toBeInTheDocument();
   });
 
   it("the sets page lists the sets and creates new ones", () => {
