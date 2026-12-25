@@ -87,6 +87,8 @@ type Lineup struct {
 	Input
 	// CopiedFrom is the name of the user whose shared lineup this is a copy of, or empty.
 	CopiedFrom string
+	// Progress is how far the owner is with it; nil when somebody else reads it.
+	Progress *Progress
 	// Media are the screenshots in display order.
 	Media     []Media
 	CreatedAt time.Time
@@ -205,7 +207,11 @@ func (s *Service) Get(ctx context.Context, owner, id uuid.UUID) (Lineup, error) 
 	if err != nil {
 		return Lineup{}, err
 	}
-	return toLineup(row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tagNames(tags), media[id]), nil
+	progress, err := progressOf(ctx, s.q, owner, []uuid.UUID{id})
+	if err != nil {
+		return Lineup{}, err
+	}
+	return toLineup(row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tagNames(tags), media[id], progress[id]), nil
 }
 
 // List returns a page of the owner's lineups that match the filter, the newest first.
@@ -231,15 +237,15 @@ func (s *Service) List(ctx context.Context, owner uuid.UUID, filter Filter) (Pag
 	if hasMore {
 		rows = rows[:filter.Limit]
 	}
-	lineups, err := s.complete(ctx, rows)
+	lineups, err := s.complete(ctx, owner, rows)
 	if err != nil {
 		return Page{}, err
 	}
 	return Page{Lineups: lineups, HasMore: hasMore}, nil
 }
 
-// complete adds the tags and the media to the lineups.
-func (s *Service) complete(ctx context.Context, rows []dbgen.ListLineupsRow) ([]Lineup, error) {
+// complete adds the tags, the media and the progress of the owner to the lineups.
+func (s *Service) complete(ctx context.Context, owner uuid.UUID, rows []dbgen.ListLineupsRow) ([]Lineup, error) {
 	ids := make([]uuid.UUID, len(rows))
 	for i, row := range rows {
 		ids[i] = row.Lineup.ID
@@ -252,6 +258,10 @@ func (s *Service) complete(ctx context.Context, rows []dbgen.ListLineupsRow) ([]
 	if err != nil {
 		return nil, err
 	}
+	progress, err := progressOf(ctx, s.q, owner, ids)
+	if err != nil {
+		return nil, err
+	}
 
 	byLineup := make(map[uuid.UUID][]string)
 	for _, t := range tags {
@@ -259,7 +269,7 @@ func (s *Service) complete(ctx context.Context, rows []dbgen.ListLineupsRow) ([]
 	}
 	lineups := make([]Lineup, len(rows))
 	for i, row := range rows {
-		lineups[i] = toLineup(row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, byLineup[row.Lineup.ID], media[row.Lineup.ID])
+		lineups[i] = toLineup(row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, byLineup[row.Lineup.ID], media[row.Lineup.ID], progress[row.Lineup.ID])
 	}
 	return lineups, nil
 }
@@ -377,10 +387,14 @@ func finish(ctx context.Context, q *dbgen.Queries, owner, id uuid.UUID, tags []s
 	if err != nil {
 		return Lineup{}, err
 	}
-	return toLineup(row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tags, media[id]), nil
+	progress, err := progressOf(ctx, q, owner, []uuid.UUID{id})
+	if err != nil {
+		return Lineup{}, err
+	}
+	return toLineup(row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tags, media[id], progress[id]), nil
 }
 
-func toLineup(l dbgen.Lineup, mapSlug, throwLayer, targetLayer string, tags []string, media []Media) Lineup {
+func toLineup(l dbgen.Lineup, mapSlug, throwLayer, targetLayer string, tags []string, media []Media, progress *Progress) Lineup {
 	if tags == nil {
 		tags = []string{}
 	}
@@ -397,6 +411,7 @@ func toLineup(l dbgen.Lineup, mapSlug, throwLayer, targetLayer string, tags []st
 			Tags: tags,
 		},
 		CopiedFrom: l.CopiedFromOwner.String,
+		Progress:   progress,
 		Media:      media,
 		CreatedAt:  l.CreatedAt.Time,
 		UpdatedAt:  l.UpdatedAt.Time,

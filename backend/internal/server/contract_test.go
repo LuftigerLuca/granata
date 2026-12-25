@@ -193,6 +193,10 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		{name: "copy a shared set again", method: "POST", path: sharedSetPath + "/copy", session: true, want: 200},
 		{name: "copy a shared set without session", method: "POST", path: sharedSetPath + "/copy", want: 401},
 		{name: "copy a shared set with a revoked link", method: "POST", path: sharedSetPath + "/copy", session: true, lineups: fakeLineups{err: lineups.ErrNotFound}, want: 404},
+		{name: "change the progress", method: "PATCH", path: progressPath, body: progressJSON, session: true, want: 200},
+		{name: "change the progress with invalid data", method: "PATCH", path: progressPath, body: progressJSON, session: true, lineups: fakeLineups{err: lineups.ErrInvalidInput}, want: 400},
+		{name: "change the progress without session", method: "PATCH", path: progressPath, body: progressJSON, want: 401},
+		{name: "change the progress of an unknown lineup", method: "PATCH", path: progressPath, body: progressJSON, session: true, lineups: fakeLineups{err: lineups.ErrNotFound}, want: 404},
 	}
 
 	covered := map[string]bool{}

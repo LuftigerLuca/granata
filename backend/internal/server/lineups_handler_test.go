@@ -70,6 +70,7 @@ type fakeLineups struct {
 	filter  lineups.Filter
 	mapSlug string
 
+	progress lineups.ProgressChange
 	setInput lineups.SetInput
 	order    []uuid.UUID
 
@@ -150,6 +151,7 @@ var lineupEndpoints = []endpoint{
 	{"get", http.MethodGet, lineupPath, ""},
 	{"update", http.MethodPut, lineupPath, lineupBody},
 	{"delete", http.MethodDelete, lineupPath, ""},
+	{"update progress", http.MethodPatch, progressPath, progressJSON},
 	{"add media", http.MethodPost, lineupPath + "/media", "image data"},
 	{"read media", http.MethodGet, mediaPath, ""},
 	{"delete media", http.MethodDelete, mediaPath, ""},

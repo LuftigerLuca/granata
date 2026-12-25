@@ -383,6 +383,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lineups/{id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change how far you are with a lineup
+         * @description Only for your own lineups. A value that is left out stays as it is.
+         */
+        patch: operations["updateLineupProgress"];
+        trace?: never;
+    };
     "/lineups/{id}/share": {
         parameters: {
             query?: never;
@@ -722,6 +742,8 @@ export interface components {
             media: components["schemas"]["LineupMedia"][];
             /** @description The username of the user whose shared lineup this is a copy of. Absent when it is not a copy. */
             copiedFrom?: string;
+            /** @description How far you are with your own lineup. Absent in shared content. */
+            progress?: components["schemas"]["LineupProgress"];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -759,6 +781,16 @@ export interface components {
         Share: {
             /** @description The secret part of the link. Absent when nothing is shared. */
             token?: string;
+        };
+        /** @enum {string} */
+        LearningStatus: "new" | "learning" | "known";
+        LineupProgress: {
+            status: components["schemas"]["LearningStatus"];
+            favorite: boolean;
+        };
+        LineupProgressChange: {
+            status?: components["schemas"]["LearningStatus"];
+            favorite?: boolean;
         };
         LibraryEntry: {
             /**
@@ -2126,6 +2158,66 @@ export interface operations {
                 };
             };
             /** @description There is no such screenshot among yours (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateLineupProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the lineup. */
+                id: components["parameters"]["LineupId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineupProgressChange"];
+            };
+        };
+        responses: {
+            /** @description The progress after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineupProgress"];
+                };
+            };
+            /** @description The status is unknown (`invalid_input`), or the id or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no lineup with this id among yours (`not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;

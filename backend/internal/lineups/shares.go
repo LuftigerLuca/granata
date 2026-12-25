@@ -85,6 +85,7 @@ func (s *Service) SharedLineup(ctx context.Context, viewer uuid.UUID, token stri
 	if err != nil {
 		return Share{}, Lineup{}, err
 	}
+	lineup.Progress = nil // it is the owner's
 	return Share{Owner: found.OwnerName, LibraryID: found.LibraryID}, lineup, nil
 }
 
@@ -100,6 +101,9 @@ func (s *Service) SharedSet(ctx context.Context, viewer uuid.UUID, token string)
 	set, lineups, err := s.GetSet(ctx, found.OwnerID, found.ID)
 	if err != nil {
 		return Share{}, Set{}, nil, err
+	}
+	for i := range lineups {
+		lineups[i].Progress = nil // it is the owner's
 	}
 	return Share{Owner: found.OwnerName, LibraryID: found.LibraryID}, set, lineups, nil
 }
