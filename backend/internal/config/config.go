@@ -20,10 +20,14 @@ type Config struct {
 	// CookieSecure marks the session cookie as Secure. It is on by default and
 	// only turned off for local development over plain HTTP.
 	CookieSecure bool
+	// TrustedProxies is the number of reverse proxies in front of the frontend that
+	// append the address of their client to X-Forwarded-For.
+	TrustedProxies int
 }
 
 // Load builds a Config from the given environment lookup function.
-// DATABASE_URL and MEDIA_DIR are required, ADDR defaults to ":8080" and COOKIE_SECURE to true.
+// DATABASE_URL and MEDIA_DIR are required, ADDR defaults to ":8080" COOKIE_SECURE to true
+// and TRUSTED_PROXIES to 0, which ignores X-Forwarded-For.
 func Load(getenv func(string) string) (Config, error) {
 	cfg := Config{
 		Addr:         getenv("ADDR"),
@@ -46,6 +50,13 @@ func Load(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("COOKIE_SECURE must be true or false: %w", err)
 		}
 		cfg.CookieSecure = secure
+	}
+	if v := getenv("TRUSTED_PROXIES"); v != "" {
+		proxies, err := strconv.Atoi(v)
+		if err != nil || proxies < 0 {
+			return Config{}, fmt.Errorf("TRUSTED_PROXIES must be a number from 0: %q", v)
+		}
+		cfg.TrustedProxies = proxies
 	}
 	return cfg, nil
 }

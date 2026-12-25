@@ -34,6 +34,21 @@ func TestLoad(t *testing.T) {
 			want: config.Config{Addr: ":8080", DatabaseURL: "postgres://db", MediaDir: "/media", CookieSecure: true},
 		},
 		{
+			name: "reads the number of trusted proxies",
+			env:  map[string]string{"DATABASE_URL": "postgres://db", "MEDIA_DIR": "/media", "TRUSTED_PROXIES": "2"},
+			want: config.Config{Addr: ":8080", DatabaseURL: "postgres://db", MediaDir: "/media", CookieSecure: true, TrustedProxies: 2},
+		},
+		{
+			name:    "rejects a negative number of trusted proxies",
+			env:     map[string]string{"DATABASE_URL": "postgres://db", "MEDIA_DIR": "/media", "TRUSTED_PROXIES": "-1"},
+			wantErr: true,
+		},
+		{
+			name:    "rejects trusted proxies that are no number",
+			env:     map[string]string{"DATABASE_URL": "postgres://db", "MEDIA_DIR": "/media", "TRUSTED_PROXIES": "one"},
+			wantErr: true,
+		},
+		{
 			name:    "requires the database url",
 			env:     map[string]string{"ADDR": ":9000", "MEDIA_DIR": "/media"},
 			wantErr: true,

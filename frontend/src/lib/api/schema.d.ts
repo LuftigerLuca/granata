@@ -986,6 +986,8 @@ export interface components {
     };
     requestBodies: never;
     headers: {
+        /** @description The number of seconds until the next attempt is allowed. */
+        RetryAfter: number;
         /**
          * @description Sets or clears the `granata_session` cookie (HttpOnly, SameSite=Lax,
          *     Secure unless disabled for local development).
@@ -1095,6 +1097,16 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Too many wrong invitation codes from this address (`too_many_attempts`). */
+            429: {
+                headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     login: {
@@ -1123,6 +1135,16 @@ export interface operations {
             /** @description Unknown user or wrong password (`invalid_credentials`). */
             401: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many failed logins from this address, for this user or in total (`too_many_attempts`). */
+            429: {
+                headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
                     [name: string]: unknown;
                 };
                 content: {

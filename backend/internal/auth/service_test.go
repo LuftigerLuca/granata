@@ -47,7 +47,7 @@ func invite(t *testing.T, svc *Service) string {
 
 func register(t *testing.T, svc *Service, username string) (User, Session) {
 	t.Helper()
-	user, session, err := svc.Register(context.Background(), username, goodPassword, invite(t, svc))
+	user, session, err := svc.Register(context.Background(), testClient, username, goodPassword, invite(t, svc))
 	if err != nil {
 		t.Fatalf("Register(%q) = %v", username, err)
 	}
@@ -59,7 +59,7 @@ func TestRegister(t *testing.T) {
 
 	t.Run("creates the user and a working session", func(t *testing.T) {
 		svc, _ := newService(t)
-		user, session, err := svc.Register(ctx, "alice", goodPassword, invite(t, svc))
+		user, session, err := svc.Register(ctx, testClient, "alice", goodPassword, invite(t, svc))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -77,7 +77,7 @@ func TestRegister(t *testing.T) {
 
 	t.Run("normalizes the username", func(t *testing.T) {
 		svc, _ := newService(t)
-		user, _, err := svc.Register(ctx, "  Alice ", goodPassword, invite(t, svc))
+		user, _, err := svc.Register(ctx, testClient, "  Alice ", goodPassword, invite(t, svc))
 		if err != nil || user.Username != "alice" {
 			t.Errorf("Register() = (%+v, %v), want username alice", user, err)
 		}
@@ -86,17 +86,17 @@ func TestRegister(t *testing.T) {
 	t.Run("an invitation works only once", func(t *testing.T) {
 		svc, _ := newService(t)
 		code := invite(t, svc)
-		if _, _, err := svc.Register(ctx, "alice", goodPassword, code); err != nil {
+		if _, _, err := svc.Register(ctx, testClient, "alice", goodPassword, code); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := svc.Register(ctx, "bobby", goodPassword, code); !errors.Is(err, ErrInvalidInvitation) {
+		if _, _, err := svc.Register(ctx, testClient, "bobby", goodPassword, code); !errors.Is(err, ErrInvalidInvitation) {
 			t.Errorf("second Register() = %v, want ErrInvalidInvitation", err)
 		}
 	})
 
 	t.Run("rejects unknown codes", func(t *testing.T) {
 		svc, _ := newService(t)
-		if _, _, err := svc.Register(ctx, "alice", goodPassword, "nope"); !errors.Is(err, ErrInvalidInvitation) {
+		if _, _, err := svc.Register(ctx, testClient, "alice", goodPassword, "nope"); !errors.Is(err, ErrInvalidInvitation) {
 			t.Errorf("Register() = %v, want ErrInvalidInvitation", err)
 		}
 	})
@@ -106,7 +106,7 @@ func TestRegister(t *testing.T) {
 		svc.now = func() time.Time { return time.Now().Add(-2 * InvitationTTL) }
 		code := invite(t, svc)
 		svc.now = time.Now
-		if _, _, err := svc.Register(ctx, "alice", goodPassword, code); !errors.Is(err, ErrInvalidInvitation) {
+		if _, _, err := svc.Register(ctx, testClient, "alice", goodPassword, code); !errors.Is(err, ErrInvalidInvitation) {
 			t.Errorf("Register() = %v, want ErrInvalidInvitation", err)
 		}
 	})
@@ -115,10 +115,10 @@ func TestRegister(t *testing.T) {
 		svc, _ := newService(t)
 		register(t, svc, "alice")
 		code := invite(t, svc)
-		if _, _, err := svc.Register(ctx, "alice", goodPassword, code); !errors.Is(err, ErrUsernameTaken) {
+		if _, _, err := svc.Register(ctx, testClient, "alice", goodPassword, code); !errors.Is(err, ErrUsernameTaken) {
 			t.Fatalf("Register() = %v, want ErrUsernameTaken", err)
 		}
-		if _, _, err := svc.Register(ctx, "bobby", goodPassword, code); err != nil {
+		if _, _, err := svc.Register(ctx, testClient, "bobby", goodPassword, code); err != nil {
 			t.Errorf("Register() with the same invitation and a free name = %v, want nil", err)
 		}
 	})
@@ -136,7 +136,7 @@ func TestRegister(t *testing.T) {
 	for _, tt := range invalid {
 		t.Run("rejects: "+tt.name, func(t *testing.T) {
 			svc, _ := newService(t)
-			_, _, err := svc.Register(ctx, tt.username, tt.password, invite(t, svc))
+			_, _, err := svc.Register(ctx, testClient, tt.username, tt.password, invite(t, svc))
 			if !errors.Is(err, ErrInvalidInput) {
 				t.Errorf("Register() = %v, want ErrInvalidInput", err)
 			}
@@ -150,7 +150,7 @@ func TestLogin(t *testing.T) {
 	user, _ := register(t, svc, "alice")
 
 	t.Run("starts a session", func(t *testing.T) {
-		got, session, err := svc.Login(ctx, "alice", goodPassword)
+		got, session, err := svc.Login(ctx, testClient, "alice", goodPassword)
 		if err != nil || got != user {
 			t.Fatalf("Login() = (%+v, _, %v), want %+v", got, err, user)
 		}
@@ -160,19 +160,19 @@ func TestLogin(t *testing.T) {
 	})
 
 	t.Run("ignores case and whitespace of the username", func(t *testing.T) {
-		if _, _, err := svc.Login(ctx, " ALICE ", goodPassword); err != nil {
+		if _, _, err := svc.Login(ctx, testClient, " ALICE ", goodPassword); err != nil {
 			t.Errorf("Login() = %v, want nil", err)
 		}
 	})
 
 	t.Run("rejects a wrong password", func(t *testing.T) {
-		if _, _, err := svc.Login(ctx, "alice", "the wrong password"); !errors.Is(err, ErrInvalidCredentials) {
+		if _, _, err := svc.Login(ctx, testClient, "alice", "the wrong password"); !errors.Is(err, ErrInvalidCredentials) {
 			t.Errorf("Login() = %v, want ErrInvalidCredentials", err)
 		}
 	})
 
 	t.Run("rejects an unknown user the same way", func(t *testing.T) {
-		if _, _, err := svc.Login(ctx, "nobody", goodPassword); !errors.Is(err, ErrInvalidCredentials) {
+		if _, _, err := svc.Login(ctx, testClient, "nobody", goodPassword); !errors.Is(err, ErrInvalidCredentials) {
 			t.Errorf("Login() = %v, want ErrInvalidCredentials", err)
 		}
 	})
@@ -181,7 +181,7 @@ func TestLogin(t *testing.T) {
 		if _, err := pool.Exec(ctx, `INSERT INTO users (username, password_hash) VALUES ('broken', 'not-a-hash')`); err != nil {
 			t.Fatal(err)
 		}
-		_, _, err := svc.Login(ctx, "broken", goodPassword)
+		_, _, err := svc.Login(ctx, testClient, "broken", goodPassword)
 		if err == nil || errors.Is(err, ErrInvalidCredentials) {
 			t.Errorf("Login() = %v, want an internal error", err)
 		}
@@ -314,13 +314,13 @@ func TestDatabaseFailuresAreReported(t *testing.T) {
 	t.Run("register", func(t *testing.T) {
 		code := invite(t, svc)
 		sweep(t, pool, func(s *Service) error {
-			_, _, err := s.Register(ctx, "bobby", goodPassword, code)
+			_, _, err := s.Register(ctx, testClient, "bobby", goodPassword, code)
 			return err
 		})
 	})
 	t.Run("login", func(t *testing.T) {
 		sweep(t, pool, func(s *Service) error {
-			_, _, err := s.Login(ctx, "alice", goodPassword)
+			_, _, err := s.Login(ctx, testClient, "alice", goodPassword)
 			return err
 		})
 	})
@@ -348,14 +348,14 @@ func TestMissingEntropyIsReported(t *testing.T) {
 	t.Run("register", func(t *testing.T) {
 		code := invite(t, svc)
 		sweepEntropy(t, svc, func(s *Service) error {
-			_, _, err := s.Register(ctx, "bobby", goodPassword, code)
+			_, _, err := s.Register(ctx, testClient, "bobby", goodPassword, code)
 			return err
 		})
 	})
 	t.Run("login", func(t *testing.T) {
 		register(t, svc, "alice")
 		sweepEntropy(t, svc, func(s *Service) error {
-			_, _, err := s.Login(ctx, "alice", goodPassword)
+			_, _, err := s.Login(ctx, testClient, "alice", goodPassword)
 			return err
 		})
 	})

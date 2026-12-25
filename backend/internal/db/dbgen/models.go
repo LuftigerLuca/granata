@@ -334,6 +334,12 @@ func (e ThrowTechnique) Valid() bool {
 	return false
 }
 
+type AuthAttempt struct {
+	Key       string
+	Attempts  int32
+	ExpiresAt pgtype.Timestamptz
+}
+
 type Invitation struct {
 	ID        uuid.UUID
 	CodeHash  string

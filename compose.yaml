@@ -20,10 +20,13 @@ services:
       ADDR: ":8080"
       # The local stack runs over plain HTTP, so the session cookie cannot be Secure.
       COOKIE_SECURE: "false"
+      # The number of reverse proxies in front of the frontend, see .env.example.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-0}
     volumes:
       - media-data:/var/lib/granata/media
     ports:
-      - "8080:8080"
+      # Only for this computer: whoever reaches the backend directly can forge X-Forwarded-For.
+      - "127.0.0.1:8080:8080"
     depends_on:
       db:
         condition: service_healthy

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -39,8 +40,8 @@ type Pinger interface {
 
 // Auth is what the handlers need from the authentication service.
 type Auth interface {
-	Register(ctx context.Context, username, password, code string) (auth.User, auth.Session, error)
-	Login(ctx context.Context, username, password string) (auth.User, auth.Session, error)
+	Register(ctx context.Context, client, username, password, code string) (auth.User, auth.Session, error)
+	Login(ctx context.Context, client, username, password string) (auth.User, auth.Session, error)
 	Logout(ctx context.Context, token string) error
 	Authenticate(ctx context.Context, token string) (auth.User, error)
 	CreateInvitation(ctx context.Context, createdBy uuid.NullUUID) (auth.Invitation, error)
@@ -93,12 +94,16 @@ type Lineups interface {
 type Options struct {
 	// CookieSecure marks the session cookie as Secure.
 	CookieSecure bool
+	// TrustedProxies is the number of reverse proxies in front of the application that
+	// append to X-Forwarded-For. The Next.js server is not one of them.
+	TrustedProxies int
 }
 
 // New returns the HTTP handler of the backend. The routes and the shape of
 // every response are defined by api/openapi.yaml.
 func New(db Pinger, authSvc Auth, mapsSvc Maps, lineupsSvc Lineups, opts Options) http.Handler {
-	return newHandler(service{db: db, auth: authSvc, maps: mapsSvc, lineups: lineupsSvc, cookieSecure: opts.CookieSecure})
+	handler := newHandler(service{db: db, auth: authSvc, maps: mapsSvc, lineups: lineupsSvc, cookieSecure: opts.CookieSecure})
+	return withClient(handler, opts.TrustedProxies)
 }
 
 func newHandler(si api.StrictServerInterface) http.Handler {
@@ -136,7 +141,8 @@ func (s service) GetReadiness(ctx context.Context, _ api.GetReadinessRequestObje
 
 func (s service) Register(ctx context.Context, request api.RegisterRequestObject) (api.RegisterResponseObject, error) {
 	body := request.Body
-	user, session, err := s.auth.Register(ctx, body.Username, body.Password, body.InvitationCode)
+	var blocked *auth.TooManyAttemptsError
+	user, session, err := s.auth.Register(ctx, clientFrom(ctx), body.Username, body.Password, body.InvitationCode)
 	switch {
 	case errors.Is(err, auth.ErrInvalidInput):
 		return api.Register400JSONResponse{Code: "invalid_input", Message: err.Error()}, nil
@@ -144,6 +150,8 @@ func (s service) Register(ctx context.Context, request api.RegisterRequestObject
 		return api.Register403JSONResponse{Code: "invalid_invitation", Message: "The invitation code is unknown, expired or already used."}, nil
 	case errors.Is(err, auth.ErrUsernameTaken):
 		return api.Register409JSONResponse{Code: "username_taken", Message: "This username is already taken."}, nil
+	case errors.As(err, &blocked):
+		return api.Register429JSONResponse{Body: tooManyAttempts(blocked), Headers: api.Register429ResponseHeaders{RetryAfter: new(blocked.Seconds())}}, nil
 	case err != nil:
 		return nil, err
 	}
@@ -153,15 +161,26 @@ func (s service) Register(ctx context.Context, request api.RegisterRequestObject
 
 func (s service) Login(ctx context.Context, request api.LoginRequestObject) (api.LoginResponseObject, error) {
 	body := request.Body
-	user, session, err := s.auth.Login(ctx, body.Username, body.Password)
+	var blocked *auth.TooManyAttemptsError
+	user, session, err := s.auth.Login(ctx, clientFrom(ctx), body.Username, body.Password)
 	switch {
 	case errors.Is(err, auth.ErrInvalidCredentials):
 		return api.Login401JSONResponse{Code: "invalid_credentials", Message: "Wrong username or password."}, nil
+	case errors.As(err, &blocked):
+		return api.Login429JSONResponse{Body: tooManyAttempts(blocked), Headers: api.Login429ResponseHeaders{RetryAfter: new(blocked.Seconds())}}, nil
 	case err != nil:
 		return nil, err
 	}
 	cookie := s.sessionCookie(session)
 	return api.Login200JSONResponse{Body: toAPIUser(user), Headers: api.Login200ResponseHeaders{SetCookie: &cookie}}, nil
+}
+
+func tooManyAttempts(blocked *auth.TooManyAttemptsError) api.Error {
+	wait := "1 minute"
+	if minutes := (blocked.Seconds() + 59) / 60; minutes > 1 {
+		wait = fmt.Sprintf("%d minutes", minutes)
+	}
+	return api.Error{Code: "too_many_attempts", Message: "Too many failed attempts. Try again in " + wait + "."}
 }
 
 func (s service) Logout(ctx context.Context, request api.LogoutRequestObject) (api.LogoutResponseObject, error) {

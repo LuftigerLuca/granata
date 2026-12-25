@@ -81,3 +81,27 @@ test("a member invites someone else, and the code works only once", async ({
   ).toBeVisible();
   await guest.context().close();
 });
+
+test("too many wrong passwords block the login for a while", async ({
+  page,
+}) => {
+  const username = uniqueUsername();
+  await register(page, username, createInvitationCode());
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    const response = await page.request.post("/api/auth/login", {
+      data: { username, password: "not the right password" },
+    });
+    expect(response.status()).toBe(401);
+  }
+
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Log in" }).click();
+
+  await expect(
+    formError(page, "Too many failed attempts. Try again in 15 minutes."),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
+});

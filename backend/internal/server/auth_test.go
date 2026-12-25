@@ -28,13 +28,16 @@ type fakeAuth struct {
 	loggedOut    []string
 	authenticate []string
 	inviter      uuid.NullUUID
+	client       string
 }
 
-func (f *fakeAuth) Register(context.Context, string, string, string) (auth.User, auth.Session, error) {
+func (f *fakeAuth) Register(_ context.Context, client, _, _, _ string) (auth.User, auth.Session, error) {
+	f.client = client
 	return testUser, auth.Session{Token: "session-token", ExpiresAt: testExpires}, f.registerErr
 }
 
-func (f *fakeAuth) Login(context.Context, string, string) (auth.User, auth.Session, error) {
+func (f *fakeAuth) Login(_ context.Context, client, _, _ string) (auth.User, auth.Session, error) {
+	f.client = client
 	return testUser, auth.Session{Token: "session-token", ExpiresAt: testExpires}, f.loginErr
 }
 
@@ -153,6 +156,30 @@ func TestLogin(t *testing.T) {
 				t.Error("login must set the session cookie")
 			}
 		})
+	}
+}
+
+func TestTooManyAttempts(t *testing.T) {
+	for wait, want := range map[time.Duration][2]string{
+		15 * time.Minute:        {"900", "Too many failed attempts. Try again in 15 minutes."},
+		61 * time.Second:        {"61", "Too many failed attempts. Try again in 2 minutes."},
+		1500 * time.Millisecond: {"2", "Too many failed attempts. Try again in 1 minute."},
+	} {
+		blocked := &auth.TooManyAttemptsError{RetryAfter: wait}
+		h := server.New(fakePinger{}, &fakeAuth{loginErr: blocked, registerErr: blocked}, &fakeMaps{}, &fakeLineups{}, server.Options{})
+		for _, path := range []string{"/auth/login", "/auth/register"} {
+			rec := send(h, http.MethodPost, path, `{"username":"alice","password":"x","invitationCode":"y"}`, false)
+
+			if rec.Code != http.StatusTooManyRequests || errorCode(t, rec) != "too_many_attempts" || !strings.Contains(rec.Body.String(), want[1]) {
+				t.Errorf("%s after %v = %d %s, want 429 with %q", path, wait, rec.Code, rec.Body, want[1])
+			}
+			if got := rec.Header().Get("Retry-After"); got != want[0] {
+				t.Errorf("%s: Retry-After = %q, want %q", path, got, want[0])
+			}
+			if len(rec.Result().Cookies()) != 0 {
+				t.Errorf("%s: a refused attempt must not set a cookie", path)
+			}
+		}
 	}
 }
 
