@@ -201,6 +201,8 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		{name: "review a lineup with invalid data", method: "POST", path: reviewPath, body: reviewBody, session: true, lineups: fakeLineups{err: lineups.ErrInvalidInput}, want: 400},
 		{name: "review a lineup without session", method: "POST", path: reviewPath, body: reviewBody, want: 401},
 		{name: "review a lineup that is unknown", method: "POST", path: reviewPath, body: reviewBody, session: true, lineups: fakeLineups{err: lineups.ErrNotFound}, want: 404},
+		{name: "summarize progress", method: "GET", path: "/progress", session: true, want: 200},
+		{name: "summarize progress without session", method: "GET", path: "/progress", want: 401},
 		{name: "list due lineups", method: "GET", path: duePath, session: true, want: 200},
 		{name: "list due lineups with invalid data", method: "GET", path: duePath, session: true, lineups: fakeLineups{err: lineups.ErrInvalidInput}, want: 400},
 		{name: "list due lineups without session", method: "GET", path: duePath, want: 401},

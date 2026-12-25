@@ -42,3 +42,25 @@ func toAPIProgress(p lineups.Progress) api.LineupProgress {
 	}
 	return progress
 }
+
+func (s service) GetProgressSummary(ctx context.Context, request api.GetProgressSummaryRequestObject) (api.GetProgressSummaryResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.GetProgressSummary401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	counts, err := s.lineups.ProgressSummary(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	summary := make(api.GetProgressSummary200JSONResponse, len(counts))
+	for i, c := range counts {
+		summary[i] = api.ProgressCount{
+			Map: c.Map, GrenadeType: api.GrenadeType(c.GrenadeType),
+			New: c.New, Learning: c.Learning, Known: c.Known, Due: c.Due,
+		}
+	}
+	return summary, nil
+}

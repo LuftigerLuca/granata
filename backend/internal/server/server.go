@@ -68,6 +68,7 @@ type Lineups interface {
 	RemoveFromSet(ctx context.Context, owner, set, lineup uuid.UUID) error
 	SortSet(ctx context.Context, owner, set uuid.UUID, order []uuid.UUID) error
 	UpdateProgress(ctx context.Context, user, lineup uuid.UUID, change lineups.ProgressChange) (lineups.Progress, error)
+	ProgressSummary(ctx context.Context, user uuid.UUID) ([]lineups.ProgressCount, error)
 	Review(ctx context.Context, user, lineup uuid.UUID, grade srs.Grade) (lineups.Progress, error)
 	Due(ctx context.Context, user uuid.UUID, limit int) (lineups.Page, error)
 	LineupShare(ctx context.Context, owner, id uuid.UUID) (string, error)

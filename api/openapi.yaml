@@ -967,6 +967,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /progress:
+    get:
+      operationId: getProgressSummary
+      summary: How many lineups you have learned
+      description: |
+        Your lineups on the active maps, counted by map and grenade type, in the order
+        of the maps. Maps and grenade types without a lineup are left out.
+      tags: [learning]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProgressCount"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /reviews/due:
     get:
       operationId: listDueLineups
@@ -1797,6 +1824,25 @@ components:
       description: "`again`: forgotten; `hard`, `good`, `easy`: remembered with difficulty, after a hesitation, at once."
       type: string
       enum: [again, hard, good, easy]
+    ProgressCount:
+      type: object
+      required: [map, grenadeType, new, learning, known, due]
+      properties:
+        map:
+          type: string
+          description: The slug of the map.
+          example: mirage
+        grenadeType:
+          $ref: "#/components/schemas/GrenadeType"
+        new:
+          type: integer
+        learning:
+          type: integer
+        known:
+          type: integer
+        due:
+          type: integer
+          description: How many of these lineups `GET /reviews/due` lists today.
     LineupReview:
       type: object
       required: [grade]

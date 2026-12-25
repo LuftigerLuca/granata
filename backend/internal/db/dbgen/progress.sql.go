@@ -54,6 +54,63 @@ func (q *Queries) ListProgress(ctx context.Context, arg ListProgressParams) ([]L
 	return items, nil
 }
 
+const summarizeProgress = `-- name: SummarizeProgress :many
+SELECT m.slug AS map_slug, l.grenade_type,
+    count(*) FILTER (WHERE coalesce(p.status, 'new') = 'new') AS new_count,
+    count(*) FILTER (WHERE p.status = 'learning') AS learning_count,
+    count(*) FILTER (WHERE p.status = 'known') AS known_count,
+    count(*) FILTER (WHERE p.due_on <= $1::date OR (p.due_on IS NULL AND p.status = 'learning')) AS due_count
+FROM lineups l
+JOIN maps m ON m.id = l.map_id
+LEFT JOIN lineup_progress p ON p.lineup_id = l.id AND p.user_id = l.owner_id
+WHERE l.owner_id = $2 AND m.active
+GROUP BY m.id, l.grenade_type
+ORDER BY m.sort_order, m.name, l.grenade_type
+`
+
+type SummarizeProgressParams struct {
+	Today  pgtype.Date
+	UserID uuid.UUID
+}
+
+type SummarizeProgressRow struct {
+	MapSlug       string
+	GrenadeType   GrenadeType
+	NewCount      int64
+	LearningCount int64
+	KnownCount    int64
+	DueCount      int64
+}
+
+// One row for each map and grenade type that the user has lineups for. Due counts the
+// same lineups as ListDueLineups.
+func (q *Queries) SummarizeProgress(ctx context.Context, arg SummarizeProgressParams) ([]SummarizeProgressRow, error) {
+	rows, err := q.db.Query(ctx, summarizeProgress, arg.Today, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SummarizeProgressRow
+	for rows.Next() {
+		var i SummarizeProgressRow
+		if err := rows.Scan(
+			&i.MapSlug,
+			&i.GrenadeType,
+			&i.NewCount,
+			&i.LearningCount,
+			&i.KnownCount,
+			&i.DueCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateProgress = `-- name: UpdateProgress :one
 INSERT INTO lineup_progress AS p (user_id, lineup_id, status, favorite)
 SELECT l.owner_id, l.id,

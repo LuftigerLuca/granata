@@ -424,6 +424,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many lineups you have learned
+         * @description Your lineups on the active maps, counted by map and grenade type, in the order
+         *     of the maps. Maps and grenade types without a lineup are left out.
+         */
+        get: operations["getProgressSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reviews/due": {
         parameters: {
             query?: never;
@@ -845,6 +866,19 @@ export interface components {
          * @enum {string}
          */
         ReviewGrade: "again" | "hard" | "good" | "easy";
+        ProgressCount: {
+            /**
+             * @description The slug of the map.
+             * @example mirage
+             */
+            map: string;
+            grenadeType: components["schemas"]["GrenadeType"];
+            new: number;
+            learning: number;
+            known: number;
+            /** @description How many of these lineups `GET /reviews/due` lists today. */
+            due: number;
+        };
         LineupReview: {
             grade: components["schemas"]["ReviewGrade"];
         };
@@ -2335,6 +2369,41 @@ export interface operations {
             };
             /** @description There is no lineup with this id among yours (`not_found`). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getProgressSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressCount"][];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

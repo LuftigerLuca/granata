@@ -16,6 +16,9 @@ vi.mock("@/components/lineups/lineup-page-content", () => ({
 vi.mock("@/components/practice/practice-page-content", () => ({
   PracticeContent: () => <p>practice session</p>,
 }));
+vi.mock("@/components/progress/progress-page-content", () => ({
+  ProgressContent: () => <p>progress overview</p>,
+}));
 vi.mock("@/components/quiz/quiz-page-content", () => ({
   QuizContent: () => <p>quiz round</p>,
 }));
@@ -47,6 +50,7 @@ import MapsPage from "./maps/page";
 import MapPage from "./maps/[slug]/page";
 import NewLineupPage from "./maps/[slug]/lineups/new/page";
 import PracticePage from "./practice/page";
+import ProgressPage from "./progress/page";
 import QuizPage from "./quiz/page";
 import RegisterPage from "./register/page";
 import EditSetPage from "./sets/[id]/edit/page";
@@ -141,6 +145,15 @@ describe("pages", () => {
       screen.getByRole("heading", { level: 1, name: "Practice" }),
     ).toBeInTheDocument();
     expect(screen.getByText("practice session")).toBeInTheDocument();
+  });
+
+  it("the progress page shows the overview", () => {
+    render(<ProgressPage />);
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Your progress" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("progress overview")).toBeInTheDocument();
   });
 
   it("the quiz page shows the round", () => {

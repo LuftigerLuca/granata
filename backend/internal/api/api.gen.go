@@ -416,6 +416,21 @@ type MapLayer struct {
 	Slug string `json:"slug"`
 }
 
+// ProgressCount defines model for ProgressCount.
+type ProgressCount struct {
+	// Due How many of these lineups `GET /reviews/due` lists today.
+	Due         int         `json:"due"`
+	GrenadeType GrenadeType `json:"grenadeType"`
+	Known       int         `json:"known"`
+	Learning    int         `json:"learning"`
+
+	// Map The slug of the map.
+	//
+	// Example: mirage
+	Map string `json:"map"`
+	New int    `json:"new"`
+}
+
 // Radar The radar image of a layer. A game position (x, y) maps to the image pixel
 // `((x - originX) / scale, (originY - y) / scale)`. Absent until the radar of
 // the layer is known.
@@ -679,6 +694,13 @@ type GetMapParams struct {
 	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
 }
 
+// GetProgressSummaryParams defines parameters for GetProgressSummary.
+type GetProgressSummaryParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
 // ListDueLineupsParams defines parameters for ListDueLineups.
 type ListDueLineupsParams struct {
 	// Limit The number of lineups, 1 to 200.
@@ -910,6 +932,9 @@ type ServerInterface interface {
 	// GetMap One map with its layers
 	// (GET /maps/{slug})
 	GetMap(w http.ResponseWriter, r *http.Request, slug string, params GetMapParams)
+	// GetProgressSummary How many lineups you have learned
+	// (GET /progress)
+	GetProgressSummary(w http.ResponseWriter, r *http.Request, params GetProgressSummaryParams)
 	// GetReadiness Readiness probe
 	// (GET /readyz)
 	GetReadiness(w http.ResponseWriter, r *http.Request)
@@ -1861,6 +1886,41 @@ func (siw *ServerInterfaceWrapper) GetMap(w http.ResponseWriter, r *http.Request
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMap(w, r, slug, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProgressSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetProgressSummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetProgressSummaryParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProgressSummary(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2894,6 +2954,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lineups/{id}/media/{mediaId}", wrapper.GetLineupMedia)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/lineups/{id}/progress", wrapper.UpdateLineupProgress)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/lineups/{id}/reviews", wrapper.ReviewLineup)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/progress", wrapper.GetProgressSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/reviews/due", wrapper.ListDueLineups)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/lineups/{id}/share", wrapper.UnshareLineup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lineups/{id}/share", wrapper.GetLineupShare)
@@ -4114,6 +4175,42 @@ func (response GetMap404JSONResponse) VisitGetMapResponse(w http.ResponseWriter)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProgressSummaryRequestObject struct {
+	Params GetProgressSummaryParams
+}
+
+type GetProgressSummaryResponseObject interface {
+	VisitGetProgressSummaryResponse(w http.ResponseWriter) error
+}
+
+type GetProgressSummary200JSONResponse []ProgressCount
+
+func (response GetProgressSummary200JSONResponse) VisitGetProgressSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProgressSummary401JSONResponse Error
+
+func (response GetProgressSummary401JSONResponse) VisitGetProgressSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5364,6 +5461,9 @@ type StrictServerInterface interface {
 	// GetMap One map with its layers
 	// (GET /maps/{slug})
 	GetMap(ctx context.Context, request GetMapRequestObject) (GetMapResponseObject, error)
+	// GetProgressSummary How many lineups you have learned
+	// (GET /progress)
+	GetProgressSummary(ctx context.Context, request GetProgressSummaryRequestObject) (GetProgressSummaryResponseObject, error)
 	// GetReadiness Readiness probe
 	// (GET /readyz)
 	GetReadiness(ctx context.Context, request GetReadinessRequestObject) (GetReadinessResponseObject, error)
@@ -6060,6 +6160,32 @@ func (sh *strictHandler) GetMap(w http.ResponseWriter, r *http.Request, slug str
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMapResponseObject); ok {
 		if err := validResponse.VisitGetMapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProgressSummary operation middleware
+func (sh *strictHandler) GetProgressSummary(w http.ResponseWriter, r *http.Request, params GetProgressSummaryParams) {
+	var request GetProgressSummaryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProgressSummary(ctx, request.(GetProgressSummaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProgressSummary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProgressSummaryResponseObject); ok {
+		if err := validResponse.VisitGetProgressSummaryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

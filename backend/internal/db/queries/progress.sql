@@ -17,3 +17,18 @@ ON CONFLICT (user_id, lineup_id) DO UPDATE SET
     due_on = CASE WHEN sqlc.narg('status')::learning_status = 'new' THEN NULL ELSE p.due_on END,
     updated_at = now()
 RETURNING p.status, p.favorite, p.due_on;
+
+-- One row for each map and grenade type that the user has lineups for. Due counts the
+-- same lineups as ListDueLineups.
+-- name: SummarizeProgress :many
+SELECT m.slug AS map_slug, l.grenade_type,
+    count(*) FILTER (WHERE coalesce(p.status, 'new') = 'new') AS new_count,
+    count(*) FILTER (WHERE p.status = 'learning') AS learning_count,
+    count(*) FILTER (WHERE p.status = 'known') AS known_count,
+    count(*) FILTER (WHERE p.due_on <= @today::date OR (p.due_on IS NULL AND p.status = 'learning')) AS due_count
+FROM lineups l
+JOIN maps m ON m.id = l.map_id
+LEFT JOIN lineup_progress p ON p.lineup_id = l.id AND p.user_id = l.owner_id
+WHERE l.owner_id = @user_id AND m.active
+GROUP BY m.id, l.grenade_type
+ORDER BY m.sort_order, m.name, l.grenade_type;
