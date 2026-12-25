@@ -31,14 +31,36 @@ JOIN map_layers tl ON tl.id = l.throw_layer_id
 JOIN map_layers gl ON gl.id = l.target_layer_id
 WHERE l.id = $1 AND l.owner_id = $2;
 
--- name: ListLineupsByOwner :many
+-- An empty filter matches everything. A lineup needs all of the tags, so the list
+-- of tags must not have duplicates.
+-- name: ListLineups :many
 SELECT sqlc.embed(l), m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug
 FROM lineups l
 JOIN maps m ON m.id = l.map_id
 JOIN map_layers tl ON tl.id = l.throw_layer_id
 JOIN map_layers gl ON gl.id = l.target_layer_id
-WHERE l.owner_id = $1
-ORDER BY l.created_at DESC, l.id;
+WHERE l.owner_id = @owner_id
+  AND (@map::text = '' OR m.slug = @map::text)
+  AND (cardinality(@grenade_types::text[]) = 0 OR l.grenade_type::text = ANY(@grenade_types::text[]))
+  AND (@side::text = '' OR l.side::text = @side::text)
+  AND (@search::text = ''
+    OR strpos(lower(l.title), lower(@search::text)) > 0
+    OR strpos(lower(l.description), lower(@search::text)) > 0)
+  AND (
+    SELECT count(*) FROM lineup_tags lt JOIN tags t ON t.id = lt.tag_id
+    WHERE lt.lineup_id = l.id AND t.name = ANY(@tags::text[])
+  ) = cardinality(@tags::text[])
+ORDER BY l.created_at DESC, l.id
+LIMIT @max_rows::bigint OFFSET @skip_rows::bigint;
+
+-- name: ListTagsOfOwner :many
+SELECT DISTINCT t.name
+FROM tags t
+JOIN lineup_tags lt ON lt.tag_id = t.id
+JOIN lineups l ON l.id = lt.lineup_id
+JOIN maps m ON m.id = l.map_id
+WHERE l.owner_id = @owner_id AND (@map::text = '' OR m.slug = @map::text)
+ORDER BY t.name;
 
 -- A no-op update makes RETURNING work for an existing tag.
 -- name: UpsertTag :one

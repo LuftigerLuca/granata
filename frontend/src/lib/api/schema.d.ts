@@ -186,13 +186,127 @@ export interface paths {
         };
         /**
          * Your lineups
-         * @description The lineups of the logged-in user, the newest first.
+         * @description The lineups of the logged-in user that match every given filter, the newest
+         *     first, one page at a time.
          */
         get: operations["listLineups"];
         put?: never;
         /** Create a lineup */
         post: operations["createLineup"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The tags of your lineups
+         * @description The tags that the lineups of the logged-in user have, in alphabetical order.
+         */
+        get: operations["listTags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your sets
+         * @description The sets of the logged-in user, the newest first.
+         */
+        get: operations["listSets"];
+        put?: never;
+        /** Create a set */
+        post: operations["createSet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One of your sets with its lineups
+         * @description Another user's set is answered like one that does not exist.
+         */
+        get: operations["getSet"];
+        /**
+         * Change the name and the description of a set
+         * @description Only the owner can do this. The lineups of the set stay as they are.
+         */
+        put: operations["updateSet"];
+        post?: never;
+        /**
+         * Delete a set
+         * @description Only the owner can do this. The lineups themselves stay.
+         */
+        delete: operations["deleteSet"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sets/{id}/lineups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sort the lineups of a set
+         * @description Only the owner can do this. The order has to name every lineup of the set once.
+         */
+        put: operations["sortSet"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sets/{id}/lineups/{lineupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add a lineup to a set
+         * @description Adds one of your lineups at the end. A lineup that is already in the set stays where it is.
+         */
+        put: operations["addSetLineup"];
+        post?: never;
+        /**
+         * Take a lineup out of a set
+         * @description Only the owner can do this. The lineup itself stays.
+         */
+        delete: operations["removeSetLineup"];
         options?: never;
         head?: never;
         patch?: never;
@@ -431,6 +545,41 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        /** @description The data of a set, as sent to create or change one. */
+        LineupSetInput: {
+            /**
+             * @description 1 to 120 characters after trimming.
+             * @example Mirage A execute
+             */
+            name: string;
+            /** @description At most 4000 characters. */
+            description?: string;
+        };
+        /** @description A named collection of lineups. */
+        LineupSet: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            lineupCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        LineupSetDetails: {
+            set: components["schemas"]["LineupSet"];
+            /** @description The lineups in the order of the set. */
+            lineups: components["schemas"]["Lineup"][];
+        };
+        LineupSetOrder: {
+            lineupIds: string[];
+        };
+        LineupPage: {
+            items: components["schemas"]["Lineup"][];
+            /** @description Whether there are matching lineups after this page. */
+            hasMore: boolean;
+        };
         User: {
             /** Format: uuid */
             id: string;
@@ -480,8 +629,14 @@ export interface components {
     parameters: {
         /** @description The id of the lineup. */
         LineupId: string;
+        /** @description The id of the set. */
+        SetId: string;
+        /** @description The id of the lineup. */
+        SetLineupId: string;
         /** @description The id of the screenshot. */
         MediaId: string;
+        /** @description Only lineups on the map with this slug. An unknown map has none. */
+        MapFilter: string;
         /**
          * @description The session token. Optional in the contract so that a missing cookie is
          *     answered with the `unauthenticated` error instead of a request error.
@@ -814,7 +969,22 @@ export interface operations {
     };
     listLineups: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only lineups on the map with this slug. An unknown map has none. */
+                map?: components["parameters"]["MapFilter"];
+                /** @description Only these grenade types. Repeat the parameter for more than one. */
+                grenadeType?: components["schemas"]["GrenadeType"][];
+                /** @description Only lineups of this side. */
+                side?: components["schemas"]["TeamSide"];
+                /** @description Only lineups with all of these tags. Repeat the parameter for more than one, at most 10. */
+                tag?: string[];
+                /** @description Only lineups with this text in the title or the description, in upper or lower case. At most 100 characters. */
+                q?: string;
+                /** @description The size of the page. */
+                limit?: number;
+                /** @description How many lineups to skip. */
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: {
@@ -827,13 +997,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The lineups of the user. */
+            /** @description A page of the matching lineups. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Lineup"][];
+                    "application/json": components["schemas"]["LineupPage"];
+                };
+            };
+            /** @description A filter does not meet the rules (`invalid_input`, the message says which) or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description There is no valid session (`unauthenticated`). */
@@ -886,6 +1065,476 @@ export interface operations {
             };
             /** @description There is no valid session (`unauthenticated`). */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTags: {
+        parameters: {
+            query?: {
+                /** @description Only lineups on the map with this slug. An unknown map has none. */
+                map?: components["parameters"]["MapFilter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tags. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sets of the user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineupSet"][];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineupSetInput"];
+            };
+        };
+        responses: {
+            /** @description The empty set was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineupSet"];
+                };
+            };
+            /** @description The data does not meet the rules (`invalid_input`, the message says which), or an id or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the set. */
+                id: components["parameters"]["SetId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineupSetDetails"];
+                };
+            };
+            /** @description The id is not a UUID (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no set with this id among yours (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the set. */
+                id: components["parameters"]["SetId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineupSetInput"];
+            };
+        };
+        responses: {
+            /** @description The changed set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineupSet"];
+                };
+            };
+            /** @description The data does not meet the rules (`invalid_input`, the message says which), or an id or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no set with this id among yours (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the set. */
+                id: components["parameters"]["SetId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The set is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id is not a UUID (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no set with this id among yours (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    sortSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the set. */
+                id: components["parameters"]["SetId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineupSetOrder"];
+            };
+        };
+        responses: {
+            /** @description The lineups are in the new order. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The data does not meet the rules (`invalid_input`, the message says which), or an id or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no set with this id among yours (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addSetLineup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the set. */
+                id: components["parameters"]["SetId"];
+                /** @description The id of the lineup. */
+                lineupId: components["parameters"]["SetLineupId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lineup is in the set. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id is not a UUID (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no set or no lineup with this id among yours (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The set already has 100 lineups (`too_many_lineups`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeSetLineup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the set. */
+                id: components["parameters"]["SetId"];
+                /** @description The id of the lineup. */
+                lineupId: components["parameters"]["SetLineupId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lineup is not in the set anymore. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id is not a UUID (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no set with this id among yours, or the lineup is not in it (`not_found`). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

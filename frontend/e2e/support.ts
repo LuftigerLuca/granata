@@ -47,3 +47,24 @@ export async function registerViaApi(request: APIRequestContext) {
   });
   expect(response.ok()).toBe(true);
 }
+
+/** Stores a lineup of the user who is logged in on the page. */
+export async function createLineup(page: Page, data: Record<string, unknown>) {
+  const response = await page.request.post("/api/lineups", {
+    data: {
+      map: "mirage",
+      throwLayer: "default",
+      targetLayer: "default",
+      grenadeType: "smoke",
+      side: "t",
+      technique: "jump",
+      strength: "left_click",
+      throw: { x: -670, y: -847 },
+      target: { x: -1200, y: -600 },
+      pitch: 0,
+      yaw: 0,
+      ...data,
+    },
+  });
+  expect(response.status()).toBe(201);
+}

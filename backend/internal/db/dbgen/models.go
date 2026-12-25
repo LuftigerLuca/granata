@@ -325,6 +325,21 @@ type LineupMedium struct {
 	CreatedAt   pgtype.Timestamptz
 }
 
+type LineupSet struct {
+	ID          uuid.UUID
+	OwnerID     uuid.UUID
+	Name        string
+	Description string
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
+type LineupSetItem struct {
+	SetID    uuid.UUID
+	LineupID uuid.UUID
+	Position int32
+}
+
 type LineupTag struct {
 	LineupID uuid.UUID
 	TagID    uuid.UUID

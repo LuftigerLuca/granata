@@ -148,6 +148,20 @@ describe("the layer switch", () => {
 });
 
 describe("markers and lines", () => {
+  it("draws a marker with a grenade as the symbol of its type", () => {
+    renderMap({
+      markers: [
+        marker("a", 100, -200, { grenade: "smoke" }),
+        marker("b", 100, -200, { grenade: "he" }),
+      ],
+    });
+
+    const smoke = screen.getByRole("button", { name: "Marker a" });
+    expect(smoke.querySelector("circle")).toHaveAttribute("cx", "100");
+    const he = screen.getByRole("button", { name: "Marker b" });
+    expect(he.querySelector("polygon")).toHaveAttribute("data-grenade", "he");
+  });
+
   it("places markers at the pixel of their game position", () => {
     const { svg } = renderMap({
       markers: [

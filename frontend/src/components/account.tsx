@@ -23,6 +23,9 @@ export async function Account() {
         <Link href="/maps" className="font-medium underline">
           Browse the maps
         </Link>
+        <Link href="/sets" className="font-medium underline">
+          Your sets
+        </Link>
         <InviteButton />
         <LogoutButton />
       </CardContent>
