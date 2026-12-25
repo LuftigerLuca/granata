@@ -29,7 +29,7 @@ interface LineupFiltersProps {
 }
 
 /** The list with the value removed, or added if it was not there. */
-function toggle<T>(list: T[], value: T) {
+export function toggle<T>(list: T[], value: T) {
   return list.includes(value)
     ? list.filter((v) => v !== value)
     : [...list, value];
@@ -154,7 +154,7 @@ export function LineupFilters({
   );
 }
 
-function FilterButton({
+export function FilterButton({
   pressed,
   ...props
 }: { pressed: boolean } & ComponentProps<typeof Button>) {

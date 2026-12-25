@@ -655,6 +655,48 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /lineups/batch:
+    post:
+      operationId: createLineups
+      summary: Create several lineups
+      description: Creates all of them or, when one is not valid, none. Used to take over the throws of a demo.
+      tags: [lineups]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              description: 1 to 50 lineups.
+              minItems: 1
+              maxItems: 50
+              items:
+                $ref: "#/components/schemas/LineupInput"
+      responses:
+        "201":
+          description: The lineups were created. They are in the order of the request.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Lineup"
+        "400":
+          description: The data does not meet the rules (`invalid_input`, the message says which lineup and why) or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /lineups/{id}:
     get:
       operationId: getLineup
@@ -1692,6 +1734,46 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /demos/{id}/throws:
+    get:
+      operationId: listDemoThrows
+      summary: The grenade throws of a demo
+      description: |
+        The throws in the order of the match, as candidates for lineups. The list is empty
+        until the demo is done.
+      tags: [demos]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/DemoId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The throws.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DemoThrow"
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no demo with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     sessionCookie:
@@ -2253,6 +2335,44 @@ components:
         createdAt:
           type: string
           format: date-time
+    DemoThrow:
+      description: A grenade throw of a demo. The fields that a lineup has as well mean the same.
+      type: object
+      required: [id, round, player, grenadeType, side, technique, strength, throwLayer, targetLayer, throw, target, pitch, yaw]
+      properties:
+        id:
+          type: string
+          format: uuid
+        round:
+          type: integer
+          description: The round of the match, starting with 1.
+        player:
+          type: string
+          description: The name of the player in the demo.
+        grenadeType:
+          $ref: "#/components/schemas/GrenadeType"
+        side:
+          $ref: "#/components/schemas/TeamSide"
+        technique:
+          $ref: "#/components/schemas/ThrowTechnique"
+        strength:
+          $ref: "#/components/schemas/ThrowStrength"
+        throwLayer:
+          type: string
+          description: The slug of the layer the player stood on.
+        targetLayer:
+          type: string
+          description: The slug of the layer the grenade landed on.
+        throw:
+          $ref: "#/components/schemas/GamePosition"
+        target:
+          $ref: "#/components/schemas/GamePosition"
+        pitch:
+          type: number
+          format: double
+        yaw:
+          type: number
+          format: double
     Status:
       type: object
       required: [status]

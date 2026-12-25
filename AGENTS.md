@@ -1,6 +1,6 @@
 # Granata
 
-Granata is a private web app for storing, sharing and learning Counter-Strike 2 grenade lineups. Lineups are stored as structured data (map, throw position, target, pitch/yaw, grenade type, throw technique, side) with optional screenshots, shown on an interactive radar map, grouped into sets, shared via links and practiced with spaced repetition. Demo (`.dem`) import is planned.
+Granata is a private web app for storing, sharing and learning Counter-Strike 2 grenade lineups. Lineups are stored as structured data (map, throw position, target, pitch/yaw, grenade type, throw technique, side) with optional screenshots, shown on an interactive radar map, grouped into sets, shared via links and practiced with spaced repetition. Lineups can also be taken from the grenade throws of an uploaded demo (`.dem`).
 
 The app is not public: access is invitation-only.
 

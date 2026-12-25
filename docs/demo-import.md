@@ -80,7 +80,7 @@ The first 8 bytes (`PBDEMS2` and a zero) are enough for the type check at upload
 
 - **#27 Upload:** done, see "Upload and processing" below.
 - **#28 Parser:** done, see "Parser" below. The advice was: still wrap the parser in `recover` and a timeout, because it reads files from strangers. A damaged file should keep the throws found so far and mark the import as incomplete. Test files: the smallest demo here has 22 MB, too large for the repository, so the logic after the parser should be testable without a demo.
-- **#29 Selection:** a match has 80 to 600 throws, so filters for player, round and type are needed, and warmup throws should be left out.
+- **#29 Selection:** done, see "From throws to lineups" below. The advice was: a match has 80 to 600 throws, so filters for player, round and type are needed, and warmup throws should be left out.
 
 ## Upload and processing
 
@@ -117,3 +117,9 @@ The files are in the directory `demos` in `MEDIA_DIR`. At the start, after every
 With the 14 demos of the feasibility test it finds 3760 throws: the 3799 from above without 21 decoys, 16 warmup throws and 2 that were in the air at the end.
 
 The test files in `testdata/demos` are the starts of two of these demos, see the README there.
+
+## From throws to lineups
+
+`/demos/{id}` shows the throws (`GET /demos/{id}/throws`) in a list and on the map, with filters for player, round and grenade. The filters work in the browser, because even a long match has only about 600 throws.
+
+The picked throws, at most 50 at a time, become forms that are filled in from the demo. `POST /lineups/batch` creates all of the lineups or, when one is not valid, none. They are ordinary lineups without a link to the demo, so deleting the demo does not touch them. Taking over the same throw twice creates two lineups.

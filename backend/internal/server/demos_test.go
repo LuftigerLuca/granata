@@ -14,6 +14,7 @@ import (
 
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
+	"github.com/LuftigerLuca/granata/backend/internal/demofile"
 	"github.com/LuftigerLuca/granata/backend/internal/demos"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
 )
@@ -21,9 +22,10 @@ import (
 const demoBody = `{"fileName":"match.dem","size":100}`
 
 var (
-	demoID   = uuid.MustParse("77777777-7777-7777-7777-777777777777")
-	demoPath = "/demos/" + demoID.String()
-	partPath = demoPath + "/parts?offset=40"
+	demoID     = uuid.MustParse("77777777-7777-7777-7777-777777777777")
+	demoPath   = "/demos/" + demoID.String()
+	partPath   = demoPath + "/parts?offset=40"
+	throwsPath = demoPath + "/throws"
 
 	testDemo = demos.Import{
 		ID: demoID, FileName: "match.dem", Size: 100, Received: 40, Status: dbgen.DemoStatusFailed,
@@ -59,6 +61,20 @@ func (f *fakeDemos) Get(_ context.Context, owner, id uuid.UUID) (demos.Import, e
 	return testDemo, f.err
 }
 
+func (f *fakeDemos) Throws(_ context.Context, owner, id uuid.UUID) ([]demos.Throw, error) {
+	f.owner, f.id = owner, id
+	return []demos.Throw{{
+		ID: lineupID, ThrowLayer: "default", TargetLayer: "lower",
+		Throw: demofile.Throw{
+			Round: 3, Tick: 4000, Player: "s1mple",
+			GrenadeType: dbgen.GrenadeTypeSmoke, Side: dbgen.TeamSideT,
+			Technique: dbgen.ThrowTechniqueJump, Strength: dbgen.ThrowStrengthBothClicks,
+			Position: demofile.Position{X: 1.5, Y: -2}, Target: demofile.Position{X: 4, Y: 5, Z: -600},
+			Pitch: -12.5, Yaw: 90,
+		},
+	}}, f.err
+}
+
 func (f *fakeDemos) AddPart(_ context.Context, owner, id uuid.UUID, offset int64, data []byte) (demos.Import, error) {
 	f.owner, f.id, f.offset, f.data = owner, id, offset, string(data)
 	return testDemo, f.err
@@ -79,6 +95,7 @@ var demoEndpoints = []endpoint{
 	{"get", http.MethodGet, demoPath, ""},
 	{"add part", http.MethodPut, partPath, "part"},
 	{"delete", http.MethodDelete, demoPath, ""},
+	{"list throws", http.MethodGet, throwsPath, ""},
 }
 
 func TestDemoEndpointsNeedASession(t *testing.T) {
@@ -123,6 +140,8 @@ func TestDemoEndpoints(t *testing.T) {
 		"get":      {demoEndpoints[2], http.StatusOK, demoJSON, fakeDemos{owner: testUser.ID, id: demoID}},
 		"add part": {demoEndpoints[3], http.StatusOK, demoJSON, fakeDemos{owner: testUser.ID, id: demoID, offset: 40, data: "part"}},
 		"delete":   {demoEndpoints[4], http.StatusNoContent, "", fakeDemos{owner: testUser.ID, id: demoID}},
+		"list throws": {demoEndpoints[5], http.StatusOK, `[{"grenadeType":"smoke","id":"` + lineupID.String() + `","pitch":-12.5,"player":"s1mple","round":3,"side":"t","strength":"both_clicks",` +
+			`"target":{"x":4,"y":5,"z":-600},"targetLayer":"lower","technique":"jump","throw":{"x":1.5,"y":-2,"z":0},"throwLayer":"default","yaw":90}]`, fakeDemos{owner: testUser.ID, id: demoID}},
 	} {
 		f := &fakeDemos{}
 		rec := send(newDemoServer(f, &fakeAuth{}), tc.endpoint.method, tc.endpoint.path, tc.endpoint.body, true)

@@ -312,6 +312,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lineups/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create several lineups
+         * @description Creates all of them or, when one is not valid, none. Used to take over the throws of a demo.
+         */
+        post: operations["createLineups"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lineups/{id}": {
         parameters: {
             query?: never;
@@ -716,6 +736,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/demos/{id}/throws": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The grenade throws of a demo
+         * @description The throws in the order of the match, as candidates for lineups. The list is empty
+         *     until the demo is done.
+         */
+        get: operations["listDemoThrows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1065,6 +1106,29 @@ export interface components {
             throws?: number;
             /** Format: date-time */
             createdAt: string;
+        };
+        /** @description A grenade throw of a demo. The fields that a lineup has as well mean the same. */
+        DemoThrow: {
+            /** Format: uuid */
+            id: string;
+            /** @description The round of the match, starting with 1. */
+            round: number;
+            /** @description The name of the player in the demo. */
+            player: string;
+            grenadeType: components["schemas"]["GrenadeType"];
+            side: components["schemas"]["TeamSide"];
+            technique: components["schemas"]["ThrowTechnique"];
+            strength: components["schemas"]["ThrowStrength"];
+            /** @description The slug of the layer the player stood on. */
+            throwLayer: string;
+            /** @description The slug of the layer the grenade landed on. */
+            targetLayer: string;
+            throw: components["schemas"]["GamePosition"];
+            target: components["schemas"]["GamePosition"];
+            /** Format: double */
+            pitch: number;
+            /** Format: double */
+            yaw: number;
         };
         Status: {
             /** @enum {string} */
@@ -2018,6 +2082,54 @@ export interface operations {
             };
             /** @description There is no set with this id among yours, or the lineup is not in it (`not_found`). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createLineups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineupInput"][];
+            };
+        };
+        responses: {
+            /** @description The lineups were created. They are in the order of the request. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lineup"][];
+                };
+            };
+            /** @description The data does not meet the rules (`invalid_input`, the message says which lineup and why) or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3561,6 +3673,62 @@ export interface operations {
             };
             /** @description The file is not a CS2 demo (`unsupported_type`). */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listDemoThrows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the demo. */
+                id: components["parameters"]["DemoId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The throws. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoThrow"][];
+                };
+            };
+            /** @description The id is not a UUID (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no demo with this id among yours (`not_found`). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

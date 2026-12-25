@@ -50,6 +50,8 @@ export interface MapMarker {
   kind?: MarkerKind;
   /** Draws the marker as the symbol of this grenade type instead of its kind. */
   grenade?: components["schemas"]["GrenadeType"];
+  /** Highlights the marker, for maps where several can be selected. */
+  selected?: boolean;
 }
 
 export interface MapLine {
@@ -357,7 +359,7 @@ export function RadarMap({
           })}
           {shown.map((marker) => {
             const pixel = toPixel(transform, marker.position);
-            const selected = marker.id === selectedMarkerId;
+            const selected = marker.selected ?? marker.id === selectedMarkerId;
             const radius = markerRadius * (selected ? 1.4 : 1);
             return (
               <g

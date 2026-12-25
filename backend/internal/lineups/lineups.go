@@ -56,6 +56,9 @@ type Position struct {
 	Z    *float64
 }
 
+// MaxBatch is how many lineups can be created at a time.
+const MaxBatch = 50
+
 // Input is what a caller provides to create or replace a lineup. Map and layers
 // are named by their slugs.
 type Input struct {
@@ -136,28 +139,48 @@ func NewService(db DB, files Files, normalize func(data []byte) ([]byte, error))
 
 // Create stores a new lineup of the owner.
 func (s *Service) Create(ctx context.Context, owner uuid.UUID, in Input) (Lineup, error) {
+	return inTx(ctx, s, func(q *dbgen.Queries) (Lineup, error) { return create(ctx, q, owner, in) })
+}
+
+// CreateAll stores up to MaxBatch new lineups of the owner. When one of them is not valid,
+// none is stored.
+func (s *Service) CreateAll(ctx context.Context, owner uuid.UUID, inputs []Input) ([]Lineup, error) {
+	if len(inputs) == 0 || len(inputs) > MaxBatch {
+		return nil, invalid("between 1 and %d lineups can be created at a time", MaxBatch)
+	}
+	return inTx(ctx, s, func(q *dbgen.Queries) ([]Lineup, error) {
+		created := make([]Lineup, len(inputs))
+		for i, in := range inputs {
+			var err error
+			if created[i], err = create(ctx, q, owner, in); err != nil {
+				return nil, fmt.Errorf("lineup %d: %w", i+1, err)
+			}
+		}
+		return created, nil
+	})
+}
+
+func create(ctx context.Context, q *dbgen.Queries, owner uuid.UUID, in Input) (Lineup, error) {
 	in, err := in.normalized()
 	if err != nil {
 		return Lineup{}, err
 	}
-	return inTx(ctx, s, func(q *dbgen.Queries) (Lineup, error) {
-		ids, err := resolve(ctx, q, in)
-		if err != nil {
-			return Lineup{}, err
-		}
-		id, err := q.CreateLineup(ctx, dbgen.CreateLineupParams{
-			OwnerID: owner, MapID: ids.mapID, ThrowLayerID: ids.throwLayerID, TargetLayerID: ids.targetLayerID,
-			Title: in.Title, Description: in.Description,
-			GrenadeType: in.GrenadeType, Side: in.Side, Technique: in.Technique, Strength: in.Strength,
-			ThrowX: in.Throw.X, ThrowY: in.Throw.Y, ThrowZ: toFloat8(in.Throw.Z),
-			TargetX: in.Target.X, TargetY: in.Target.Y, TargetZ: toFloat8(in.Target.Z),
-			Pitch: in.Pitch, Yaw: in.Yaw,
-		})
-		if err != nil {
-			return Lineup{}, fmt.Errorf("create lineup: %w", err)
-		}
-		return finish(ctx, q, owner, id, in.Tags)
+	ids, err := resolve(ctx, q, in)
+	if err != nil {
+		return Lineup{}, err
+	}
+	id, err := q.CreateLineup(ctx, dbgen.CreateLineupParams{
+		OwnerID: owner, MapID: ids.mapID, ThrowLayerID: ids.throwLayerID, TargetLayerID: ids.targetLayerID,
+		Title: in.Title, Description: in.Description,
+		GrenadeType: in.GrenadeType, Side: in.Side, Technique: in.Technique, Strength: in.Strength,
+		ThrowX: in.Throw.X, ThrowY: in.Throw.Y, ThrowZ: toFloat8(in.Throw.Z),
+		TargetX: in.Target.X, TargetY: in.Target.Y, TargetZ: toFloat8(in.Target.Z),
+		Pitch: in.Pitch, Yaw: in.Yaw,
 	})
+	if err != nil {
+		return Lineup{}, fmt.Errorf("create lineup: %w", err)
+	}
+	return finish(ctx, q, owner, id, in.Tags)
 }
 
 // Update replaces all data of a lineup of the owner.

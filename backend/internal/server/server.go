@@ -57,6 +57,7 @@ type Maps interface {
 // Lineups is what the handlers need from the lineup service.
 type Lineups interface {
 	Create(ctx context.Context, owner uuid.UUID, in lineups.Input) (lineups.Lineup, error)
+	CreateAll(ctx context.Context, owner uuid.UUID, inputs []lineups.Input) ([]lineups.Lineup, error)
 	Update(ctx context.Context, owner, id uuid.UUID, in lineups.Input) (lineups.Lineup, error)
 	Get(ctx context.Context, owner, id uuid.UUID) (lineups.Lineup, error)
 	List(ctx context.Context, owner uuid.UUID, filter lineups.Filter) (lineups.Page, error)
@@ -96,6 +97,7 @@ type Demos interface {
 	Create(ctx context.Context, owner uuid.UUID, fileName string, size int64) (demos.Import, error)
 	List(ctx context.Context, owner uuid.UUID) ([]demos.Import, error)
 	Get(ctx context.Context, owner, id uuid.UUID) (demos.Import, error)
+	Throws(ctx context.Context, owner, id uuid.UUID) ([]demos.Throw, error)
 	AddPart(ctx context.Context, owner, id uuid.UUID, offset int64, data []byte) (demos.Import, error)
 	Delete(ctx context.Context, owner, id uuid.UUID) error
 }
@@ -347,6 +349,32 @@ func (s service) CreateLineup(ctx context.Context, request api.CreateLineupReque
 		return nil, err
 	}
 	return api.CreateLineup201JSONResponse(toAPILineup(created)), nil
+}
+
+func (s service) CreateLineups(ctx context.Context, request api.CreateLineupsRequestObject) (api.CreateLineupsResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.CreateLineups401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	inputs := make([]lineups.Input, len(*request.Body))
+	for i, in := range *request.Body {
+		inputs[i] = toLineupInput(in)
+	}
+	created, err := s.lineups.CreateAll(ctx, user.ID, inputs)
+	switch {
+	case errors.Is(err, lineups.ErrInvalidInput):
+		return api.CreateLineups400JSONResponse{Code: "invalid_input", Message: err.Error()}, nil
+	case err != nil:
+		return nil, err
+	}
+	body := make(api.CreateLineups201JSONResponse, len(created))
+	for i, l := range created {
+		body[i] = toAPILineup(l)
+	}
+	return body, nil
 }
 
 func (s service) GetLineup(ctx context.Context, request api.GetLineupRequestObject) (api.GetLineupResponseObject, error) {
