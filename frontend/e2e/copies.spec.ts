@@ -56,7 +56,8 @@ test("a shared set is copied once and outlives the original", async ({
   await guest.reload();
   await guest.getByRole("link", { name: "Window smoke" }).click();
   await expect(guest.getByRole("link", { name: "Edit" })).toBeVisible();
-  await expect(guest.getByText(owner)).toBeVisible();
+  // Exact: Next.js keeps the page of the set, which names the owner too, hidden in the DOM.
+  await expect(guest.getByText(owner, { exact: true })).toBeVisible();
   const shot = guest.getByRole("img", { name: /^Screenshot 1/ });
   await expect
     .poll(() => shot.evaluate((img: HTMLImageElement) => img.naturalWidth))
