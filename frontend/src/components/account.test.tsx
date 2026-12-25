@@ -25,6 +25,10 @@ describe("Account", () => {
       "href",
       "/quiz",
     );
+    expect(screen.getByRole("link", { name: "Your progress" })).toHaveAttribute(
+      "href",
+      "/progress",
+    );
     expect(
       screen.getByRole("link", { name: "Browse the maps" }),
     ).toHaveAttribute("href", "/maps");

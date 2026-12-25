@@ -26,6 +26,9 @@ export async function Account() {
         <Link href="/quiz" className="font-medium underline">
           Map quiz
         </Link>
+        <Link href="/progress" className="font-medium underline">
+          Your progress
+        </Link>
         <Link href="/maps" className="font-medium underline">
           Browse the maps
         </Link>

@@ -53,3 +53,21 @@ func TestALineupHasTheProgressOfItsOwner(t *testing.T) {
 		t.Errorf("answer = %s, want the progress only where there is one", body)
 	}
 }
+
+func (f *fakeLineups) ProgressSummary(_ context.Context, user uuid.UUID) ([]lineups.ProgressCount, error) {
+	f.owner = user
+	return []lineups.ProgressCount{{Map: "nuke", GrenadeType: "smoke", New: 1, Learning: 2, Known: 3, Due: 4}}, f.err
+}
+
+func TestGetProgressSummary(t *testing.T) {
+	f := &fakeLineups{}
+	rec := send(newLineupServer(f, &fakeAuth{}), http.MethodGet, "/progress", "", true)
+
+	want := `[{"due":4,"grenadeType":"smoke","known":3,"learning":2,"map":"nuke","new":1}]`
+	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != want {
+		t.Errorf("answer = %d %s, want 200 %s", rec.Code, rec.Body, want)
+	}
+	if f.owner != testUser.ID {
+		t.Errorf("the service got the user %v", f.owner)
+	}
+}

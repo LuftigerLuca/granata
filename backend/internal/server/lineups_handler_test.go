@@ -155,6 +155,7 @@ var lineupEndpoints = []endpoint{
 	{"update", http.MethodPut, lineupPath, lineupBody},
 	{"delete", http.MethodDelete, lineupPath, ""},
 	{"update progress", http.MethodPatch, progressPath, progressJSON},
+	{"summarize progress", http.MethodGet, "/progress", ""},
 	{"review", http.MethodPost, reviewPath, reviewBody},
 	{"list due", http.MethodGet, duePath, ""},
 	{"add media", http.MethodPost, lineupPath + "/media", "image data"},
