@@ -55,7 +55,7 @@ func Run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 	}
 
 	log.Info("listening", "addr", ln.Addr().String())
-	handler := server.New(pool, auth.NewService(pool), maps.NewService(pool), lineups.NewService(pool, files, imaging.Normalize), server.Options{CookieSecure: cfg.CookieSecure})
+	handler := server.New(pool, auth.NewService(pool), maps.NewService(pool), lineups.NewService(pool, files, imaging.Normalize), server.Options{CookieSecure: cfg.CookieSecure, TrustedProxies: cfg.TrustedProxies})
 	return server.Serve(ctx, ln, handler)
 }
 

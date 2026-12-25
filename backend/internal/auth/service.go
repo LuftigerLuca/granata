@@ -85,12 +85,26 @@ func NewService(db DB) *Service {
 }
 
 // Register creates an account with a valid invitation and logs the user in.
-// The invitation is only consumed if the whole registration succeeds.
-func (s *Service) Register(ctx context.Context, username, password, code string) (User, Session, error) {
+// The invitation is only consumed if the whole registration succeeds. Wrong codes are
+// limited for each client, which is the address the request comes from.
+func (s *Service) Register(ctx context.Context, client, username, password, code string) (User, Session, error) {
 	username = normalize(username)
 	if err := validate(username, password); err != nil {
 		return User{}, Session{}, err
 	}
+	key := registrationKey(client)
+	if err := s.checkClient(ctx, key, maxInvitationFailures); err != nil {
+		return User{}, Session{}, err
+	}
+	user, session, err := s.redeem(ctx, username, password, code)
+	if errors.Is(err, ErrInvalidInvitation) {
+		err = s.clientFailed(ctx, key, maxInvitationFailures, err)
+	}
+	return user, session, err
+}
+
+// redeem creates the account and its first session in one transaction.
+func (s *Service) redeem(ctx context.Context, username, password, code string) (User, Session, error) {
 	hash, err := HashPassword(password)
 	if err != nil {
 		return User{}, Session{}, err
@@ -137,12 +151,18 @@ func (s *Service) Register(ctx context.Context, username, password, code string)
 	return User{ID: row.ID, Username: row.Username}, session, nil
 }
 
-// Login checks the credentials and starts a session.
-func (s *Service) Login(ctx context.Context, username, password string) (User, Session, error) {
-	row, err := s.q.GetUserByUsername(ctx, normalize(username))
+// Login checks the credentials and starts a session. Failures are limited for each
+// client, which is the address the request comes from. While a client is blocked, not
+// even the right password helps, so an attacker does not learn that they found it.
+func (s *Service) Login(ctx context.Context, client, username, password string) (User, Session, error) {
+	username = normalize(username)
+	if err := s.startLogin(ctx, client, username); err != nil {
+		return User{}, Session{}, err
+	}
+	row, err := s.q.GetUserByUsername(ctx, username)
 	if errors.Is(err, pgx.ErrNoRows) {
 		_, _ = VerifyPassword(password, dummyHash)
-		return User{}, Session{}, ErrInvalidCredentials
+		return User{}, Session{}, s.clientFailed(ctx, loginClientKey(client), maxClientFailures, ErrInvalidCredentials)
 	}
 	if err != nil {
 		return User{}, Session{}, fmt.Errorf("find user: %w", err)
@@ -153,7 +173,10 @@ func (s *Service) Login(ctx context.Context, username, password string) (User, S
 		return User{}, Session{}, fmt.Errorf("verify password: %w", err)
 	}
 	if !ok {
-		return User{}, Session{}, ErrInvalidCredentials
+		return User{}, Session{}, s.clientFailed(ctx, loginClientKey(client), maxClientFailures, ErrInvalidCredentials)
+	}
+	if err := s.loginSucceeded(ctx, client, username); err != nil {
+		return User{}, Session{}, err
 	}
 
 	session, err := s.createSession(ctx, s.q, row.ID)

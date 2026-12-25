@@ -87,6 +87,15 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          description: Too many wrong invitation codes from this address (`too_many_attempts`).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /auth/login:
     post:
       operationId: login
@@ -110,6 +119,15 @@ paths:
                 $ref: "#/components/schemas/User"
         "401":
           description: Unknown user or wrong password (`invalid_credentials`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Too many failed logins from this address, for this user or in total (`too_many_attempts`).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
           content:
             application/json:
               schema:
@@ -1520,6 +1538,11 @@ components:
       schema:
         type: string
   headers:
+    RetryAfter:
+      description: The number of seconds until the next attempt is allowed.
+      schema:
+        type: integer
+        minimum: 1
     SetSessionCookie:
       description: |
         Sets or clears the `granata_session` cookie (HttpOnly, SameSite=Lax,

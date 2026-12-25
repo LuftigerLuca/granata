@@ -71,6 +71,8 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		{name: "register with a taken username", method: "POST", path: "/auth/register", body: credentials, auth: fakeAuth{registerErr: auth.ErrUsernameTaken}, want: 409},
 		{name: "login", method: "POST", path: "/auth/login", body: `{"username":"alice","password":"x"}`, want: 200},
 		{name: "login with wrong credentials", method: "POST", path: "/auth/login", body: `{"username":"alice","password":"x"}`, auth: fakeAuth{loginErr: auth.ErrInvalidCredentials}, want: 401},
+		{name: "login after too many attempts", method: "POST", path: "/auth/login", body: `{"username":"alice","password":"x"}`, auth: fakeAuth{loginErr: &auth.TooManyAttemptsError{}}, want: 429},
+		{name: "register after too many attempts", method: "POST", path: "/auth/register", body: credentials, auth: fakeAuth{registerErr: &auth.TooManyAttemptsError{}}, want: 429},
 		{name: "logout", method: "POST", path: "/auth/logout", session: true, want: 204},
 		{name: "current user", method: "GET", path: "/auth/me", session: true, want: 200},
 		{name: "current user without session", method: "GET", path: "/auth/me", want: 401},

@@ -64,6 +64,9 @@ func TestMigrateCreatesTheExpectedSchema(t *testing.T) {
 	pool := migratedPool(t)
 
 	want := []string{
+		"auth_attempts.attempts integer NO",
+		"auth_attempts.expires_at timestamp with time zone NO",
+		"auth_attempts.key text NO",
 		"invitations.code_hash text NO",
 		"invitations.created_at timestamp with time zone NO",
 		"invitations.created_by uuid YES",
