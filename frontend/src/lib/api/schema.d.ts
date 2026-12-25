@@ -434,7 +434,8 @@ export interface paths {
         /**
          * The lineups to review today
          * @description Your lineups whose day has come, the longest overdue first, and then those
-         *     with the status `learning` that were never reviewed.
+         *     with the status `learning` that were never reviewed. Lineups on maps that are
+         *     not active are left out.
          */
         get: operations["listDueLineups"];
         put?: never;

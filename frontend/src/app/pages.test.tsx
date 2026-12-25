@@ -13,6 +13,9 @@ vi.mock("@/components/lineups/lineup-page-content", () => ({
   EditLineupContent: () => <p>edit lineup</p>,
   LineupContent: () => <p>lineup details</p>,
 }));
+vi.mock("@/components/practice/practice-page-content", () => ({
+  PracticeContent: () => <p>practice session</p>,
+}));
 vi.mock("@/components/sets/set-page-content", () => ({
   SetList: () => <p>set list</p>,
   SetContent: () => <p>set details</p>,
@@ -40,6 +43,7 @@ import LoginPage from "./login/page";
 import MapsPage from "./maps/page";
 import MapPage from "./maps/[slug]/page";
 import NewLineupPage from "./maps/[slug]/lineups/new/page";
+import PracticePage from "./practice/page";
 import RegisterPage from "./register/page";
 import EditSetPage from "./sets/[id]/edit/page";
 import SetPage from "./sets/[id]/page";
@@ -124,6 +128,15 @@ describe("pages", () => {
     );
 
     expect(screen.getByText("edit lineup")).toBeInTheDocument();
+  });
+
+  it("the practice page shows the session", () => {
+    render(<PracticePage />);
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Practice" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("practice session")).toBeInTheDocument();
   });
 
   it("the sets page lists the sets and creates new ones", () => {
