@@ -66,6 +66,16 @@ type Lineups interface {
 	AddToSet(ctx context.Context, owner, set, lineup uuid.UUID) error
 	RemoveFromSet(ctx context.Context, owner, set, lineup uuid.UUID) error
 	SortSet(ctx context.Context, owner, set uuid.UUID, order []uuid.UUID) error
+	LineupShare(ctx context.Context, owner, id uuid.UUID) (string, error)
+	ShareLineup(ctx context.Context, owner, id uuid.UUID) (string, error)
+	UnshareLineup(ctx context.Context, owner, id uuid.UUID) error
+	SetShare(ctx context.Context, owner, id uuid.UUID) (string, error)
+	ShareSet(ctx context.Context, owner, id uuid.UUID) (string, error)
+	UnshareSet(ctx context.Context, owner, id uuid.UUID) error
+	SharedLineup(ctx context.Context, token string) (string, lineups.Lineup, error)
+	SharedSet(ctx context.Context, token string) (string, lineups.Set, []lineups.Lineup, error)
+	SharedLineupMedia(ctx context.Context, token string, media uuid.UUID) ([]byte, error)
+	SharedSetMedia(ctx context.Context, token string, media uuid.UUID) ([]byte, error)
 	Delete(ctx context.Context, owner, id uuid.UUID) error
 	AddMedia(ctx context.Context, owner, lineup uuid.UUID, data []byte) (lineups.Media, error)
 	ReadMedia(ctx context.Context, owner, lineup, media uuid.UUID) ([]byte, error)
@@ -235,11 +245,7 @@ func (s service) ListLineups(ctx context.Context, request api.ListLineupsRequest
 	case err != nil:
 		return nil, err
 	}
-	items := make([]api.Lineup, 0, len(page.Lineups))
-	for _, l := range page.Lineups {
-		items = append(items, toAPILineup(l))
-	}
-	return api.ListLineups200JSONResponse{Items: items, HasMore: page.HasMore}, nil
+	return api.ListLineups200JSONResponse{Items: toAPILineups(page.Lineups), HasMore: page.HasMore}, nil
 }
 
 func (s service) ListTags(ctx context.Context, request api.ListTagsRequestObject) (api.ListTagsResponseObject, error) {
@@ -528,6 +534,14 @@ func toAPILineup(l lineups.Lineup) api.Lineup {
 		Media:     media,
 		CreatedAt: l.CreatedAt, UpdatedAt: l.UpdatedAt,
 	}
+}
+
+func toAPILineups(list []lineups.Lineup) []api.Lineup {
+	items := make([]api.Lineup, len(list))
+	for i, l := range list {
+		items[i] = toAPILineup(l)
+	}
+	return items
 }
 
 func lineupNotFound() api.Error {

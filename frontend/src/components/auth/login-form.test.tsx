@@ -49,6 +49,18 @@ describe("LoginForm", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it("leads back to the shared page the visitor came from", async () => {
+    window.history.replaceState(null, "", "/login?next=%2Fshared%2Fsets%2Fabc");
+    post.mockResolvedValue({ data: {}, response: okResponse });
+
+    await fillAndSubmit("alice", "a perfectly fine password");
+
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith("/shared/sets/abc"),
+    );
+    window.history.replaceState(null, "", "/");
+  });
+
   it("shows the message of the backend when the login is refused", async () => {
     post.mockResolvedValue({
       error: {

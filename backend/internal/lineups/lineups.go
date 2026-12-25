@@ -1,6 +1,6 @@
 // Package lineups creates, reads, changes and deletes lineups. Everything is
 // scoped to the owner: another user's lineup does not exist as far as a caller
-// can tell.
+// can tell. The only exception is reading what an owner shares by link.
 package lineups
 
 import (

@@ -105,6 +105,28 @@ describe("LineupDetails", () => {
     );
   });
 
+  it("reads the screenshots of a shared lineup through the share", () => {
+    const shared = { map: mirage, sharedPath: "/shared/sets/abc" };
+    const { rerender } = render(
+      <LineupDetails
+        lineup={{ ...lineup, throwLayer: "default" }}
+        {...shared}
+      />,
+    );
+
+    expect(
+      screen.getAllByRole("img", { name: /^Screenshot/ })[0],
+    ).toHaveAttribute("src", "/api/shared/sets/abc/media/a");
+
+    rerender(
+      <LineupDetails
+        lineup={{ ...lineup, throwLayer: "default", media: [] }}
+        {...shared}
+      />,
+    );
+    expect(screen.getByText("There are no screenshots.")).toBeVisible();
+  });
+
   it("leaves out what the lineup does not have", () => {
     render(
       <LineupDetails

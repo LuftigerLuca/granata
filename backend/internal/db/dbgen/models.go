@@ -313,6 +313,7 @@ type Lineup struct {
 	Yaw           float64
 	CreatedAt     pgtype.Timestamptz
 	UpdatedAt     pgtype.Timestamptz
+	ShareToken    pgtype.Text
 }
 
 type LineupMedium struct {
@@ -332,6 +333,7 @@ type LineupSet struct {
 	Description string
 	CreatedAt   pgtype.Timestamptz
 	UpdatedAt   pgtype.Timestamptz
+	ShareToken  pgtype.Text
 }
 
 type LineupSetItem struct {

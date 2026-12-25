@@ -18,6 +18,12 @@ describe("proxy", () => {
     );
   });
 
+  it("remembers the shared page that the visitor wanted to see", () => {
+    expect(proxy(request("/shared/sets/abc")).headers.get("location")).toBe(
+      "http://localhost:3000/login?next=%2Fshared%2Fsets%2Fabc",
+    );
+  });
+
   it.each(["/login", "/register"])("lets everybody open %s", (path) => {
     const response = proxy(request(path));
 

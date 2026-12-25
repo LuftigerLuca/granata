@@ -18,10 +18,12 @@ import type { Lineup } from "@/lib/lineups/schema";
 interface LineupDetailsProps {
   lineup: Lineup;
   map: { name: string; layers: MapLayer[] };
+  /** The path of the share for a visitor who got the lineup by link. */
+  sharedPath?: string;
 }
 
 /** Everything about a lineup: the throw on the map, how to throw it and the screenshots. */
-export function LineupDetails({ lineup, map }: LineupDetailsProps) {
+export function LineupDetails({ lineup, map, sharedPath }: LineupDetailsProps) {
   const markers: MapMarker[] = [
     {
       id: "throw",
@@ -93,13 +95,14 @@ export function LineupDetails({ lineup, map }: LineupDetailsProps) {
         <h2 className="text-lg font-semibold">Screenshots</h2>
         {lineup.media.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            There are no screenshots yet. You can add them when you edit the
-            lineup.
+            {sharedPath
+              ? "There are no screenshots."
+              : "There are no screenshots yet. You can add them when you edit the lineup."}
           </p>
         ) : (
           <ul className="grid gap-4 md:grid-cols-2">
             {lineup.media.map((item, index) => {
-              const url = mediaUrl(lineup.id, item.id);
+              const url = mediaUrl(lineup.id, item.id, sharedPath);
               return (
                 <li key={item.id}>
                   <a href={url} target="_blank" rel="noreferrer">

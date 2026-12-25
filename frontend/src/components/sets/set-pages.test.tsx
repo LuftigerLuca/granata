@@ -11,6 +11,16 @@ vi.mock("@/lib/lineups/queries", () => ({
   getLineups: async (map?: string) => [`all lineups (${map})`],
 }));
 vi.mock("@/lib/maps", () => ({ getMaps: async () => ["maps"] }));
+vi.mock("@/lib/shares/queries", () => ({
+  getShareToken: async (kind: string, id: string) => `token of ${kind} ${id}`,
+}));
+vi.mock("@/components/shares/share-link", () => ({
+  ShareLink: (props: { kind: string; id: string; token?: string }) => (
+    <div>
+      share {props.kind} {props.id} with {props.token}
+    </div>
+  ),
+}));
 vi.mock("./set-lineups", () => ({
   SetLineups: (props: Record<string, unknown>) => (
     <p>lineups {JSON.stringify(props)}</p>
@@ -82,6 +92,9 @@ describe("SetContent", () => {
         maps: ["maps"],
       }),
     );
+    expect(
+      screen.getByText("share sets 7 with token of sets 7"),
+    ).toBeInTheDocument();
   });
 
   it("leaves out an empty description", async () => {

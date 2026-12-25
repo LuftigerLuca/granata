@@ -2,9 +2,11 @@ import Link from "next/link";
 import { LineupDetails } from "@/components/lineups/lineup-details";
 import { LineupForm } from "@/components/lineups/lineup-form";
 import { LineupMedia } from "@/components/lineups/lineup-media";
+import { ShareLink } from "@/components/shares/share-link";
 import { buttonVariants } from "@/components/ui/button";
 import { getLineup } from "@/lib/lineups/queries";
 import { getMap } from "@/lib/maps";
+import { getShareToken } from "@/lib/shares/queries";
 import { cn } from "@/lib/utils";
 
 /** The form for a new lineup on a map. Reads the session, so it needs a Suspense boundary. */
@@ -32,7 +34,10 @@ export async function LineupContent({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const lineup = await getLineup(id);
+  const [lineup, token] = await Promise.all([
+    getLineup(id),
+    getShareToken("lineups", id),
+  ]);
   const map = await getMap(lineup.map);
   return (
     <>
@@ -56,6 +61,9 @@ export async function LineupContent({
         </Link>
       </div>
       <LineupDetails lineup={lineup} map={map} />
+      <div className="w-full max-w-6xl">
+        <ShareLink kind="lineups" id={lineup.id} token={token} />
+      </div>
     </>
   );
 }

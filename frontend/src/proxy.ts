@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/auth/constants";
+import { loginPath } from "@/lib/auth/return-path";
 
 const PUBLIC_PATHS = ["/login", "/register"];
 
 /**
  * Optimistic check: visitors without a session cookie are sent to the login
- * page before anything renders. Whether the session is actually valid is
+ * page before anything renders; the login leads back to a shared page. Whether the session is actually valid is
  * decided by getCurrentUser(), which asks the backend.
  */
 export function proxy(request: NextRequest) {
@@ -14,7 +15,7 @@ export function proxy(request: NextRequest) {
   const isPublic = PUBLIC_PATHS.includes(pathname);
 
   if (!isPublic && !request.cookies.has(SESSION_COOKIE)) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    return NextResponse.redirect(new URL(loginPath(pathname), request.url));
   }
   return NextResponse.next();
 }

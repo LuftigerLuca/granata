@@ -13,6 +13,16 @@ vi.mock("@/lib/lineups/queries", () => ({
 vi.mock("@/lib/maps", () => ({
   getMap: async (slug: string) => ({ slug, name: `Map ${slug}`, layers: [] }),
 }));
+vi.mock("@/lib/shares/queries", () => ({
+  getShareToken: async (kind: string, id: string) => `token of ${kind} ${id}`,
+}));
+vi.mock("@/components/shares/share-link", () => ({
+  ShareLink: (props: { kind: string; id: string; token?: string }) => (
+    <p>
+      share {props.kind} {props.id} with {props.token}
+    </p>
+  ),
+}));
 vi.mock("./lineup-form", () => ({
   LineupForm: (props: {
     map: { name: string };
@@ -84,6 +94,9 @@ describe("LineupContent", () => {
       "href",
       "/lineups/7/edit",
     );
+    expect(
+      screen.getByText("share lineups 7 with token of lineups 7"),
+    ).toBeInTheDocument();
   });
 });
 
