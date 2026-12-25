@@ -3,6 +3,7 @@ package lineups
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -14,6 +15,8 @@ import (
 type Progress struct {
 	Status   dbgen.LearningStatus
 	Favorite bool
+	// DueOn is the day of the next review, zero before the first one.
+	DueOn time.Time
 }
 
 // ProgressChange says what to change; nil leaves a value as it is.
@@ -22,7 +25,8 @@ type ProgressChange struct {
 	Favorite *bool
 }
 
-// UpdateProgress changes the progress of the user with one of their lineups.
+// UpdateProgress changes the progress of the user with one of their lineups. Setting it
+// to new also forgets its reviews.
 func (s *Service) UpdateProgress(ctx context.Context, user, lineup uuid.UUID, change ProgressChange) (Progress, error) {
 	params := dbgen.UpdateProgressParams{UserID: user, LineupID: lineup}
 	if change.Status != nil {
@@ -38,7 +42,7 @@ func (s *Service) UpdateProgress(ctx context.Context, user, lineup uuid.UUID, ch
 	if err != nil {
 		return Progress{}, notFoundOr("update progress", err)
 	}
-	return Progress(row), nil
+	return Progress{Status: row.Status, Favorite: row.Favorite, DueOn: row.DueOn.Time}, nil
 }
 
 // progressOf returns the progress of the user with each of the lineups.
@@ -52,7 +56,7 @@ func progressOf(ctx context.Context, q *dbgen.Queries, user uuid.UUID, ids []uui
 		byLineup[id] = &Progress{Status: dbgen.LearningStatusNew}
 	}
 	for _, row := range rows {
-		byLineup[row.LineupID] = &Progress{Status: row.Status, Favorite: row.Favorite}
+		byLineup[row.LineupID] = &Progress{Status: row.Status, Favorite: row.Favorite, DueOn: row.DueOn.Time}
 	}
 	return byLineup, nil
 }

@@ -403,6 +403,48 @@ export interface paths {
         patch: operations["updateLineupProgress"];
         trace?: never;
     };
+    "/lineups/{id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say how well you remembered a lineup
+         * @description Plans the next review with the SM-2 algorithm and updates the status. A
+         *     passed review before the due day changes no plan.
+         */
+        post: operations["reviewLineup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reviews/due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The lineups to review today
+         * @description Your lineups whose day has come, the longest overdue first, and then those
+         *     with the status `learning` that were never reviewed.
+         */
+        get: operations["listDueLineups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lineups/{id}/share": {
         parameters: {
             query?: never;
@@ -787,10 +829,23 @@ export interface components {
         LineupProgress: {
             status: components["schemas"]["LearningStatus"];
             favorite: boolean;
+            /**
+             * Format: date
+             * @description The day of the next review (UTC). Absent before the first review.
+             */
+            dueOn?: string;
         };
         LineupProgressChange: {
             status?: components["schemas"]["LearningStatus"];
             favorite?: boolean;
+        };
+        /**
+         * @description `again`: forgotten; `hard`, `good`, `easy`: remembered with difficulty, after a hesitation, at once.
+         * @enum {string}
+         */
+        ReviewGrade: "again" | "hard" | "good" | "easy";
+        LineupReview: {
+            grade: components["schemas"]["ReviewGrade"];
         };
         LibraryEntry: {
             /**
@@ -2219,6 +2274,113 @@ export interface operations {
             };
             /** @description There is no lineup with this id among yours (`not_found`). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reviewLineup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the lineup. */
+                id: components["parameters"]["LineupId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineupReview"];
+            };
+        };
+        responses: {
+            /** @description The progress after the review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineupProgress"];
+                };
+            };
+            /** @description The grade is unknown (`invalid_input`), or the id or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no lineup with this id among yours (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listDueLineups: {
+        parameters: {
+            query?: {
+                /** @description The number of lineups, 1 to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The due lineups. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineupPage"];
+                };
+            };
+            /** @description The limit is out of range (`invalid_input`) or malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

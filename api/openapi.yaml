@@ -923,6 +923,87 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /lineups/{id}/reviews:
+    post:
+      operationId: reviewLineup
+      summary: Say how well you remembered a lineup
+      description: |
+        Plans the next review with the SM-2 algorithm and updates the status. A
+        passed review before the due day changes no plan.
+      tags: [learning]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LineupId"
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LineupReview"
+      responses:
+        "200":
+          description: The progress after the review.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LineupProgress"
+        "400":
+          description: The grade is unknown (`invalid_input`), or the id or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no lineup with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /reviews/due:
+    get:
+      operationId: listDueLineups
+      summary: The lineups to review today
+      description: |
+        Your lineups whose day has come, the longest overdue first, and then those
+        with the status `learning` that were never reviewed.
+      tags: [learning]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: limit
+          in: query
+          description: The number of lineups, 1 to 200.
+          schema:
+            type: integer
+            default: 50
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The due lineups.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LineupPage"
+        "400":
+          description: The limit is out of range (`invalid_input`) or malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /lineups/{id}/share:
     get:
       operationId: getLineupShare
@@ -1700,6 +1781,10 @@ components:
           $ref: "#/components/schemas/LearningStatus"
         favorite:
           type: boolean
+        dueOn:
+          type: string
+          format: date
+          description: The day of the next review (UTC). Absent before the first review.
     LineupProgressChange:
       type: object
       properties:
@@ -1707,6 +1792,16 @@ components:
           $ref: "#/components/schemas/LearningStatus"
         favorite:
           type: boolean
+    ReviewGrade:
+      description: "`again`: forgotten; `hard`, `good`, `easy`: remembered with difficulty, after a hesitation, at once."
+      type: string
+      enum: [again, hard, good, easy]
+    LineupReview:
+      type: object
+      required: [grade]
+      properties:
+        grade:
+          $ref: "#/components/schemas/ReviewGrade"
     LibraryEntry:
       type: object
       required: [id]

@@ -13,7 +13,7 @@ import (
 )
 
 const listProgress = `-- name: ListProgress :many
-SELECT lineup_id, status, favorite FROM lineup_progress
+SELECT lineup_id, status, favorite, due_on FROM lineup_progress
 WHERE user_id = $1 AND lineup_id = ANY($2::uuid[])
 `
 
@@ -26,6 +26,7 @@ type ListProgressRow struct {
 	LineupID uuid.UUID
 	Status   LearningStatus
 	Favorite bool
+	DueOn    pgtype.Date
 }
 
 func (q *Queries) ListProgress(ctx context.Context, arg ListProgressParams) ([]ListProgressRow, error) {
@@ -37,7 +38,12 @@ func (q *Queries) ListProgress(ctx context.Context, arg ListProgressParams) ([]L
 	var items []ListProgressRow
 	for rows.Next() {
 		var i ListProgressRow
-		if err := rows.Scan(&i.LineupID, &i.Status, &i.Favorite); err != nil {
+		if err := rows.Scan(
+			&i.LineupID,
+			&i.Status,
+			&i.Favorite,
+			&i.DueOn,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -56,8 +62,12 @@ FROM lineups l WHERE l.id = $3 AND l.owner_id = $4
 ON CONFLICT (user_id, lineup_id) DO UPDATE SET
     status = coalesce($1::learning_status, p.status),
     favorite = coalesce($2::boolean, p.favorite),
+    repetitions = CASE WHEN $1::learning_status = 'new' THEN 0 ELSE p.repetitions END,
+    interval_days = CASE WHEN $1::learning_status = 'new' THEN 0 ELSE p.interval_days END,
+    ease = CASE WHEN $1::learning_status = 'new' THEN 2.5 ELSE p.ease END,
+    due_on = CASE WHEN $1::learning_status = 'new' THEN NULL ELSE p.due_on END,
     updated_at = now()
-RETURNING p.status, p.favorite
+RETURNING p.status, p.favorite, p.due_on
 `
 
 type UpdateProgressParams struct {
@@ -70,9 +80,10 @@ type UpdateProgressParams struct {
 type UpdateProgressRow struct {
 	Status   LearningStatus
 	Favorite bool
+	DueOn    pgtype.Date
 }
 
-// NULL leaves a value as it is. No row is stored for a lineup of somebody else.
+// NULL leaves a value as it is. The status new also clears the schedule. No row is stored for a lineup of somebody else.
 func (q *Queries) UpdateProgress(ctx context.Context, arg UpdateProgressParams) (UpdateProgressRow, error) {
 	row := q.db.QueryRow(ctx, updateProgress,
 		arg.Status,
@@ -81,6 +92,6 @@ func (q *Queries) UpdateProgress(ctx context.Context, arg UpdateProgressParams) 
 		arg.UserID,
 	)
 	var i UpdateProgressRow
-	err := row.Scan(&i.Status, &i.Favorite)
+	err := row.Scan(&i.Status, &i.Favorite, &i.DueOn)
 	return i, err
 }

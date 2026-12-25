@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
 	"github.com/LuftigerLuca/granata/backend/internal/api"
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
@@ -34,5 +36,9 @@ func (s service) UpdateLineupProgress(ctx context.Context, request api.UpdateLin
 }
 
 func toAPIProgress(p lineups.Progress) api.LineupProgress {
-	return api.LineupProgress{Status: api.LearningStatus(p.Status), Favorite: p.Favorite}
+	progress := api.LineupProgress{Status: api.LearningStatus(p.Status), Favorite: p.Favorite}
+	if !p.DueOn.IsZero() {
+		progress.DueOn = &openapi_types.Date{Time: p.DueOn}
+	}
+	return progress
 }

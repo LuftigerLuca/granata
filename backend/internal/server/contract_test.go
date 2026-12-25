@@ -197,6 +197,13 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		{name: "change the progress with invalid data", method: "PATCH", path: progressPath, body: progressJSON, session: true, lineups: fakeLineups{err: lineups.ErrInvalidInput}, want: 400},
 		{name: "change the progress without session", method: "PATCH", path: progressPath, body: progressJSON, want: 401},
 		{name: "change the progress of an unknown lineup", method: "PATCH", path: progressPath, body: progressJSON, session: true, lineups: fakeLineups{err: lineups.ErrNotFound}, want: 404},
+		{name: "review a lineup", method: "POST", path: reviewPath, body: reviewBody, session: true, want: 200},
+		{name: "review a lineup with invalid data", method: "POST", path: reviewPath, body: reviewBody, session: true, lineups: fakeLineups{err: lineups.ErrInvalidInput}, want: 400},
+		{name: "review a lineup without session", method: "POST", path: reviewPath, body: reviewBody, want: 401},
+		{name: "review a lineup that is unknown", method: "POST", path: reviewPath, body: reviewBody, session: true, lineups: fakeLineups{err: lineups.ErrNotFound}, want: 404},
+		{name: "list due lineups", method: "GET", path: duePath, session: true, want: 200},
+		{name: "list due lineups with invalid data", method: "GET", path: duePath, session: true, lineups: fakeLineups{err: lineups.ErrInvalidInput}, want: 400},
+		{name: "list due lineups without session", method: "GET", path: duePath, want: 401},
 	}
 
 	covered := map[string]bool{}
