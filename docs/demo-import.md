@@ -78,6 +78,29 @@ The first 8 bytes (`PBDEMS2` and a zero) are enough for the type check at upload
 
 ## Consequences for the next tickets
 
-- **#27 Upload:** allow about 600 MB. The file must go to the disk as a stream, `storage.Dir` writes whole byte slices today. Next.js has a 10 MB limit for bodies that pass through `proxy.ts`; `/api` is excluded from it there, so it should not apply, but an upload of this size through Next.js was **not tested** and has to be the first step. Demos are often downloaded as `.gz`, `.bz2` or `.zst`: accept only `.dem` at first and say so in the message.
+- **#27 Upload:** done, see "Upload and processing" below.
 - **#28 Parser:** still wrap the parser in `recover` and a timeout, because it reads files from strangers. A damaged file should keep the throws found so far and mark the import as incomplete. Test files: the smallest demo here has 22 MB, too large for the repository, so the logic after the parser should be testable without a demo.
 - **#29 Selection:** a match has 80 to 600 throws, so filters for player, round and type are needed, and warmup throws should be left out.
+
+## Upload and processing
+
+**One large request does not work.** Measured with the real frontend image and a 473 MB demo: Next.js passes on only the first 10 MB of a body and answers 500 after 30 seconds. The limit also applies to `/api`, although `proxy.ts` excludes it. Raising it would make Next.js keep every upload in memory.
+
+A demo is therefore uploaded in parts of 8 MB (`frontend/src/lib/demos/upload.ts`), which also fits the body limits of reverse proxies and lets a failed part be repeated:
+
+1. `POST /demos` announces the name and the size (at most 600 MB, at most 3 unfinished demos per user).
+2. `PUT /demos/{id}/parts?offset=` adds the next part. The offset has to be the number of bytes that have arrived, so a part never counts twice. The first part shows whether the file is a CS2 demo.
+3. With the last part the demo waits in `demo_imports`, which is also the queue. One worker in the backend takes the oldest one first.
+4. The file is deleted when the processing has ended, whatever the result is.
+
+| Status | Meaning |
+|---|---|
+| `uploading` | parts are missing; deleted after a day without a new one |
+| `waiting` | complete, in the queue |
+| `running` | being processed. After a restart it waits again, at most 3 times |
+| `done` | processed |
+| `failed` | with the problem `incomplete`, `damaged` or `internal` |
+
+The files are in the directory `demos` in `MEDIA_DIR`. At the start, after every upload and once a minute the worker removes files that no unfinished demo needs.
+
+**Until the parser exists (#28)** the processing is `demos.Check`: it walks through the frames up to the end mark without looking into them, which finds downloads that broke off. The parser replaces it as the `process` function of `demos.NewService`.

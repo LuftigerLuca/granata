@@ -4,6 +4,7 @@ package storage
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 )
@@ -31,6 +32,29 @@ func (d *Dir) Close() error { return d.root.Close() }
 // Write stores a file. After a failure a part of it may exist.
 func (d *Dir) Write(name string, data []byte) error {
 	return d.root.WriteFile(name, data, 0o600)
+}
+
+// WriteAt writes a part of a file at the offset. It creates the file if needed.
+func (d *Dir) WriteAt(name string, data []byte, offset int64) error {
+	file, err := d.root.OpenFile(name, os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = file.WriteAt(data, offset)
+	return errors.Join(err, file.Close())
+}
+
+// Open opens a file for reading, for files that are too large for Read.
+func (d *Dir) Open(name string) (io.ReadCloser, error) { return d.root.Open(name) }
+
+// Names returns the names of all files.
+func (d *Dir) Names() ([]string, error) {
+	entries, err := fs.ReadDir(d.root.FS(), ".")
+	names := make([]string, len(entries))
+	for i, entry := range entries {
+		names[i] = entry.Name()
+	}
+	return names, err
 }
 
 // Read returns the content of a file.

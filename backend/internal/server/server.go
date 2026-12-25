@@ -18,6 +18,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/api"
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
+	"github.com/LuftigerLuca/granata/backend/internal/demos"
 	"github.com/LuftigerLuca/granata/backend/internal/imaging"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
@@ -90,6 +91,15 @@ type Lineups interface {
 	DeleteMedia(ctx context.Context, owner, lineup, media uuid.UUID) error
 }
 
+// Demos is what the handlers need from the demo service.
+type Demos interface {
+	Create(ctx context.Context, owner uuid.UUID, fileName string, size int64) (demos.Import, error)
+	List(ctx context.Context, owner uuid.UUID) ([]demos.Import, error)
+	Get(ctx context.Context, owner, id uuid.UUID) (demos.Import, error)
+	AddPart(ctx context.Context, owner, id uuid.UUID, offset int64, data []byte) (demos.Import, error)
+	Delete(ctx context.Context, owner, id uuid.UUID) error
+}
+
 // Options configures the handler.
 type Options struct {
 	// CookieSecure marks the session cookie as Secure.
@@ -101,8 +111,8 @@ type Options struct {
 
 // New returns the HTTP handler of the backend. The routes and the shape of
 // every response are defined by api/openapi.yaml.
-func New(db Pinger, authSvc Auth, mapsSvc Maps, lineupsSvc Lineups, opts Options) http.Handler {
-	handler := newHandler(service{db: db, auth: authSvc, maps: mapsSvc, lineups: lineupsSvc, cookieSecure: opts.CookieSecure})
+func New(db Pinger, authSvc Auth, mapsSvc Maps, lineupsSvc Lineups, demosSvc Demos, opts Options) http.Handler {
+	handler := newHandler(service{db: db, auth: authSvc, maps: mapsSvc, lineups: lineupsSvc, demos: demosSvc, cookieSecure: opts.CookieSecure})
 	return withClient(handler, opts.TrustedProxies)
 }
 
@@ -125,6 +135,7 @@ type service struct {
 	auth         Auth
 	maps         Maps
 	lineups      Lineups
+	demos        Demos
 	cookieSecure bool
 }
 

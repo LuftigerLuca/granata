@@ -35,6 +35,9 @@ export async function Account() {
         <Link href="/sets" className="font-medium underline">
           Your sets
         </Link>
+        <Link href="/demos" className="font-medium underline">
+          Your demos
+        </Link>
         <InviteButton />
         <LogoutButton />
       </CardContent>

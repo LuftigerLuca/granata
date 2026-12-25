@@ -12,6 +12,116 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type DemoProblem string
+
+const (
+	DemoProblemIncomplete DemoProblem = "incomplete"
+	DemoProblemDamaged    DemoProblem = "damaged"
+	DemoProblemInternal   DemoProblem = "internal"
+)
+
+func (e *DemoProblem) Scan(src any) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = DemoProblem(s)
+	case string:
+		*e = DemoProblem(s)
+	default:
+		return fmt.Errorf("unsupported scan type for DemoProblem: %T", src)
+	}
+	return nil
+}
+
+type NullDemoProblem struct {
+	DemoProblem DemoProblem
+	Valid       bool // Valid is true if DemoProblem is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullDemoProblem) Scan(value any) error {
+	if value == nil {
+		ns.DemoProblem, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.DemoProblem.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullDemoProblem) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.DemoProblem), nil
+}
+
+func (e DemoProblem) Valid() bool {
+	switch e {
+	case DemoProblemIncomplete,
+		DemoProblemDamaged,
+		DemoProblemInternal:
+		return true
+	}
+	return false
+}
+
+type DemoStatus string
+
+const (
+	DemoStatusUploading DemoStatus = "uploading"
+	DemoStatusWaiting   DemoStatus = "waiting"
+	DemoStatusRunning   DemoStatus = "running"
+	DemoStatusDone      DemoStatus = "done"
+	DemoStatusFailed    DemoStatus = "failed"
+)
+
+func (e *DemoStatus) Scan(src any) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = DemoStatus(s)
+	case string:
+		*e = DemoStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for DemoStatus: %T", src)
+	}
+	return nil
+}
+
+type NullDemoStatus struct {
+	DemoStatus DemoStatus
+	Valid      bool // Valid is true if DemoStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullDemoStatus) Scan(value any) error {
+	if value == nil {
+		ns.DemoStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.DemoStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullDemoStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.DemoStatus), nil
+}
+
+func (e DemoStatus) Valid() bool {
+	switch e {
+	case DemoStatusUploading,
+		DemoStatusWaiting,
+		DemoStatusRunning,
+		DemoStatusDone,
+		DemoStatusFailed:
+		return true
+	}
+	return false
+}
+
 type GrenadeType string
 
 const (
@@ -338,6 +448,19 @@ type AuthAttempt struct {
 	Key       string
 	Attempts  int32
 	ExpiresAt pgtype.Timestamptz
+}
+
+type DemoImport struct {
+	ID        uuid.UUID
+	OwnerID   uuid.UUID
+	FileName  string
+	Size      int64
+	Received  int64
+	Status    DemoStatus
+	Problem   NullDemoProblem
+	Attempts  int32
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
 }
 
 type Invitation struct {

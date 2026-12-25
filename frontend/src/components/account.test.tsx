@@ -36,6 +36,10 @@ describe("Account", () => {
       "href",
       "/sets",
     );
+    expect(screen.getByRole("link", { name: "Your demos" })).toHaveAttribute(
+      "href",
+      "/demos",
+    );
     expect(screen.getByRole("button", { name: "invite" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "logout" })).toBeInTheDocument();
   });

@@ -3,13 +3,14 @@
 import { Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useId, useState, useSyncExternalStore, type ChangeEvent } from "react";
+import { useId, useState, type ChangeEvent } from "react";
 import { FormError } from "@/components/auth/form-error";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { callApi } from "@/lib/api/call";
 import { createApiClient } from "@/lib/api/client";
+import { useHydrated } from "@/lib/hydrated";
 import {
   fileProblem,
   IMAGE_TYPES,
@@ -17,17 +18,6 @@ import {
   mediaUrl,
 } from "@/lib/lineups/media";
 import type { Lineup } from "@/lib/lineups/schema";
-
-const neverChanges = () => () => {};
-
-/** False in the HTML of the server, true as soon as the page reacts to input. */
-function useHydrated() {
-  return useSyncExternalStore(
-    neverChanges,
-    () => true,
-    () => false,
-  );
-}
 
 interface LineupMediaProps {
   lineupId: string;

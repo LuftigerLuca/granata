@@ -34,7 +34,7 @@ func TestTheClientAddress(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := &fakeAuth{}
-			h := server.New(fakePinger{}, f, &fakeMaps{}, &fakeLineups{}, server.Options{TrustedProxies: tc.proxies})
+			h := server.New(fakePinger{}, f, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, server.Options{TrustedProxies: tc.proxies})
 			for path, body := range map[string]string{
 				"/auth/login":    `{"username":"alice","password":"x"}`,
 				"/auth/register": `{"username":"alice","password":"x","invitationCode":"y"}`,

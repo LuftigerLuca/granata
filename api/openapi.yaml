@@ -1476,6 +1476,222 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /demos:
+    get:
+      operationId: listDemos
+      summary: Your uploaded demos
+      description: The demos with the state of their processing, the newest first.
+      tags: [demos]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The demos.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Demo"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createDemo
+      summary: Start the upload of a demo
+      description: |
+        Announces a CS2 demo of at most 600 MB. The file follows in parts, see
+        `addDemoPart`. An upload that pauses for more than a day is deleted.
+      tags: [demos]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DemoInput"
+      responses:
+        "201":
+          description: The upload can start.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Demo"
+        "400":
+          description: The file name is invalid (`invalid_input`) or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: You already have 3 demos that are uploaded or processed (`too_many_demos`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: The demo is too large (`too_large`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The file is too small for a demo (`unsupported_type`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /demos/{id}:
+    get:
+      operationId: getDemo
+      summary: A demo and the state of its processing
+      tags: [demos]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/DemoId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The demo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Demo"
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no demo with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteDemo
+      summary: Delete a demo
+      description: Possible in every state; it also cancels an upload.
+      tags: [demos]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/DemoId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "204":
+          description: The demo is gone.
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no demo with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /demos/{id}/parts:
+    put:
+      operationId: addDemoPart
+      summary: Upload the next part of a demo
+      description: |
+        The body is a part of the file, at most 8 MB. The parts have to arrive in order:
+        `offset` is the `received` of the demo. After a failure `getDemo` tells where to go
+        on. With the last part the demo waits for its processing. When the first part shows
+        that the file is not a CS2 demo, the demo is deleted.
+      tags: [demos]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/DemoId"
+        - name: offset
+          in: query
+          required: true
+          description: The position of the part in the file.
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: The part was stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Demo"
+        "400":
+          description: The part is empty or longer than the rest of the demo (`invalid_input`), or a parameter is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no demo with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The upload is complete or goes on at another offset (`wrong_offset`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: The part is too large (`too_large`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The file is not a CS2 demo (`unsupported_type`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     sessionCookie:
@@ -1512,6 +1728,14 @@ components:
       in: path
       required: true
       description: The id of the screenshot.
+      schema:
+        type: string
+        format: uuid
+    DemoId:
+      name: id
+      in: path
+      required: true
+      description: The id of the demo.
       schema:
         type: string
         format: uuid
@@ -1971,6 +2195,53 @@ components:
         code:
           type: string
         expiresAt:
+          type: string
+          format: date-time
+    DemoInput:
+      type: object
+      required: [fileName, size]
+      properties:
+        fileName:
+          type: string
+          description: 1 to 255 printable characters, only for display.
+          example: match730_mirage.dem
+        size:
+          type: integer
+          format: int64
+          description: The size of the file in bytes.
+    DemoStatus:
+      description: |
+        `uploading` until the last part has arrived, then `waiting`, `running` and at the
+        end `done` or `failed`.
+      type: string
+      enum: [uploading, waiting, running, done, failed]
+    DemoProblem:
+      description: |
+        Why a demo failed: the file ends too early (`incomplete`), is `damaged`, or
+        something went wrong on the server (`internal`).
+      type: string
+      enum: [incomplete, damaged, internal]
+    Demo:
+      type: object
+      required: [id, fileName, size, received, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+        size:
+          type: integer
+          format: int64
+        received:
+          type: integer
+          format: int64
+          description: The number of bytes that have arrived.
+        status:
+          $ref: "#/components/schemas/DemoStatus"
+        problem:
+          $ref: "#/components/schemas/DemoProblem"
+        createdAt:
           type: string
           format: date-time
     Status:
