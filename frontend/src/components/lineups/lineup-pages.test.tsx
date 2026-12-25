@@ -23,6 +23,11 @@ vi.mock("@/components/shares/share-link", () => ({
     </p>
   ),
 }));
+vi.mock("@/components/lineups/lineup-progress", () => ({
+  LineupProgress: ({ lineup }: { lineup: { title: string } }) => (
+    <span>progress of {lineup.title}</span>
+  ),
+}));
 vi.mock("./lineup-form", () => ({
   LineupForm: (props: {
     map: { name: string };
@@ -94,6 +99,7 @@ describe("LineupContent", () => {
       "href",
       "/lineups/7/edit",
     );
+    expect(screen.getByText("progress of Vent smoke")).toBeInTheDocument();
     expect(
       screen.getByText("share lineups 7 with token of lineups 7"),
     ).toBeInTheDocument();

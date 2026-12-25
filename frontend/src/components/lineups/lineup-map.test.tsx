@@ -1,8 +1,14 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { MapLayer } from "@/components/radar-map/radar-map";
 import type { Lineup } from "@/lib/lineups/schema";
+vi.mock("@/components/lineups/lineup-progress", () => ({
+  LineupProgress: ({ lineup }: { lineup: { title: string } }) => (
+    <span>progress of {lineup.title}</span>
+  ),
+}));
+
 import { LineupMap } from "./lineup-map";
 
 const layer: MapLayer = {
@@ -155,5 +161,15 @@ describe("LineupMap", () => {
     render(<LineupMap map={map} lineups={[]} filtered />);
 
     expect(screen.getByText(/match the filters/)).toBeInTheDocument();
+  });
+
+  it("shows the progress of the listed lineups", () => {
+    render(<LineupMap map={map} lineups={[window, short]} />);
+
+    const items = within(
+      screen.getByRole("region", { name: "Your lineups" }),
+    ).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("progress of Window");
+    expect(items[1]).toHaveTextContent("progress of Short");
   });
 });

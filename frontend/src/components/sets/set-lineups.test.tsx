@@ -10,6 +10,11 @@ vi.mock("@/lib/api/client", () => ({
   createApiClient: () => ({ PUT: put, DELETE: del }),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("@/components/lineups/lineup-progress", () => ({
+  LineupProgress: ({ lineup }: { lineup: { title: string } }) => (
+    <span>progress of {lineup.title}</span>
+  ),
+}));
 
 import { SetLineups } from "./set-lineups";
 
@@ -39,7 +44,7 @@ describe("the lineups of a set", () => {
     render(ui([c, a], [a, b, c]));
 
     const items = within(screen.getByRole("list")).getAllByRole("listitem");
-    expect(items[0]).toHaveTextContent("Lineup cNuke");
+    expect(items[0]).toHaveTextContent("Lineup cNukeprogress of Lineup c");
     expect(items[1]).toHaveTextContent("Lineup aMirage");
     expect(screen.getByRole("link", { name: "Lineup c" })).toHaveAttribute(
       "href",

@@ -881,6 +881,48 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /lineups/{id}/progress:
+    patch:
+      operationId: updateLineupProgress
+      summary: Change how far you are with a lineup
+      description: Only for your own lineups. A value that is left out stays as it is.
+      tags: [learning]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LineupId"
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LineupProgressChange"
+      responses:
+        "200":
+          description: The progress after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LineupProgress"
+        "400":
+          description: The status is unknown (`invalid_input`), or the id or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no lineup with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /lineups/{id}/share:
     get:
       operationId: getLineupShare
@@ -1585,6 +1627,10 @@ components:
         copiedFrom:
           type: string
           description: The username of the user whose shared lineup this is a copy of. Absent when it is not a copy.
+        progress:
+          description: How far you are with your own lineup. Absent in shared content.
+          allOf:
+            - $ref: "#/components/schemas/LineupProgress"
         createdAt:
           type: string
           format: date-time
@@ -1643,6 +1689,24 @@ components:
         token:
           type: string
           description: The secret part of the link. Absent when nothing is shared.
+    LearningStatus:
+      type: string
+      enum: [new, learning, known]
+    LineupProgress:
+      type: object
+      required: [status, favorite]
+      properties:
+        status:
+          $ref: "#/components/schemas/LearningStatus"
+        favorite:
+          type: boolean
+    LineupProgressChange:
+      type: object
+      properties:
+        status:
+          $ref: "#/components/schemas/LearningStatus"
+        favorite:
+          type: boolean
     LibraryEntry:
       type: object
       required: [id]

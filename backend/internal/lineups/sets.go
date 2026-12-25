@@ -99,7 +99,7 @@ func (s *Service) GetSet(ctx context.Context, owner, id uuid.UUID) (Set, []Lineu
 	for i, item := range items {
 		rows[i] = dbgen.ListLineupsRow(item)
 	}
-	lineups, err := s.complete(ctx, rows)
+	lineups, err := s.complete(ctx, owner, rows)
 	if err != nil {
 		return Set{}, nil, err
 	}

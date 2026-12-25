@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { FormError } from "@/components/auth/form-error";
 import { GrenadeIcon } from "@/components/lineups/grenade-symbol";
+import { LineupProgress } from "@/components/lineups/lineup-progress";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import {
@@ -118,6 +119,7 @@ export function SetLineups({ setId, lineups, library, maps }: SetLineupsProps) {
                 <p className="text-sm text-muted-foreground">
                   {maps.find((map) => map.slug === lineup.map)?.name}
                 </p>
+                <LineupProgress lineup={lineup} />
               </div>
               {/* Not disabled while busy, because that would take the focus away. */}
               <Button
