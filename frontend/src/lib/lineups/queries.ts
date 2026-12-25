@@ -7,11 +7,11 @@ import type { Lineup } from "./schema";
 const PAGE_SIZE = 200;
 
 /**
- * All lineups of the visitor on a map that match the filters, the newest first. The
- * map shows every one of them, so this reads all pages.
+ * All lineups of the visitor on a map, or on every map, that match the filters, the
+ * newest first. The callers show every one of them, so this reads all pages.
  */
 export async function getLineups(
-  map: string,
+  map: string | undefined,
   { types, side, tags, q }: LineupFilters,
   fetchImpl?: typeof fetch,
 ) {

@@ -69,6 +69,9 @@ type fakeLineups struct {
 
 	filter  lineups.Filter
 	mapSlug string
+
+	setInput lineups.SetInput
+	order    []uuid.UUID
 }
 
 func (f *fakeLineups) AddMedia(_ context.Context, owner, lineup uuid.UUID, data []byte) (lineups.Media, error) {
@@ -130,6 +133,14 @@ type endpoint struct {
 var lineupEndpoints = []endpoint{
 	{"list", http.MethodGet, "/lineups", ""},
 	{"list tags", http.MethodGet, "/tags", ""},
+	{"list sets", http.MethodGet, "/sets", ""},
+	{"create set", http.MethodPost, "/sets", setBody},
+	{"get set", http.MethodGet, setPath, ""},
+	{"update set", http.MethodPut, setPath, setBody},
+	{"delete set", http.MethodDelete, setPath, ""},
+	{"sort set", http.MethodPut, setPath + "/lineups", orderBody},
+	{"add to set", http.MethodPut, setLineupPath, ""},
+	{"remove from set", http.MethodDelete, setLineupPath, ""},
 	{"create", http.MethodPost, "/lineups", lineupBody},
 	{"get", http.MethodGet, lineupPath, ""},
 	{"update", http.MethodPut, lineupPath, lineupBody},

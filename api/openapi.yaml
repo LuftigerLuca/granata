@@ -362,6 +362,281 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /sets:
+    get:
+      operationId: listSets
+      summary: Your sets
+      description: The sets of the logged-in user, the newest first.
+      tags: [sets]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The sets of the user.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LineupSet"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createSet
+      summary: Create a set
+      tags: [sets]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LineupSetInput"
+      responses:
+        "201":
+          description: The empty set was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LineupSet"
+        "400":
+          description: The data does not meet the rules (`invalid_input`, the message says which), or an id or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /sets/{id}:
+    get:
+      operationId: getSet
+      summary: One of your sets with its lineups
+      description: Another user's set is answered like one that does not exist.
+      tags: [sets]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SetId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The set.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LineupSetDetails"
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no set with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      operationId: updateSet
+      summary: Change the name and the description of a set
+      description: Only the owner can do this. The lineups of the set stay as they are.
+      tags: [sets]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SetId"
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LineupSetInput"
+      responses:
+        "200":
+          description: The changed set.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LineupSet"
+        "400":
+          description: The data does not meet the rules (`invalid_input`, the message says which), or an id or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no set with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteSet
+      summary: Delete a set
+      description: Only the owner can do this. The lineups themselves stay.
+      tags: [sets]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SetId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "204":
+          description: The set is deleted.
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no set with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /sets/{id}/lineups:
+    put:
+      operationId: sortSet
+      summary: Sort the lineups of a set
+      description: Only the owner can do this. The order has to name every lineup of the set once.
+      tags: [sets]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SetId"
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LineupSetOrder"
+      responses:
+        "204":
+          description: The lineups are in the new order.
+        "400":
+          description: The data does not meet the rules (`invalid_input`, the message says which), or an id or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no set with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /sets/{id}/lineups/{lineupId}:
+    put:
+      operationId: addSetLineup
+      summary: Add a lineup to a set
+      description: Adds one of your lineups at the end. A lineup that is already in the set stays where it is.
+      tags: [sets]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SetId"
+        - $ref: "#/components/parameters/SetLineupId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "204":
+          description: The lineup is in the set.
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no set or no lineup with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The set already has 100 lineups (`too_many_lineups`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: removeSetLineup
+      summary: Take a lineup out of a set
+      description: Only the owner can do this. The lineup itself stays.
+      tags: [sets]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SetId"
+        - $ref: "#/components/parameters/SetLineupId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "204":
+          description: The lineup is not in the set anymore.
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no set with this id among yours, or the lineup is not in it (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /lineups/{id}:
     get:
       operationId: getLineup
@@ -621,6 +896,22 @@ components:
       schema:
         type: string
         format: uuid
+    SetId:
+      name: id
+      in: path
+      required: true
+      description: The id of the set.
+      schema:
+        type: string
+        format: uuid
+    SetLineupId:
+      name: lineupId
+      in: path
+      required: true
+      description: The id of the lineup.
+      schema:
+        type: string
+        format: uuid
     MediaId:
       name: mediaId
       in: path
@@ -864,6 +1155,58 @@ components:
         updatedAt:
           type: string
           format: date-time
+    LineupSetInput:
+      description: The data of a set, as sent to create or change one.
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: 1 to 120 characters after trimming.
+          example: Mirage A execute
+        description:
+          type: string
+          description: At most 4000 characters.
+    LineupSet:
+      description: A named collection of lineups.
+      type: object
+      required: [id, name, description, lineupCount, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        lineupCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    LineupSetDetails:
+      type: object
+      required: [set, lineups]
+      properties:
+        set:
+          $ref: "#/components/schemas/LineupSet"
+        lineups:
+          type: array
+          description: The lineups in the order of the set.
+          items:
+            $ref: "#/components/schemas/Lineup"
+    LineupSetOrder:
+      type: object
+      required: [lineupIds]
+      properties:
+        lineupIds:
+          type: array
+          items:
+            type: string
+            format: uuid
     LineupPage:
       type: object
       required: [items, hasMore]
