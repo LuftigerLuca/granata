@@ -226,6 +226,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lineups/{id}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a screenshot to a lineup
+         * @description The body is the image file itself: PNG, JPEG or WebP, at most 10 MB and 40
+         *     megapixels. It is stored as WebP with 1920 x 1080 pixels; an image with
+         *     another aspect ratio gets black bars. A lineup has at most 5 screenshots.
+         */
+        post: operations["addLineupMedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lineups/{id}/media/{mediaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The image file of a screenshot
+         * @description Only the owner of the lineup can read it.
+         */
+        get: operations["getLineupMedia"];
+        put?: never;
+        post?: never;
+        /** Delete a screenshot */
+        delete: operations["deleteLineupMedia"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -356,6 +399,11 @@ export interface components {
             /** @description At most 10. Names are lowercased, trimmed and deduplicated; 1 to 32 characters of letters, digits, spaces, hyphens and underscores. */
             tags?: string[];
         };
+        /** @description A screenshot. The file is at `/lineups/{id}/media/{mediaId}`. */
+        LineupMedia: {
+            /** Format: uuid */
+            id: string;
+        };
         Lineup: {
             /** Format: uuid */
             id: string;
@@ -376,6 +424,8 @@ export interface components {
             yaw: number;
             /** @description Normalized and sorted. */
             tags: string[];
+            /** @description The screenshots in display order. */
+            media: components["schemas"]["LineupMedia"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -430,6 +480,8 @@ export interface components {
     parameters: {
         /** @description The id of the lineup. */
         LineupId: string;
+        /** @description The id of the screenshot. */
+        MediaId: string;
         /**
          * @description The session token. Optional in the contract so that a missing cookie is
          *     answered with the `unauthenticated` error instead of a request error.
@@ -1003,6 +1055,209 @@ export interface operations {
                 };
             };
             /** @description There is no lineup with this id among yours (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addLineupMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the lineup. */
+                id: components["parameters"]["LineupId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody: {
+            content: {
+                "image/*": string;
+            };
+        };
+        responses: {
+            /** @description The screenshot was added after the existing ones. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineupMedia"];
+                };
+            };
+            /** @description The file is damaged (`invalid_image`) or the id is not a UUID (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no lineup with this id among yours (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The lineup already has 5 screenshots (`media_limit`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The file or the image is too large (`too_large`). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The file is not a PNG, JPEG or WebP image (`unsupported_type`). */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLineupMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the lineup. */
+                id: components["parameters"]["LineupId"];
+                /** @description The id of the screenshot. */
+                mediaId: components["parameters"]["MediaId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image, 1920 x 1080 pixels. */
+            200: {
+                headers: {
+                    /** @description Only the browser of the user may keep the image. */
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+            /** @description An id is not a UUID (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no such screenshot among yours (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteLineupMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the lineup. */
+                id: components["parameters"]["LineupId"];
+                /** @description The id of the screenshot. */
+                mediaId: components["parameters"]["MediaId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The screenshot is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An id is not a UUID (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no such screenshot among yours (`not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;

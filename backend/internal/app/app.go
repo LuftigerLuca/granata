@@ -15,9 +15,11 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
 	"github.com/LuftigerLuca/granata/backend/internal/config"
 	"github.com/LuftigerLuca/granata/backend/internal/db"
+	"github.com/LuftigerLuca/granata/backend/internal/imaging"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
+	"github.com/LuftigerLuca/granata/backend/internal/storage"
 )
 
 // Execute runs the command given on the command line: no argument starts the
@@ -41,13 +43,19 @@ func Run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 	}
 	defer pool.Close()
 
+	files, err := storage.Open(cfg.MediaDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = files.Close() }()
+
 	ln, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
 		return err
 	}
 
 	log.Info("listening", "addr", ln.Addr().String())
-	handler := server.New(pool, auth.NewService(pool), maps.NewService(pool), lineups.NewService(pool), server.Options{CookieSecure: cfg.CookieSecure})
+	handler := server.New(pool, auth.NewService(pool), maps.NewService(pool), lineups.NewService(pool, files, imaging.Normalize), server.Options{CookieSecure: cfg.CookieSecure})
 	return server.Serve(ctx, ln, handler)
 }
 

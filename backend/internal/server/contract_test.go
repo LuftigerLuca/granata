@@ -15,6 +15,7 @@ import (
 	"github.com/getkin/kin-openapi/routers/legacy"
 
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
+	"github.com/LuftigerLuca/granata/backend/internal/imaging"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
@@ -45,6 +46,8 @@ func TestResponsesMatchTheContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	openapi3filter.RegisterBodyDecoder("image/webp", openapi3filter.FileBodyDecoder)
 
 	boom := errors.New("down")
 	tests := []struct {
@@ -95,6 +98,21 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		{name: "delete a lineup with a malformed id", method: "DELETE", path: "/lineups/not-a-uuid", session: true, want: 400},
 		{name: "delete a lineup without session", method: "DELETE", path: lineupPath, want: 401},
 		{name: "delete an unknown lineup", method: "DELETE", path: lineupPath, session: true, lineups: fakeLineups{err: lineups.ErrNotFound}, want: 404},
+		{name: "add a screenshot", method: "POST", path: lineupPath + "/media", body: "image", session: true, want: 201},
+		{name: "add a damaged screenshot", method: "POST", path: lineupPath + "/media", body: "image", session: true, lineups: fakeLineups{err: imaging.ErrDamaged}, want: 400},
+		{name: "add a screenshot without session", method: "POST", path: lineupPath + "/media", body: "image", want: 401},
+		{name: "add a screenshot to an unknown lineup", method: "POST", path: lineupPath + "/media", body: "image", session: true, lineups: fakeLineups{err: lineups.ErrNotFound}, want: 404},
+		{name: "add one screenshot too many", method: "POST", path: lineupPath + "/media", body: "image", session: true, lineups: fakeLineups{err: lineups.ErrMediaLimit}, want: 409},
+		{name: "add a huge screenshot", method: "POST", path: lineupPath + "/media", body: "image", session: true, lineups: fakeLineups{err: imaging.ErrTooLarge}, want: 413},
+		{name: "add something else", method: "POST", path: lineupPath + "/media", body: "image", session: true, lineups: fakeLineups{err: imaging.ErrUnsupportedType}, want: 415},
+		{name: "read a screenshot", method: "GET", path: mediaPath, session: true, want: 200},
+		{name: "read a screenshot with a malformed id", method: "GET", path: lineupPath + "/media" + "/not-a-uuid", session: true, want: 400},
+		{name: "read a screenshot without session", method: "GET", path: mediaPath, want: 401},
+		{name: "read an unknown screenshot", method: "GET", path: mediaPath, session: true, lineups: fakeLineups{err: lineups.ErrNotFound}, want: 404},
+		{name: "delete a screenshot", method: "DELETE", path: mediaPath, session: true, want: 204},
+		{name: "delete a screenshot with a malformed id", method: "DELETE", path: lineupPath + "/media" + "/not-a-uuid", session: true, want: 400},
+		{name: "delete a screenshot without session", method: "DELETE", path: mediaPath, want: 401},
+		{name: "delete an unknown screenshot", method: "DELETE", path: mediaPath, session: true, lineups: fakeLineups{err: lineups.ErrNotFound}, want: 404},
 	}
 
 	covered := map[string]bool{}

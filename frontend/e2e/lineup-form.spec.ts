@@ -47,8 +47,9 @@ test("a user creates a lineup on the map and edits it", async ({ page }) => {
   await page.getByRole("textbox", { name: "Tags" }).fill("Mid, retake");
   await page.getByRole("button", { name: "Create lineup" }).click();
 
-  // Back on the map, the lineup is listed and can be opened again.
-  await expect(page).toHaveURL(/\/maps\/mirage$/);
+  // The lineup continues on its own page, and the map lists it.
+  await expect(page).toHaveURL(/\/lineups\/[0-9a-f-]+\/edit$/);
+  await page.goto("/maps/mirage");
   await page.getByRole("link", { name: "Window smoke" }).click();
   const title = page.getByRole("textbox", { name: "Title" });
   await expect(title).toHaveValue("Window smoke");

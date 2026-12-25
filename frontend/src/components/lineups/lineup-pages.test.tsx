@@ -1,10 +1,16 @@
 import { render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getLineups = vi.fn();
 vi.mock("@/lib/lineups/queries", () => ({
   getLineups: () => getLineups(),
-  getLineup: async (id: string) => ({ id, map: "nuke", title: "Vent smoke" }),
+  getLineup: async (id: string) => ({
+    id,
+    map: "nuke",
+    title: "Vent smoke",
+    media: [{ id: "m1" }],
+  }),
 }));
 vi.mock("@/lib/maps", () => ({
   getMap: async (slug: string) => ({ slug, name: `Map ${slug}`, layers: [] }),
@@ -13,9 +19,20 @@ vi.mock("./lineup-form", () => ({
   LineupForm: (props: {
     map: { name: string };
     lineup?: { title: string };
+    children?: ReactNode;
   }) => (
+    <>
+      <p>
+        form for {props.lineup?.title ?? "nothing"} on {props.map.name}
+      </p>
+      {props.children}
+    </>
+  ),
+}));
+vi.mock("./lineup-media", () => ({
+  LineupMedia: (props: { lineupId: string; media: unknown[] }) => (
     <p>
-      form for {props.lineup?.title ?? "nothing"} on {props.map.name}
+      {props.media.length} screenshot of {props.lineupId}
     </p>
   ),
 }));
@@ -50,6 +67,7 @@ describe("EditLineupContent", () => {
     expect(
       screen.getByText("form for Vent smoke on Map nuke"),
     ).toBeInTheDocument();
+    expect(screen.getByText("1 screenshot of 7")).toBeInTheDocument();
   });
 });
 

@@ -20,7 +20,7 @@ UPDATE lineups SET
 WHERE id = $1 AND owner_id = $2
 RETURNING id;
 
--- name: DeleteLineup :execrows
+-- name: DeleteLineup :exec
 DELETE FROM lineups WHERE id = $1 AND owner_id = $2;
 
 -- name: GetLineup :one
@@ -58,3 +58,36 @@ FROM lineup_tags lt
 JOIN tags t ON t.id = lt.tag_id
 WHERE lt.lineup_id = ANY($1::uuid[])
 ORDER BY t.name;
+
+-- Serializes changes to the media of a lineup; for anybody but the owner no row matches.
+-- name: LockLineup :one
+SELECT id FROM lineups WHERE id = $1 AND owner_id = $2 FOR UPDATE;
+
+-- name: CountMedia :one
+SELECT count(*) FROM lineup_media WHERE lineup_id = $1;
+
+-- The new image comes after the existing ones.
+-- name: CreateImage :one
+INSERT INTO lineup_media (lineup_id, kind, storage_path, position)
+SELECT @lineup_id::uuid, 'image', @storage_path::text, coalesce(max(m.position), 0) + 1
+FROM lineup_media m WHERE m.lineup_id = @lineup_id::uuid
+RETURNING id;
+
+-- name: GetMediaPath :one
+SELECT m.storage_path
+FROM lineup_media m
+JOIN lineups l ON l.id = m.lineup_id
+WHERE m.id = @media_id AND l.id = @lineup_id AND l.owner_id = @owner_id;
+
+-- name: ListMediaPaths :many
+SELECT storage_path FROM lineup_media WHERE lineup_id = $1;
+
+-- name: ListMediaOfLineups :many
+SELECT id, lineup_id FROM lineup_media
+WHERE lineup_id = ANY($1::uuid[])
+ORDER BY position;
+
+-- name: DeleteMedia :one
+DELETE FROM lineup_media m USING lineups l
+WHERE m.id = @media_id AND l.id = @lineup_id AND l.owner_id = @owner_id AND l.id = m.lineup_id
+RETURNING m.storage_path;

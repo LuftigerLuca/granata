@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -79,19 +80,26 @@ type Lineup struct {
 	ID      uuid.UUID
 	OwnerID uuid.UUID
 	Input
+	// Media are the screenshots in display order.
+	Media     []Media
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
 
-// Service stores lineups in the database.
+// Service stores lineups in the database and their images in files.
 type Service struct {
-	db DB
-	q  *dbgen.Queries
+	db    DB
+	q     *dbgen.Queries
+	files Files
+
+	normalizing sync.Mutex
+	normalize   func(data []byte) ([]byte, error)
 }
 
-// NewService returns a Service on top of db.
-func NewService(db DB) *Service {
-	return &Service{db: db, q: dbgen.New(db)}
+// NewService returns a Service on top of db and files. normalize brings an uploaded
+// image into the stored format (imaging.Normalize).
+func NewService(db DB, files Files, normalize func(data []byte) ([]byte, error)) *Service {
+	return &Service{db: db, q: dbgen.New(db), files: files, normalize: normalize}
 }
 
 // Create stores a new lineup of the owner.
@@ -100,7 +108,7 @@ func (s *Service) Create(ctx context.Context, owner uuid.UUID, in Input) (Lineup
 	if err != nil {
 		return Lineup{}, err
 	}
-	return s.inTx(ctx, func(q *dbgen.Queries) (Lineup, error) {
+	return inTx(ctx, s, func(q *dbgen.Queries) (Lineup, error) {
 		ids, err := resolve(ctx, q, in)
 		if err != nil {
 			return Lineup{}, err
@@ -126,7 +134,7 @@ func (s *Service) Update(ctx context.Context, owner, id uuid.UUID, in Input) (Li
 	if err != nil {
 		return Lineup{}, err
 	}
-	return s.inTx(ctx, func(q *dbgen.Queries) (Lineup, error) {
+	return inTx(ctx, s, func(q *dbgen.Queries) (Lineup, error) {
 		ids, err := resolve(ctx, q, in)
 		if err != nil {
 			return Lineup{}, err
@@ -163,7 +171,11 @@ func (s *Service) Get(ctx context.Context, owner, id uuid.UUID) (Lineup, error) 
 	if err != nil {
 		return Lineup{}, fmt.Errorf("list tags: %w", err)
 	}
-	return toLineup(row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tagNames(tags)), nil
+	media, err := mediaOf(ctx, s.q, []uuid.UUID{id})
+	if err != nil {
+		return Lineup{}, err
+	}
+	return toLineup(row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tagNames(tags), media[id]), nil
 }
 
 // List returns the lineups of the owner, the newest first.
@@ -180,6 +192,10 @@ func (s *Service) List(ctx context.Context, owner uuid.UUID) ([]Lineup, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list tags: %w", err)
 	}
+	media, err := mediaOf(ctx, s.q, ids)
+	if err != nil {
+		return nil, err
+	}
 
 	byLineup := make(map[uuid.UUID][]string)
 	for _, t := range tags {
@@ -187,39 +203,50 @@ func (s *Service) List(ctx context.Context, owner uuid.UUID) ([]Lineup, error) {
 	}
 	lineups := make([]Lineup, len(rows))
 	for i, row := range rows {
-		lineups[i] = toLineup(row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, byLineup[row.Lineup.ID])
+		lineups[i] = toLineup(row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, byLineup[row.Lineup.ID], media[row.Lineup.ID])
 	}
 	return lineups, nil
 }
 
-// Delete removes a lineup of the owner.
+// Delete removes a lineup of the owner and its images.
 func (s *Service) Delete(ctx context.Context, owner, id uuid.UUID) error {
-	deleted, err := s.q.DeleteLineup(ctx, dbgen.DeleteLineupParams{ID: id, OwnerID: owner})
+	names, err := inTx(ctx, s, func(q *dbgen.Queries) ([]string, error) {
+		if err := lock(ctx, q, owner, id); err != nil {
+			return nil, err
+		}
+		names, err := q.ListMediaPaths(ctx, id)
+		if err != nil {
+			return nil, fmt.Errorf("list media: %w", err)
+		}
+		if err := q.DeleteLineup(ctx, dbgen.DeleteLineupParams{ID: id, OwnerID: owner}); err != nil {
+			return nil, fmt.Errorf("delete lineup: %w", err)
+		}
+		return names, nil
+	})
 	if err != nil {
-		return fmt.Errorf("delete lineup: %w", err)
+		return err
 	}
-	if deleted == 0 {
-		return ErrNotFound
-	}
+	s.removeFiles(ctx, names...)
 	return nil
 }
 
 // inTx runs fn in a transaction and commits it if fn succeeds.
-func (s *Service) inTx(ctx context.Context, fn func(q *dbgen.Queries) (Lineup, error)) (Lineup, error) {
+func inTx[T any](ctx context.Context, s *Service, fn func(q *dbgen.Queries) (T, error)) (T, error) {
+	var none T
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
-		return Lineup{}, fmt.Errorf("begin: %w", err)
+		return none, fmt.Errorf("begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	lineup, err := fn(s.q.WithTx(tx))
+	result, err := fn(s.q.WithTx(tx))
 	if err != nil {
-		return Lineup{}, err
+		return none, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return Lineup{}, fmt.Errorf("commit: %w", err)
+		return none, fmt.Errorf("commit: %w", err)
 	}
-	return lineup, nil
+	return result, nil
 }
 
 type resolved struct {
@@ -277,10 +304,14 @@ func finish(ctx context.Context, q *dbgen.Queries, owner, id uuid.UUID, tags []s
 	if err != nil {
 		return Lineup{}, fmt.Errorf("read lineup: %w", err)
 	}
-	return toLineup(row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tags), nil
+	media, err := mediaOf(ctx, q, []uuid.UUID{id})
+	if err != nil {
+		return Lineup{}, err
+	}
+	return toLineup(row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tags, media[id]), nil
 }
 
-func toLineup(l dbgen.Lineup, mapSlug, throwLayer, targetLayer string, tags []string) Lineup {
+func toLineup(l dbgen.Lineup, mapSlug, throwLayer, targetLayer string, tags []string, media []Media) Lineup {
 	if tags == nil {
 		tags = []string{}
 	}
@@ -296,6 +327,7 @@ func toLineup(l dbgen.Lineup, mapSlug, throwLayer, targetLayer string, tags []st
 			Pitch:  l.Pitch, Yaw: l.Yaw,
 			Tags: tags,
 		},
+		Media:     media,
 		CreatedAt: l.CreatedAt.Time,
 		UpdatedAt: l.UpdatedAt.Time,
 	}

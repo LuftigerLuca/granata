@@ -43,7 +43,7 @@ func fixture(t *testing.T) (*lineups.Service, *pgxpool.Pool) {
 			t.Fatal(err)
 		}
 	}
-	return lineups.NewService(pool), pool
+	return newService(pool, newFakeFiles()), pool
 }
 
 // valid is a lineup on Nuke that throws from the upper to the lower level.
@@ -394,18 +394,32 @@ func TestValidation(t *testing.T) {
 func TestADatabaseFailureIsReported(t *testing.T) {
 	_, pool := fixture(t)
 	ctx := context.Background()
-	seed := lineups.NewService(pool)
+	seed := newService(pool, newFakeFiles())
 	existing := mustCreate(t, seed, alice, valid())
 	in := valid()
 
 	sweep := func(name string, op func(*lineups.Service) error) {
 		t.Run(name, func(t *testing.T) {
-			testutil.SweepDBFaults(t, pool, func(db *testutil.FaultDB) error { return op(lineups.NewService(db)) })
+			testutil.SweepDBFaults(t, pool, func(db *testutil.FaultDB) error { return op(newService(db, newFakeFiles())) })
 		})
 	}
 	sweep("create", func(s *lineups.Service) error { _, err := s.Create(ctx, alice, in); return err })
 	sweep("update", func(s *lineups.Service) error { _, err := s.Update(ctx, alice, existing.ID, in); return err })
 	sweep("get", func(s *lineups.Service) error { _, err := s.Get(ctx, alice, existing.ID); return err })
 	sweep("list", func(s *lineups.Service) error { _, err := s.List(ctx, alice); return err })
+	sweep("add media", func(s *lineups.Service) error { _, err := s.AddMedia(ctx, alice, existing.ID, picture); return err })
+	media, err := seed.AddMedia(ctx, alice, existing.ID, picture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sweep("read media", func(s *lineups.Service) error {
+		// The services of the sweep start without files, so finding the row is the end.
+		_, err := s.ReadMedia(ctx, alice, existing.ID, media.ID)
+		if errors.Is(err, errNoFile) {
+			return nil
+		}
+		return err
+	})
+	sweep("delete media", func(s *lineups.Service) error { return s.DeleteMedia(ctx, alice, existing.ID, media.ID) })
 	sweep("delete", func(s *lineups.Service) error { return s.Delete(ctx, alice, existing.ID) })
 }

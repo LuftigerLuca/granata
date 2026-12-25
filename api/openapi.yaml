@@ -398,6 +398,142 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /lineups/{id}/media:
+    post:
+      operationId: addLineupMedia
+      summary: Add a screenshot to a lineup
+      description: |
+        The body is the image file itself: PNG, JPEG or WebP, at most 10 MB and 40
+        megapixels. It is stored as WebP with 1920 x 1080 pixels; an image with
+        another aspect ratio gets black bars. A lineup has at most 5 screenshots.
+      tags: [lineups]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LineupId"
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          # One wildcard: oapi-codegen cannot generate several binary types.
+          image/*:
+            schema: { type: string, format: binary }
+      responses:
+        "201":
+          description: The screenshot was added after the existing ones.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LineupMedia"
+        "400":
+          description: The file is damaged (`invalid_image`) or the id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no lineup with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The lineup already has 5 screenshots (`media_limit`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: The file or the image is too large (`too_large`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: The file is not a PNG, JPEG or WebP image (`unsupported_type`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /lineups/{id}/media/{mediaId}:
+    get:
+      operationId: getLineupMedia
+      summary: The image file of a screenshot
+      description: Only the owner of the lineup can read it.
+      tags: [lineups]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LineupId"
+        - $ref: "#/components/parameters/MediaId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The image, 1920 x 1080 pixels.
+          headers:
+            Cache-Control:
+              description: Only the browser of the user may keep the image.
+              required: true
+              schema:
+                type: string
+          content:
+            image/webp:
+              schema: { type: string, format: binary }
+        "400":
+          description: An id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no such screenshot among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteLineupMedia
+      summary: Delete a screenshot
+      tags: [lineups]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LineupId"
+        - $ref: "#/components/parameters/MediaId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "204":
+          description: The screenshot is deleted.
+        "400":
+          description: An id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no such screenshot among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     sessionCookie:
@@ -410,6 +546,14 @@ components:
       in: path
       required: true
       description: The id of the lineup.
+      schema:
+        type: string
+        format: uuid
+    MediaId:
+      name: mediaId
+      in: path
+      required: true
+      description: The id of the screenshot.
       schema:
         type: string
         format: uuid
@@ -583,9 +727,17 @@ components:
           maxItems: 10
           items:
             type: string
+    LineupMedia:
+      description: A screenshot. The file is at `/lineups/{id}/media/{mediaId}`.
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+          format: uuid
     Lineup:
       type: object
-      required: [id, map, throwLayer, targetLayer, title, description, grenadeType, side, technique, strength, throw, target, pitch, yaw, tags, createdAt, updatedAt]
+      required: [id, map, throwLayer, targetLayer, title, description, grenadeType, side, technique, strength, throw, target, pitch, yaw, tags, media, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -623,6 +775,11 @@ components:
           description: Normalized and sorted.
           items:
             type: string
+        media:
+          type: array
+          description: The screenshots in display order.
+          items:
+            $ref: "#/components/schemas/LineupMedia"
         createdAt:
           type: string
           format: date-time

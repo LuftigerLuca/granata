@@ -35,6 +35,7 @@ const stored: Lineup = {
   pitch: -12.5,
   yaw: 90,
   tags: ["b-site", "retake"],
+  media: [],
   createdAt: "2026-12-25T00:00:00Z",
   updatedAt: "2026-12-25T00:00:00Z",
 };

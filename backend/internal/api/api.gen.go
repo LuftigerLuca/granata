@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -160,8 +161,11 @@ type Lineup struct {
 	GrenadeType GrenadeType        `json:"grenadeType"`
 	Id          openapi_types.UUID `json:"id"`
 	Map         string             `json:"map"`
-	Pitch       float64            `json:"pitch"`
-	Side        TeamSide           `json:"side"`
+
+	// Media The screenshots in display order.
+	Media []LineupMedia `json:"media"`
+	Pitch float64       `json:"pitch"`
+	Side  TeamSide      `json:"side"`
 
 	// Strength Which mouse buttons throw it. A left click throws fully, a right click short, both medium.
 	Strength ThrowStrength `json:"strength"`
@@ -237,6 +241,11 @@ type LineupInput struct {
 
 	// Yaw View angle left and right in degrees, -180 to 180.
 	Yaw float64 `json:"yaw"`
+}
+
+// LineupMedia A screenshot. The file is at `/lineups/{id}/media/{mediaId}`.
+type LineupMedia struct {
+	Id openapi_types.UUID `json:"id"`
 }
 
 // LoginRequest defines model for LoginRequest.
@@ -347,6 +356,9 @@ type User struct {
 // LineupId defines model for LineupId.
 type LineupId = openapi_types.UUID
 
+// MediaId defines model for MediaId.
+type MediaId = openapi_types.UUID
+
 // SessionCookie defines model for SessionCookie.
 type SessionCookie = string
 
@@ -401,6 +413,27 @@ type GetLineupParams struct {
 
 // UpdateLineupParams defines parameters for UpdateLineup.
 type UpdateLineupParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// AddLineupMediaParams defines parameters for AddLineupMedia.
+type AddLineupMediaParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// DeleteLineupMediaParams defines parameters for DeleteLineupMedia.
+type DeleteLineupMediaParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// GetLineupMediaParams defines parameters for GetLineupMedia.
+type GetLineupMediaParams struct {
 	// GranataSession The session token. Optional in the contract so that a missing cookie is
 	// answered with the `unauthenticated` error instead of a request error.
 	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
@@ -467,6 +500,15 @@ type ServerInterface interface {
 	// UpdateLineup Replace a lineup
 	// (PUT /lineups/{id})
 	UpdateLineup(w http.ResponseWriter, r *http.Request, id LineupId, params UpdateLineupParams)
+	// AddLineupMedia Add a screenshot to a lineup
+	// (POST /lineups/{id}/media)
+	AddLineupMedia(w http.ResponseWriter, r *http.Request, id LineupId, params AddLineupMediaParams)
+	// DeleteLineupMedia Delete a screenshot
+	// (DELETE /lineups/{id}/media/{mediaId})
+	DeleteLineupMedia(w http.ResponseWriter, r *http.Request, id LineupId, mediaId MediaId, params DeleteLineupMediaParams)
+	// GetLineupMedia The image file of a screenshot
+	// (GET /lineups/{id}/media/{mediaId})
+	GetLineupMedia(w http.ResponseWriter, r *http.Request, id LineupId, mediaId MediaId, params GetLineupMediaParams)
 	// ListMaps The map pool
 	// (GET /maps)
 	ListMaps(w http.ResponseWriter, r *http.Request, params ListMapsParams)
@@ -836,6 +878,156 @@ func (siw *ServerInterfaceWrapper) UpdateLineup(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// AddLineupMedia operation middleware
+func (siw *ServerInterfaceWrapper) AddLineupMedia(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id LineupId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AddLineupMediaParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddLineupMedia(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteLineupMedia operation middleware
+func (siw *ServerInterfaceWrapper) DeleteLineupMedia(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id LineupId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "mediaId" -------------
+	var mediaId MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaId", r.PathValue("mediaId"), &mediaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteLineupMediaParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteLineupMedia(w, r, id, mediaId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLineupMedia operation middleware
+func (siw *ServerInterfaceWrapper) GetLineupMedia(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id LineupId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "mediaId" -------------
+	var mediaId MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaId", r.PathValue("mediaId"), &mediaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetLineupMediaParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLineupMedia(w, r, id, mediaId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMaps operation middleware
 func (siw *ServerInterfaceWrapper) ListMaps(w http.ResponseWriter, r *http.Request) {
 
@@ -1063,6 +1255,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/lineups/{id}", wrapper.DeleteLineup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lineups/{id}", wrapper.GetLineup)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/lineups/{id}", wrapper.UpdateLineup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/lineups/{id}/media", wrapper.AddLineupMedia)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/lineups/{id}/media/{mediaId}", wrapper.DeleteLineupMedia)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lineups/{id}/media/{mediaId}", wrapper.GetLineupMedia)
 
 	return m
 }
@@ -1599,6 +1794,259 @@ func (response UpdateLineup404JSONResponse) VisitUpdateLineupResponse(w http.Res
 	return err
 }
 
+type AddLineupMediaRequestObject struct {
+	Id          LineupId `json:"id"`
+	Params      AddLineupMediaParams
+	ContentType string
+	Body        io.Reader
+}
+
+type AddLineupMediaResponseObject interface {
+	VisitAddLineupMediaResponse(w http.ResponseWriter) error
+}
+
+type AddLineupMedia201JSONResponse LineupMedia
+
+func (response AddLineupMedia201JSONResponse) VisitAddLineupMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddLineupMedia400JSONResponse Error
+
+func (response AddLineupMedia400JSONResponse) VisitAddLineupMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddLineupMedia401JSONResponse Error
+
+func (response AddLineupMedia401JSONResponse) VisitAddLineupMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddLineupMedia404JSONResponse Error
+
+func (response AddLineupMedia404JSONResponse) VisitAddLineupMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddLineupMedia409JSONResponse Error
+
+func (response AddLineupMedia409JSONResponse) VisitAddLineupMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddLineupMedia413JSONResponse Error
+
+func (response AddLineupMedia413JSONResponse) VisitAddLineupMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddLineupMedia415JSONResponse Error
+
+func (response AddLineupMedia415JSONResponse) VisitAddLineupMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLineupMediaRequestObject struct {
+	Id      LineupId `json:"id"`
+	MediaId MediaId  `json:"mediaId"`
+	Params  DeleteLineupMediaParams
+}
+
+type DeleteLineupMediaResponseObject interface {
+	VisitDeleteLineupMediaResponse(w http.ResponseWriter) error
+}
+
+type DeleteLineupMedia204Response struct {
+}
+
+func (response DeleteLineupMedia204Response) VisitDeleteLineupMediaResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteLineupMedia400JSONResponse Error
+
+func (response DeleteLineupMedia400JSONResponse) VisitDeleteLineupMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLineupMedia401JSONResponse Error
+
+func (response DeleteLineupMedia401JSONResponse) VisitDeleteLineupMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLineupMedia404JSONResponse Error
+
+func (response DeleteLineupMedia404JSONResponse) VisitDeleteLineupMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLineupMediaRequestObject struct {
+	Id      LineupId `json:"id"`
+	MediaId MediaId  `json:"mediaId"`
+	Params  GetLineupMediaParams
+}
+
+type GetLineupMediaResponseObject interface {
+	VisitGetLineupMediaResponse(w http.ResponseWriter) error
+}
+
+type GetLineupMedia200ResponseHeaders struct {
+	CacheControl string
+}
+
+type GetLineupMedia200ImagewebpResponse struct {
+	Body          io.Reader
+	Headers       GetLineupMedia200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetLineupMedia200ImagewebpResponse) VisitGetLineupMediaResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "image/webp")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Cache-Control: %w", err)
+		}
+		w.Header().Set("Cache-Control", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetLineupMedia400JSONResponse Error
+
+func (response GetLineupMedia400JSONResponse) VisitGetLineupMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLineupMedia401JSONResponse Error
+
+func (response GetLineupMedia401JSONResponse) VisitGetLineupMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLineupMedia404JSONResponse Error
+
+func (response GetLineupMedia404JSONResponse) VisitGetLineupMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMapsRequestObject struct {
 	Params ListMapsParams
 }
@@ -1756,6 +2204,15 @@ type StrictServerInterface interface {
 	// UpdateLineup Replace a lineup
 	// (PUT /lineups/{id})
 	UpdateLineup(ctx context.Context, request UpdateLineupRequestObject) (UpdateLineupResponseObject, error)
+	// AddLineupMedia Add a screenshot to a lineup
+	// (POST /lineups/{id}/media)
+	AddLineupMedia(ctx context.Context, request AddLineupMediaRequestObject) (AddLineupMediaResponseObject, error)
+	// DeleteLineupMedia Delete a screenshot
+	// (DELETE /lineups/{id}/media/{mediaId})
+	DeleteLineupMedia(ctx context.Context, request DeleteLineupMediaRequestObject) (DeleteLineupMediaResponseObject, error)
+	// GetLineupMedia The image file of a screenshot
+	// (GET /lineups/{id}/media/{mediaId})
+	GetLineupMedia(ctx context.Context, request GetLineupMediaRequestObject) (GetLineupMediaResponseObject, error)
 	// ListMaps The map pool
 	// (GET /maps)
 	ListMaps(ctx context.Context, request ListMapsRequestObject) (ListMapsResponseObject, error)
@@ -2113,6 +2570,92 @@ func (sh *strictHandler) UpdateLineup(w http.ResponseWriter, r *http.Request, id
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateLineupResponseObject); ok {
 		if err := validResponse.VisitUpdateLineupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddLineupMedia operation middleware
+func (sh *strictHandler) AddLineupMedia(w http.ResponseWriter, r *http.Request, id LineupId, params AddLineupMediaParams) {
+	var request AddLineupMediaRequestObject
+
+	request.Id = id
+	request.Params = params
+	request.ContentType = r.Header.Get("Content-Type")
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddLineupMedia(ctx, request.(AddLineupMediaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddLineupMedia")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddLineupMediaResponseObject); ok {
+		if err := validResponse.VisitAddLineupMediaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteLineupMedia operation middleware
+func (sh *strictHandler) DeleteLineupMedia(w http.ResponseWriter, r *http.Request, id LineupId, mediaId MediaId, params DeleteLineupMediaParams) {
+	var request DeleteLineupMediaRequestObject
+
+	request.Id = id
+	request.MediaId = mediaId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteLineupMedia(ctx, request.(DeleteLineupMediaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteLineupMedia")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteLineupMediaResponseObject); ok {
+		if err := validResponse.VisitDeleteLineupMediaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetLineupMedia operation middleware
+func (sh *strictHandler) GetLineupMedia(w http.ResponseWriter, r *http.Request, id LineupId, mediaId MediaId, params GetLineupMediaParams) {
+	var request GetLineupMediaRequestObject
+
+	request.Id = id
+	request.MediaId = mediaId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetLineupMedia(ctx, request.(GetLineupMediaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLineupMedia")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLineupMediaResponseObject); ok {
+		if err := validResponse.VisitGetLineupMediaResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

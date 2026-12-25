@@ -58,6 +58,9 @@ const credentials = `{"username":"alice","password":"a perfectly fine password",
 func send(h http.Handler, method, path, body string, withSession bool) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
+	if strings.HasSuffix(path, "/media") { // the upload is the only operation that takes no JSON
+		req.Header.Set("Content-Type", "image/png")
+	}
 	if withSession {
 		req.AddCookie(&http.Cookie{Name: "granata_session", Value: "session-token"}) //nolint:gosec // a request cookie carries no attributes
 	}

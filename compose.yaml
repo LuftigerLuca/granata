@@ -20,6 +20,8 @@ services:
       ADDR: ":8080"
       # The local stack runs over plain HTTP, so the session cookie cannot be Secure.
       COOKIE_SECURE: "false"
+    volumes:
+      - media-data:/var/lib/granata/media
     ports:
       - "8080:8080"
     depends_on:
@@ -53,3 +55,4 @@ services:
 
 volumes:
   db-data:
+  media-data:

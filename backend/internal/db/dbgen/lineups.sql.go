@@ -35,6 +35,37 @@ func (q *Queries) ClearLineupTags(ctx context.Context, lineupID uuid.UUID) error
 	return err
 }
 
+const countMedia = `-- name: CountMedia :one
+SELECT count(*) FROM lineup_media WHERE lineup_id = $1
+`
+
+func (q *Queries) CountMedia(ctx context.Context, lineupID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countMedia, lineupID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const createImage = `-- name: CreateImage :one
+INSERT INTO lineup_media (lineup_id, kind, storage_path, position)
+SELECT $1::uuid, 'image', $2::text, coalesce(max(m.position), 0) + 1
+FROM lineup_media m WHERE m.lineup_id = $1::uuid
+RETURNING id
+`
+
+type CreateImageParams struct {
+	LineupID    uuid.UUID
+	StoragePath string
+}
+
+// The new image comes after the existing ones.
+func (q *Queries) CreateImage(ctx context.Context, arg CreateImageParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, createImage, arg.LineupID, arg.StoragePath)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const createLineup = `-- name: CreateLineup :one
 INSERT INTO lineups (
     owner_id, map_id, throw_layer_id, target_layer_id, title, description,
@@ -95,7 +126,7 @@ func (q *Queries) CreateLineup(ctx context.Context, arg CreateLineupParams) (uui
 	return id, err
 }
 
-const deleteLineup = `-- name: DeleteLineup :execrows
+const deleteLineup = `-- name: DeleteLineup :exec
 DELETE FROM lineups WHERE id = $1 AND owner_id = $2
 `
 
@@ -104,12 +135,28 @@ type DeleteLineupParams struct {
 	OwnerID uuid.UUID
 }
 
-func (q *Queries) DeleteLineup(ctx context.Context, arg DeleteLineupParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteLineup, arg.ID, arg.OwnerID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) DeleteLineup(ctx context.Context, arg DeleteLineupParams) error {
+	_, err := q.db.Exec(ctx, deleteLineup, arg.ID, arg.OwnerID)
+	return err
+}
+
+const deleteMedia = `-- name: DeleteMedia :one
+DELETE FROM lineup_media m USING lineups l
+WHERE m.id = $1 AND l.id = $2 AND l.owner_id = $3 AND l.id = m.lineup_id
+RETURNING m.storage_path
+`
+
+type DeleteMediaParams struct {
+	MediaID  uuid.UUID
+	LineupID uuid.UUID
+	OwnerID  uuid.UUID
+}
+
+func (q *Queries) DeleteMedia(ctx context.Context, arg DeleteMediaParams) (string, error) {
+	row := q.db.QueryRow(ctx, deleteMedia, arg.MediaID, arg.LineupID, arg.OwnerID)
+	var storage_path string
+	err := row.Scan(&storage_path)
+	return storage_path, err
 }
 
 const getLineup = `-- name: GetLineup :one
@@ -163,6 +210,26 @@ func (q *Queries) GetLineup(ctx context.Context, arg GetLineupParams) (GetLineup
 		&i.TargetLayerSlug,
 	)
 	return i, err
+}
+
+const getMediaPath = `-- name: GetMediaPath :one
+SELECT m.storage_path
+FROM lineup_media m
+JOIN lineups l ON l.id = m.lineup_id
+WHERE m.id = $1 AND l.id = $2 AND l.owner_id = $3
+`
+
+type GetMediaPathParams struct {
+	MediaID  uuid.UUID
+	LineupID uuid.UUID
+	OwnerID  uuid.UUID
+}
+
+func (q *Queries) GetMediaPath(ctx context.Context, arg GetMediaPathParams) (string, error) {
+	row := q.db.QueryRow(ctx, getMediaPath, arg.MediaID, arg.LineupID, arg.OwnerID)
+	var storage_path string
+	err := row.Scan(&storage_path)
+	return storage_path, err
 }
 
 const listLineupsByOwner = `-- name: ListLineupsByOwner :many
@@ -227,6 +294,61 @@ func (q *Queries) ListLineupsByOwner(ctx context.Context, ownerID uuid.UUID) ([]
 	return items, nil
 }
 
+const listMediaOfLineups = `-- name: ListMediaOfLineups :many
+SELECT id, lineup_id FROM lineup_media
+WHERE lineup_id = ANY($1::uuid[])
+ORDER BY position
+`
+
+type ListMediaOfLineupsRow struct {
+	ID       uuid.UUID
+	LineupID uuid.UUID
+}
+
+func (q *Queries) ListMediaOfLineups(ctx context.Context, dollar_1 []uuid.UUID) ([]ListMediaOfLineupsRow, error) {
+	rows, err := q.db.Query(ctx, listMediaOfLineups, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMediaOfLineupsRow
+	for rows.Next() {
+		var i ListMediaOfLineupsRow
+		if err := rows.Scan(&i.ID, &i.LineupID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMediaPaths = `-- name: ListMediaPaths :many
+SELECT storage_path FROM lineup_media WHERE lineup_id = $1
+`
+
+func (q *Queries) ListMediaPaths(ctx context.Context, lineupID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listMediaPaths, lineupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var storage_path string
+		if err := rows.Scan(&storage_path); err != nil {
+			return nil, err
+		}
+		items = append(items, storage_path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTagsOfLineups = `-- name: ListTagsOfLineups :many
 SELECT lt.lineup_id, t.name
 FROM lineup_tags lt
@@ -258,6 +380,23 @@ func (q *Queries) ListTagsOfLineups(ctx context.Context, dollar_1 []uuid.UUID) (
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockLineup = `-- name: LockLineup :one
+SELECT id FROM lineups WHERE id = $1 AND owner_id = $2 FOR UPDATE
+`
+
+type LockLineupParams struct {
+	ID      uuid.UUID
+	OwnerID uuid.UUID
+}
+
+// Serializes changes to the media of a lineup; for anybody but the owner no row matches.
+func (q *Queries) LockLineup(ctx context.Context, arg LockLineupParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockLineup, arg.ID, arg.OwnerID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const updateLineup = `-- name: UpdateLineup :one
