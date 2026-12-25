@@ -233,9 +233,15 @@ func (s *Service) List(ctx context.Context, owner uuid.UUID, filter Filter) (Pag
 	if err != nil {
 		return Page{}, fmt.Errorf("list lineups: %w", err)
 	}
-	hasMore := len(rows) > filter.Limit
+	return s.page(ctx, owner, rows, filter.Limit)
+}
+
+// page returns the first lineups up to the limit. One row more says that there is
+// another page.
+func (s *Service) page(ctx context.Context, owner uuid.UUID, rows []dbgen.ListLineupsRow, limit int) (Page, error) {
+	hasMore := len(rows) > limit
 	if hasMore {
-		rows = rows[:filter.Limit]
+		rows = rows[:limit]
 	}
 	lineups, err := s.complete(ctx, owner, rows)
 	if err != nil {

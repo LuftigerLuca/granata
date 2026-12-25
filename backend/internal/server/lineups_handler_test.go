@@ -21,6 +21,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/imaging"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
+	"github.com/LuftigerLuca/granata/backend/internal/srs"
 )
 
 var (
@@ -71,6 +72,8 @@ type fakeLineups struct {
 	mapSlug string
 
 	progress lineups.ProgressChange
+	grade    srs.Grade
+	limit    int
 	setInput lineups.SetInput
 	order    []uuid.UUID
 
@@ -152,6 +155,8 @@ var lineupEndpoints = []endpoint{
 	{"update", http.MethodPut, lineupPath, lineupBody},
 	{"delete", http.MethodDelete, lineupPath, ""},
 	{"update progress", http.MethodPatch, progressPath, progressJSON},
+	{"review", http.MethodPost, reviewPath, reviewBody},
+	{"list due", http.MethodGet, duePath, ""},
 	{"add media", http.MethodPost, lineupPath + "/media", "image data"},
 	{"read media", http.MethodGet, mediaPath, ""},
 	{"delete media", http.MethodDelete, mediaPath, ""},

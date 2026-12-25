@@ -382,11 +382,15 @@ type LineupMedium struct {
 }
 
 type LineupProgress struct {
-	UserID    uuid.UUID
-	LineupID  uuid.UUID
-	Status    LearningStatus
-	Favorite  bool
-	UpdatedAt pgtype.Timestamptz
+	UserID       uuid.UUID
+	LineupID     uuid.UUID
+	Status       LearningStatus
+	Favorite     bool
+	UpdatedAt    pgtype.Timestamptz
+	Repetitions  int32
+	IntervalDays int32
+	Ease         float64
+	DueOn        pgtype.Date
 }
 
 type LineupSet struct {

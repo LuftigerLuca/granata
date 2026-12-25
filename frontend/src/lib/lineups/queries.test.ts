@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { getLineup, getLineups, getTags } from "./queries";
+import { getDueLineups, getLineup, getLineups, getTags } from "./queries";
 
 const lineup = { id: "1", title: "Window smoke" };
 
@@ -119,6 +119,25 @@ describe("getTags", () => {
   it("sends visitors with an invalid session to the login page", async () => {
     await expect(
       getTags("nuke", asFetch(vi.fn(async () => unauthenticated()))),
+    ).rejects.toThrow("NEXT_REDIRECT /login");
+  });
+});
+
+describe("getDueLineups", () => {
+  it("returns the lineups of one session", async () => {
+    const page = { items: [lineup], hasMore: true };
+    const fetchMock = vi.fn(async () => jsonResponse(page));
+
+    await expect(getDueLineups(asFetch(fetchMock))).resolves.toEqual(page);
+
+    expect(requestOf(fetchMock).url).toBe(
+      "http://localhost:8080/reviews/due?limit=20",
+    );
+  });
+
+  it("sends visitors with an invalid session to the login page", async () => {
+    await expect(
+      getDueLineups(asFetch(vi.fn(async () => unauthenticated()))),
     ).rejects.toThrow("NEXT_REDIRECT /login");
   });
 });
