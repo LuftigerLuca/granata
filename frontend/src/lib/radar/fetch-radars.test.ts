@@ -26,6 +26,7 @@ function deps(
     const name = String(url).split("/").pop();
     return new Response(name === "one.png" ? "one" : "two");
   });
+  const wait = vi.fn(async () => {});
   const result: FetchDeps = {
     fetch: (overrides.fetch ?? fetchMock) as unknown as typeof fetch,
     readFile: async (path) =>
@@ -33,8 +34,9 @@ function deps(
     writeFile: async (path, data) => {
       written.set(path, data);
     },
+    wait,
   };
-  return { deps: result, written, fetchMock };
+  return { deps: result, written, fetchMock, wait };
 }
 
 describe("sha256", () => {
@@ -86,8 +88,34 @@ describe("fetchRadars", () => {
     expect(new TextDecoder().decode(written.get("/out/one.png"))).toBe("one");
   });
 
-  it("fails when a download is refused", async () => {
-    const { deps: d } = deps({
+  it("tries again after a problem that may pass", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("", { status: 503 }))
+      .mockResolvedValueOnce(new Response("", { status: 429 }))
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce(new Response("one"))
+      .mockResolvedValueOnce(new Response("two"));
+    const { deps: d, written, wait } = deps({ fetch });
+
+    await fetchRadars(manifest, "/out", d);
+
+    expect([...written.keys()]).toEqual(["/out/one.png", "/out/two.png"]);
+    expect(wait.mock.calls).toEqual([[1000], [3000], [9000]]);
+  });
+
+  it("gives up after the fourth attempt", async () => {
+    const fetch = vi.fn(async () => new Response("", { status: 503 }));
+    const { deps: d, written } = deps({ fetch });
+
+    await expect(fetchRadars(manifest, "/out", d)).rejects.toThrow("HTTP 503");
+
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(written.size).toBe(0);
+  });
+
+  it("fails at once when a download is refused", async () => {
+    const { deps: d, wait } = deps({
       fetch: (async () =>
         new Response("nope", { status: 404 })) as unknown as typeof fetch,
     });
@@ -95,6 +123,7 @@ describe("fetchRadars", () => {
     await expect(fetchRadars(manifest, "/out", d)).rejects.toThrow(
       "https://raw.githubusercontent.com/owner/repo/abc123/images/one.png failed: HTTP 404",
     );
+    expect(wait).not.toHaveBeenCalled();
   });
 
   it("rejects content that does not match the checksum and writes nothing", async () => {
