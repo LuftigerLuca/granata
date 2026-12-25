@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -458,5 +459,58 @@ func TestLineupsBelongToTheirOwner(t *testing.T) {
 	}
 	if status, _ := alice.call(http.MethodGet, "/lineups/"+id, nil); status != http.StatusNotFound {
 		t.Errorf("a read after deleting = %d, want 404", status)
+	}
+}
+
+func TestRunFailsWithoutDemoStorage(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "demos"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := envFrom(map[string]string{"DATABASE_URL": testutil.StartPostgres(t), "MEDIA_DIR": dir})
+	if err := app.Run(context.Background(), env, discardLogger()); err == nil {
+		t.Error("Run() with a file in place of the demo directory = nil, want error")
+	}
+}
+
+// TestDemosAreProcessedAfterARestart starts the server with a demo that a stopped server
+// left behind in the middle of its processing.
+func TestDemosAreProcessedAfterARestart(t *testing.T) {
+	ctx := context.Background()
+	url := testutil.StartPostgres(t)
+	env := map[string]string{"DATABASE_URL": url, "MEDIA_DIR": t.TempDir()}
+	_, stop := startServer(t, env) // migrates and creates the directory
+	stop()
+
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	const id = "00000000-0000-0000-0000-0000000000d1"
+	for _, stmt := range []string{
+		`INSERT INTO users (id, username, password_hash) VALUES ('00000000-0000-0000-0000-0000000000a1', 'alice', 'hash')`,
+		`INSERT INTO demo_imports (id, owner_id, file_name, size, received, status, attempts)
+		 VALUES ('` + id + `', '00000000-0000-0000-0000-0000000000a1', 'a.dem', 19, 19, 'running', 1)`,
+	} {
+		if _, err := conn.Exec(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	file := filepath.Join(env["MEDIA_DIR"], "demos", id)
+	if err := os.WriteFile(file, []byte("PBDEMS2\x00offsets.\x00\x00\x00"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	_, stop = startServer(t, env)
+	defer stop()
+	var status string
+	for deadline := time.Now().Add(10 * time.Second); status != "done" && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if err := conn.QueryRow(ctx, `SELECT status FROM demo_imports`).Scan(&status); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if status != "done" {
+		t.Errorf("status = %s, want done", status)
 	}
 }

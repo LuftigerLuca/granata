@@ -647,6 +647,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/demos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your uploaded demos
+         * @description The demos with the state of their processing, the newest first.
+         */
+        get: operations["listDemos"];
+        put?: never;
+        /**
+         * Start the upload of a demo
+         * @description Announces a CS2 demo of at most 600 MB. The file follows in parts, see
+         *     `addDemoPart`. An upload that pauses for more than a day is deleted.
+         */
+        post: operations["createDemo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/demos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A demo and the state of its processing */
+        get: operations["getDemo"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a demo
+         * @description Possible in every state; it also cancels an upload.
+         */
+        delete: operations["deleteDemo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/demos/{id}/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload the next part of a demo
+         * @description The body is a part of the file, at most 8 MB. The parts have to arrive in order:
+         *     `offset` is the `received` of the demo. After a failure `getDemo` tells where to go
+         *     on. With the last part the demo waits for its processing. When the first part shows
+         *     that the file is not a CS2 demo, the demo is deleted.
+         */
+        put: operations["addDemoPart"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -948,6 +1017,46 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        DemoInput: {
+            /**
+             * @description 1 to 255 printable characters, only for display.
+             * @example match730_mirage.dem
+             */
+            fileName: string;
+            /**
+             * Format: int64
+             * @description The size of the file in bytes.
+             */
+            size: number;
+        };
+        /**
+         * @description `uploading` until the last part has arrived, then `waiting`, `running` and at the
+         *     end `done` or `failed`.
+         * @enum {string}
+         */
+        DemoStatus: "uploading" | "waiting" | "running" | "done" | "failed";
+        /**
+         * @description Why a demo failed: the file ends too early (`incomplete`), is `damaged`, or
+         *     something went wrong on the server (`internal`).
+         * @enum {string}
+         */
+        DemoProblem: "incomplete" | "damaged" | "internal";
+        Demo: {
+            /** Format: uuid */
+            id: string;
+            fileName: string;
+            /** Format: int64 */
+            size: number;
+            /**
+             * Format: int64
+             * @description The number of bytes that have arrived.
+             */
+            received: number;
+            status: components["schemas"]["DemoStatus"];
+            problem?: components["schemas"]["DemoProblem"];
+            /** Format: date-time */
+            createdAt: string;
+        };
         Status: {
             /** @enum {string} */
             status: "ok";
@@ -974,6 +1083,8 @@ export interface components {
         SetLineupId: string;
         /** @description The id of the screenshot. */
         MediaId: string;
+        /** @description The id of the demo. */
+        DemoId: string;
         /** @description The secret part of a share link. */
         ShareToken: string;
         /** @description Only lineups on the map with this slug. An unknown map has none. */
@@ -3131,6 +3242,316 @@ export interface operations {
             };
             /** @description The token is unknown or was revoked, or it does not lead to this screenshot (`not_found`). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listDemos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The demos. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Demo"][];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createDemo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemoInput"];
+            };
+        };
+        responses: {
+            /** @description The upload can start. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Demo"];
+                };
+            };
+            /** @description The file name is invalid (`invalid_input`) or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You already have 3 demos that are uploaded or processed (`too_many_demos`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The demo is too large (`too_large`). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The file is too small for a demo (`unsupported_type`). */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDemo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the demo. */
+                id: components["parameters"]["DemoId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The demo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Demo"];
+                };
+            };
+            /** @description The id is not a UUID (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no demo with this id among yours (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteDemo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the demo. */
+                id: components["parameters"]["DemoId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The demo is gone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id is not a UUID (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no demo with this id among yours (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addDemoPart: {
+        parameters: {
+            query: {
+                /** @description The position of the part in the file. */
+                offset: number;
+            };
+            header?: never;
+            path: {
+                /** @description The id of the demo. */
+                id: components["parameters"]["DemoId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The part was stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Demo"];
+                };
+            };
+            /** @description The part is empty or longer than the rest of the demo (`invalid_input`), or a parameter is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no demo with this id among yours (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The upload is complete or goes on at another offset (`wrong_offset`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The part is too large (`too_large`). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The file is not a CS2 demo (`unsupported_type`). */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };

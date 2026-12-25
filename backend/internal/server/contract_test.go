@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -15,6 +16,7 @@ import (
 	"github.com/getkin/kin-openapi/routers/legacy"
 
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
+	"github.com/LuftigerLuca/granata/backend/internal/demos"
 	"github.com/LuftigerLuca/granata/backend/internal/imaging"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
@@ -60,6 +62,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		auth    fakeAuth
 		maps    fakeMaps
 		lineups fakeLineups
+		demos   fakeDemos
 		want    int
 	}{
 		{name: "liveness", method: "GET", path: "/healthz", want: 200},
@@ -208,12 +211,35 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		{name: "list due lineups", method: "GET", path: duePath, session: true, want: 200},
 		{name: "list due lineups with invalid data", method: "GET", path: duePath, session: true, lineups: fakeLineups{err: lineups.ErrInvalidInput}, want: 400},
 		{name: "list due lineups without session", method: "GET", path: duePath, want: 401},
+		{name: "list demos", method: "GET", path: "/demos", session: true, want: 200},
+		{name: "list demos without session", method: "GET", path: "/demos", want: 401},
+		{name: "create a demo", method: "POST", path: "/demos", body: demoBody, session: true, want: 201},
+		{name: "create a demo without session", method: "POST", path: "/demos", body: demoBody, want: 401},
+		{name: "get a demo", method: "GET", path: demoPath, session: true, want: 200},
+		{name: "get a demo without session", method: "GET", path: demoPath, want: 401},
+		{name: "delete a demo", method: "DELETE", path: demoPath, session: true, want: 204},
+		{name: "delete a demo without session", method: "DELETE", path: demoPath, want: 401},
+		{name: "add a part", method: "PUT", path: partPath, body: "part", session: true, want: 200},
+		{name: "add a part without session", method: "PUT", path: partPath, body: "part", want: 401},
+		{name: "get an unknown demo", method: "GET", path: demoPath, session: true, demos: fakeDemos{err: demos.ErrNotFound}, want: 404},
+		{name: "delete an unknown demo", method: "DELETE", path: demoPath, session: true, demos: fakeDemos{err: demos.ErrNotFound}, want: 404},
+		{name: "add a part to an unknown demo", method: "PUT", path: partPath, body: "part", session: true, demos: fakeDemos{err: demos.ErrNotFound}, want: 404},
+		{name: "get a demo with a malformed id", method: "GET", path: "/demos/not-a-uuid", session: true, want: 400},
+		{name: "delete a demo with a malformed id", method: "DELETE", path: "/demos/not-a-uuid", session: true, want: 400},
+		{name: "create a demo that is refused with 400", method: "POST", path: "/demos", body: demoBody, session: true, demos: fakeDemos{err: demos.ErrInvalidInput}, want: 400},
+		{name: "create a demo that is refused with 409", method: "POST", path: "/demos", body: demoBody, session: true, demos: fakeDemos{err: demos.ErrTooMany}, want: 409},
+		{name: "create a demo that is refused with 413", method: "POST", path: "/demos", body: demoBody, session: true, demos: fakeDemos{err: demos.ErrTooLarge}, want: 413},
+		{name: "create a demo that is refused with 415", method: "POST", path: "/demos", body: demoBody, session: true, demos: fakeDemos{err: demos.ErrNotADemo}, want: 415},
+		{name: "add a part that is refused with 400", method: "PUT", path: partPath, body: "part", session: true, demos: fakeDemos{err: demos.ErrInvalidInput}, want: 400},
+		{name: "add a part that is refused with 409", method: "PUT", path: partPath, body: "part", session: true, demos: fakeDemos{err: demos.ErrWrongOffset}, want: 409},
+		{name: "add a part that is refused with 415", method: "PUT", path: partPath, body: "part", session: true, demos: fakeDemos{err: demos.ErrNotADemo}, want: 415},
+		{name: "add a part that is too large", method: "PUT", path: partPath, body: strings.Repeat("x", demos.MaxPartSize+1), session: true, want: 413},
 	}
 
 	covered := map[string]bool{}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			handler := server.New(fakePinger{err: tt.pingErr}, &tt.auth, &tt.maps, &tt.lineups, server.Options{})
+			handler := server.New(fakePinger{err: tt.pingErr}, &tt.auth, &tt.maps, &tt.lineups, &tt.demos, server.Options{})
 
 			// The same request is built twice: once for the router lookup, once
 			// to be served (a request body can only be read once).
@@ -258,7 +284,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 // operation that the handler does not answer.
 func TestEverySpecOperationIsServed(t *testing.T) {
 	doc := loadSpec(t)
-	h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, &fakeLineups{}, server.Options{})
+	h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, server.Options{})
 
 	for path, item := range doc.Paths.Map() {
 		for method := range item.Operations() {

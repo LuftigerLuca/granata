@@ -7,7 +7,9 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -15,6 +17,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
 	"github.com/LuftigerLuca/granata/backend/internal/config"
 	"github.com/LuftigerLuca/granata/backend/internal/db"
+	"github.com/LuftigerLuca/granata/backend/internal/demos"
 	"github.com/LuftigerLuca/granata/backend/internal/imaging"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
@@ -49,13 +52,27 @@ func Run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 	}
 	defer func() { _ = files.Close() }()
 
+	demoFiles, err := storage.Open(filepath.Join(cfg.MediaDir, "demos"))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = demoFiles.Close() }()
+
 	ln, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
 		return err
 	}
 
+	// The worker ends before the files and the database are closed.
+	demoSvc := demos.NewService(pool, demoFiles, demos.Check)
+	workerCtx, stopWorker := context.WithCancel(ctx)
+	var worker sync.WaitGroup
+	worker.Go(func() { demoSvc.Run(workerCtx) })
+	defer worker.Wait()
+	defer stopWorker()
+
 	log.Info("listening", "addr", ln.Addr().String())
-	handler := server.New(pool, auth.NewService(pool), maps.NewService(pool), lineups.NewService(pool, files, imaging.Normalize), server.Options{CookieSecure: cfg.CookieSecure, TrustedProxies: cfg.TrustedProxies})
+	handler := server.New(pool, auth.NewService(pool), maps.NewService(pool), lineups.NewService(pool, files, imaging.Normalize), demoSvc, server.Options{CookieSecure: cfg.CookieSecure, TrustedProxies: cfg.TrustedProxies})
 	return server.Serve(ctx, ln, handler)
 }
 

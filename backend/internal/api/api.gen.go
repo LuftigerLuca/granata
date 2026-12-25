@@ -18,6 +18,54 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for DemoProblem.
+const (
+	Damaged    DemoProblem = "damaged"
+	Incomplete DemoProblem = "incomplete"
+	Internal   DemoProblem = "internal"
+)
+
+// Valid indicates whether the value is a known member of the DemoProblem enum.
+func (e DemoProblem) Valid() bool {
+	switch e {
+	case Damaged:
+		return true
+	case Incomplete:
+		return true
+	case Internal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DemoStatus.
+const (
+	Done      DemoStatus = "done"
+	Failed    DemoStatus = "failed"
+	Running   DemoStatus = "running"
+	Uploading DemoStatus = "uploading"
+	Waiting   DemoStatus = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the DemoStatus enum.
+func (e DemoStatus) Valid() bool {
+	switch e {
+	case Done:
+		return true
+	case Failed:
+		return true
+	case Running:
+		return true
+	case Uploading:
+		return true
+	case Waiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GrenadeType.
 const (
 	Flash   GrenadeType = "flash"
@@ -170,6 +218,44 @@ func (e ThrowTechnique) Valid() bool {
 		return false
 	}
 }
+
+// Demo defines model for Demo.
+type Demo struct {
+	CreatedAt time.Time          `json:"createdAt"`
+	FileName  string             `json:"fileName"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Problem Why a demo failed: the file ends too early (`incomplete`), is `damaged`, or
+	// something went wrong on the server (`internal`).
+	Problem *DemoProblem `json:"problem,omitempty"`
+
+	// Received The number of bytes that have arrived.
+	Received int64 `json:"received"`
+	Size     int64 `json:"size"`
+
+	// Status `uploading` until the last part has arrived, then `waiting`, `running` and at the
+	// end `done` or `failed`.
+	Status DemoStatus `json:"status"`
+}
+
+// DemoInput defines model for DemoInput.
+type DemoInput struct {
+	// FileName 1 to 255 printable characters, only for display.
+	//
+	// Example: match730_mirage.dem
+	FileName string `json:"fileName"`
+
+	// Size The size of the file in bytes.
+	Size int64 `json:"size"`
+}
+
+// DemoProblem Why a demo failed: the file ends too early (`incomplete`), is `damaged`, or
+// something went wrong on the server (`internal`).
+type DemoProblem string
+
+// DemoStatus `uploading` until the last part has arrived, then `waiting`, `running` and at the
+// end `done` or `failed`.
+type DemoStatus string
 
 // Error Every error response of the API has this shape. `code` is a stable,
 // machine-readable identifier in snake_case; `message` is meant for humans
@@ -526,6 +612,9 @@ type User struct {
 	Username string `json:"username"`
 }
 
+// DemoId defines model for DemoId.
+type DemoId = openapi_types.UUID
+
 // LineupId defines model for LineupId.
 type LineupId = openapi_types.UUID
 
@@ -556,6 +645,44 @@ type LogoutParams struct {
 
 // GetCurrentUserParams defines parameters for GetCurrentUser.
 type GetCurrentUserParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// ListDemosParams defines parameters for ListDemos.
+type ListDemosParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// CreateDemoParams defines parameters for CreateDemo.
+type CreateDemoParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// DeleteDemoParams defines parameters for DeleteDemo.
+type DeleteDemoParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// GetDemoParams defines parameters for GetDemo.
+type GetDemoParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// AddDemoPartParams defines parameters for AddDemoPart.
+type AddDemoPartParams struct {
+	// Offset The position of the part in the file.
+	Offset int64 `form:"offset" json:"offset"`
+
 	// GranataSession The session token. Optional in the contract so that a missing cookie is
 	// answered with the `unauthenticated` error instead of a request error.
 	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
@@ -846,6 +973,9 @@ type LoginJSONRequestBody = LoginRequest
 // RegisterJSONRequestBody defines body for Register for application/json ContentType.
 type RegisterJSONRequestBody = RegisterRequest
 
+// CreateDemoJSONRequestBody defines body for CreateDemo for application/json ContentType.
+type CreateDemoJSONRequestBody = DemoInput
+
 // CreateLineupJSONRequestBody defines body for CreateLineup for application/json ContentType.
 type CreateLineupJSONRequestBody = LineupInput
 
@@ -881,6 +1011,21 @@ type ServerInterface interface {
 	// Register Create an account with an invitation code
 	// (POST /auth/register)
 	Register(w http.ResponseWriter, r *http.Request)
+	// ListDemos Your uploaded demos
+	// (GET /demos)
+	ListDemos(w http.ResponseWriter, r *http.Request, params ListDemosParams)
+	// CreateDemo Start the upload of a demo
+	// (POST /demos)
+	CreateDemo(w http.ResponseWriter, r *http.Request, params CreateDemoParams)
+	// DeleteDemo Delete a demo
+	// (DELETE /demos/{id})
+	DeleteDemo(w http.ResponseWriter, r *http.Request, id DemoId, params DeleteDemoParams)
+	// GetDemo A demo and the state of its processing
+	// (GET /demos/{id})
+	GetDemo(w http.ResponseWriter, r *http.Request, id DemoId, params GetDemoParams)
+	// AddDemoPart Upload the next part of a demo
+	// (PUT /demos/{id}/parts)
+	AddDemoPart(w http.ResponseWriter, r *http.Request, id DemoId, params AddDemoPartParams)
 	// GetHealth Liveness probe
 	// (GET /healthz)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -1095,6 +1240,221 @@ func (siw *ServerInterfaceWrapper) Register(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Register(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDemos operation middleware
+func (siw *ServerInterfaceWrapper) ListDemos(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDemosParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDemos(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDemo operation middleware
+func (siw *ServerInterfaceWrapper) CreateDemo(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateDemoParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDemo(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDemo operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDemo(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DemoId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteDemoParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDemo(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDemo operation middleware
+func (siw *ServerInterfaceWrapper) GetDemo(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DemoId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetDemoParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDemo(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddDemoPart operation middleware
+func (siw *ServerInterfaceWrapper) AddDemoPart(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DemoId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AddDemoPartParams
+
+	// ------------- Required query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddDemoPart(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2968,6 +3328,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/shared/sets/{token}", wrapper.GetSharedSet)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/shared/sets/{token}/copy", wrapper.CopySharedSet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/shared/sets/{token}/media/{mediaId}", wrapper.GetSharedSetMedia)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/demos", wrapper.ListDemos)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/demos", wrapper.CreateDemo)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/demos/{id}", wrapper.DeleteDemo)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/demos/{id}", wrapper.GetDemo)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/demos/{id}/parts", wrapper.AddDemoPart)
 
 	return m
 }
@@ -3226,6 +3591,367 @@ func (response Register429JSONResponse) VisitRegisterResponse(w http.ResponseWri
 		}
 	}
 	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDemosRequestObject struct {
+	Params ListDemosParams
+}
+
+type ListDemosResponseObject interface {
+	VisitListDemosResponse(w http.ResponseWriter) error
+}
+
+type ListDemos200JSONResponse []Demo
+
+func (response ListDemos200JSONResponse) VisitListDemosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDemos401JSONResponse Error
+
+func (response ListDemos401JSONResponse) VisitListDemosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDemoRequestObject struct {
+	Params CreateDemoParams
+	Body   *CreateDemoJSONRequestBody
+}
+
+type CreateDemoResponseObject interface {
+	VisitCreateDemoResponse(w http.ResponseWriter) error
+}
+
+type CreateDemo201JSONResponse Demo
+
+func (response CreateDemo201JSONResponse) VisitCreateDemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDemo400JSONResponse Error
+
+func (response CreateDemo400JSONResponse) VisitCreateDemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDemo401JSONResponse Error
+
+func (response CreateDemo401JSONResponse) VisitCreateDemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDemo409JSONResponse Error
+
+func (response CreateDemo409JSONResponse) VisitCreateDemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDemo413JSONResponse Error
+
+func (response CreateDemo413JSONResponse) VisitCreateDemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDemo415JSONResponse Error
+
+func (response CreateDemo415JSONResponse) VisitCreateDemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDemoRequestObject struct {
+	Id     DemoId `json:"id"`
+	Params DeleteDemoParams
+}
+
+type DeleteDemoResponseObject interface {
+	VisitDeleteDemoResponse(w http.ResponseWriter) error
+}
+
+type DeleteDemo204Response struct {
+}
+
+func (response DeleteDemo204Response) VisitDeleteDemoResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteDemo400JSONResponse Error
+
+func (response DeleteDemo400JSONResponse) VisitDeleteDemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDemo401JSONResponse Error
+
+func (response DeleteDemo401JSONResponse) VisitDeleteDemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDemo404JSONResponse Error
+
+func (response DeleteDemo404JSONResponse) VisitDeleteDemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDemoRequestObject struct {
+	Id     DemoId `json:"id"`
+	Params GetDemoParams
+}
+
+type GetDemoResponseObject interface {
+	VisitGetDemoResponse(w http.ResponseWriter) error
+}
+
+type GetDemo200JSONResponse Demo
+
+func (response GetDemo200JSONResponse) VisitGetDemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDemo400JSONResponse Error
+
+func (response GetDemo400JSONResponse) VisitGetDemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDemo401JSONResponse Error
+
+func (response GetDemo401JSONResponse) VisitGetDemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDemo404JSONResponse Error
+
+func (response GetDemo404JSONResponse) VisitGetDemoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddDemoPartRequestObject struct {
+	Id     DemoId `json:"id"`
+	Params AddDemoPartParams
+	Body   io.Reader
+}
+
+type AddDemoPartResponseObject interface {
+	VisitAddDemoPartResponse(w http.ResponseWriter) error
+}
+
+type AddDemoPart200JSONResponse Demo
+
+func (response AddDemoPart200JSONResponse) VisitAddDemoPartResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddDemoPart400JSONResponse Error
+
+func (response AddDemoPart400JSONResponse) VisitAddDemoPartResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddDemoPart401JSONResponse Error
+
+func (response AddDemoPart401JSONResponse) VisitAddDemoPartResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddDemoPart404JSONResponse Error
+
+func (response AddDemoPart404JSONResponse) VisitAddDemoPartResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddDemoPart409JSONResponse Error
+
+func (response AddDemoPart409JSONResponse) VisitAddDemoPartResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddDemoPart413JSONResponse Error
+
+func (response AddDemoPart413JSONResponse) VisitAddDemoPartResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddDemoPart415JSONResponse Error
+
+func (response AddDemoPart415JSONResponse) VisitAddDemoPartResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(415)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5470,6 +6196,21 @@ type StrictServerInterface interface {
 	// Register Create an account with an invitation code
 	// (POST /auth/register)
 	Register(ctx context.Context, request RegisterRequestObject) (RegisterResponseObject, error)
+	// ListDemos Your uploaded demos
+	// (GET /demos)
+	ListDemos(ctx context.Context, request ListDemosRequestObject) (ListDemosResponseObject, error)
+	// CreateDemo Start the upload of a demo
+	// (POST /demos)
+	CreateDemo(ctx context.Context, request CreateDemoRequestObject) (CreateDemoResponseObject, error)
+	// DeleteDemo Delete a demo
+	// (DELETE /demos/{id})
+	DeleteDemo(ctx context.Context, request DeleteDemoRequestObject) (DeleteDemoResponseObject, error)
+	// GetDemo A demo and the state of its processing
+	// (GET /demos/{id})
+	GetDemo(ctx context.Context, request GetDemoRequestObject) (GetDemoResponseObject, error)
+	// AddDemoPart Upload the next part of a demo
+	// (PUT /demos/{id}/parts)
+	AddDemoPart(ctx context.Context, request AddDemoPartRequestObject) (AddDemoPartResponseObject, error)
 	// GetHealth Liveness probe
 	// (GET /healthz)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -5735,6 +6476,148 @@ func (sh *strictHandler) Register(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RegisterResponseObject); ok {
 		if err := validResponse.VisitRegisterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDemos operation middleware
+func (sh *strictHandler) ListDemos(w http.ResponseWriter, r *http.Request, params ListDemosParams) {
+	var request ListDemosRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDemos(ctx, request.(ListDemosRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDemos")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDemosResponseObject); ok {
+		if err := validResponse.VisitListDemosResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateDemo operation middleware
+func (sh *strictHandler) CreateDemo(w http.ResponseWriter, r *http.Request, params CreateDemoParams) {
+	var request CreateDemoRequestObject
+
+	request.Params = params
+
+	var body CreateDemoJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateDemo(ctx, request.(CreateDemoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateDemo")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateDemoResponseObject); ok {
+		if err := validResponse.VisitCreateDemoResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteDemo operation middleware
+func (sh *strictHandler) DeleteDemo(w http.ResponseWriter, r *http.Request, id DemoId, params DeleteDemoParams) {
+	var request DeleteDemoRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteDemo(ctx, request.(DeleteDemoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteDemo")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteDemoResponseObject); ok {
+		if err := validResponse.VisitDeleteDemoResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDemo operation middleware
+func (sh *strictHandler) GetDemo(w http.ResponseWriter, r *http.Request, id DemoId, params GetDemoParams) {
+	var request GetDemoRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDemo(ctx, request.(GetDemoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDemo")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDemoResponseObject); ok {
+		if err := validResponse.VisitGetDemoResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddDemoPart operation middleware
+func (sh *strictHandler) AddDemoPart(w http.ResponseWriter, r *http.Request, id DemoId, params AddDemoPartParams) {
+	var request AddDemoPartRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddDemoPart(ctx, request.(AddDemoPartRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddDemoPart")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddDemoPartResponseObject); ok {
+		if err := validResponse.VisitAddDemoPartResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

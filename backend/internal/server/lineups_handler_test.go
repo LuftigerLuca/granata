@@ -132,7 +132,7 @@ func (f *fakeLineups) Delete(_ context.Context, owner, id uuid.UUID) error {
 }
 
 func newLineupServer(f *fakeLineups, a *fakeAuth) http.Handler {
-	return server.New(fakePinger{}, a, &fakeMaps{}, f, server.Options{})
+	return server.New(fakePinger{}, a, &fakeMaps{}, f, &fakeDemos{}, server.Options{})
 }
 
 type endpoint struct {

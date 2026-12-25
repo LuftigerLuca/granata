@@ -1,0 +1,137 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"io"
+
+	"github.com/LuftigerLuca/granata/backend/internal/api"
+	"github.com/LuftigerLuca/granata/backend/internal/auth"
+	"github.com/LuftigerLuca/granata/backend/internal/demos"
+)
+
+func (s service) ListDemos(ctx context.Context, request api.ListDemosRequestObject) (api.ListDemosResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.ListDemos401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	list, err := s.demos.List(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	body := make(api.ListDemos200JSONResponse, len(list))
+	for i, d := range list {
+		body[i] = toAPIDemo(d)
+	}
+	return body, nil
+}
+
+func (s service) CreateDemo(ctx context.Context, request api.CreateDemoRequestObject) (api.CreateDemoResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.CreateDemo401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	created, err := s.demos.Create(ctx, user.ID, request.Body.FileName, request.Body.Size)
+	switch {
+	case errors.Is(err, demos.ErrInvalidInput):
+		return api.CreateDemo400JSONResponse{Code: "invalid_input", Message: err.Error()}, nil
+	case errors.Is(err, demos.ErrTooMany):
+		return api.CreateDemo409JSONResponse{Code: "too_many_demos", Message: err.Error()}, nil
+	case errors.Is(err, demos.ErrTooLarge):
+		return api.CreateDemo413JSONResponse{Code: "too_large", Message: err.Error()}, nil
+	case errors.Is(err, demos.ErrNotADemo):
+		return api.CreateDemo415JSONResponse{Code: "unsupported_type", Message: err.Error()}, nil
+	case err != nil:
+		return nil, err
+	}
+	return api.CreateDemo201JSONResponse(toAPIDemo(created)), nil
+}
+
+func (s service) GetDemo(ctx context.Context, request api.GetDemoRequestObject) (api.GetDemoResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.GetDemo401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	found, err := s.demos.Get(ctx, user.ID, request.Id)
+	switch {
+	case errors.Is(err, demos.ErrNotFound):
+		return api.GetDemo404JSONResponse(demoNotFound()), nil
+	case err != nil:
+		return nil, err
+	}
+	return api.GetDemo200JSONResponse(toAPIDemo(found)), nil
+}
+
+func (s service) AddDemoPart(ctx context.Context, request api.AddDemoPartRequestObject) (api.AddDemoPartResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.AddDemoPart401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	// A part that breaks off is an error here, so only complete parts are stored.
+	data, err := io.ReadAll(io.LimitReader(request.Body, demos.MaxPartSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > demos.MaxPartSize {
+		return api.AddDemoPart413JSONResponse{Code: "too_large", Message: "The part is larger than 8 MB."}, nil
+	}
+	changed, err := s.demos.AddPart(ctx, user.ID, request.Id, request.Params.Offset, data)
+	switch {
+	case errors.Is(err, demos.ErrInvalidInput):
+		return api.AddDemoPart400JSONResponse{Code: "invalid_input", Message: err.Error()}, nil
+	case errors.Is(err, demos.ErrNotFound):
+		return api.AddDemoPart404JSONResponse(demoNotFound()), nil
+	case errors.Is(err, demos.ErrWrongOffset):
+		return api.AddDemoPart409JSONResponse{Code: "wrong_offset", Message: err.Error()}, nil
+	case errors.Is(err, demos.ErrNotADemo):
+		return api.AddDemoPart415JSONResponse{Code: "unsupported_type", Message: err.Error()}, nil
+	case err != nil:
+		return nil, err
+	}
+	return api.AddDemoPart200JSONResponse(toAPIDemo(changed)), nil
+}
+
+func (s service) DeleteDemo(ctx context.Context, request api.DeleteDemoRequestObject) (api.DeleteDemoResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.DeleteDemo401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	err = s.demos.Delete(ctx, user.ID, request.Id)
+	switch {
+	case errors.Is(err, demos.ErrNotFound):
+		return api.DeleteDemo404JSONResponse(demoNotFound()), nil
+	case err != nil:
+		return nil, err
+	}
+	return api.DeleteDemo204Response{}, nil
+}
+
+func toAPIDemo(d demos.Import) api.Demo {
+	demo := api.Demo{
+		Id: d.ID, FileName: d.FileName, Size: d.Size, Received: d.Received,
+		Status: api.DemoStatus(d.Status), CreatedAt: d.CreatedAt,
+	}
+	if d.Problem != "" {
+		demo.Problem = new(api.DemoProblem(d.Problem))
+	}
+	return demo
+}
+
+func demoNotFound() api.Error {
+	return api.Error{Code: "not_found", Message: "There is no demo with this id."}
+}

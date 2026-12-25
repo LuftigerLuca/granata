@@ -2,9 +2,11 @@ package storage_test
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/LuftigerLuca/granata/backend/internal/storage"
@@ -35,6 +37,34 @@ func TestFilesAreStoredReadAndRemoved(t *testing.T) {
 	}
 }
 
+func TestALargeFileIsWrittenInParts(t *testing.T) {
+	dir, err := storage.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = dir.Close() }()
+
+	for offset, part := range map[int64]string{0: "first ", 6: "second"} {
+		if err := dir.WriteAt("a", []byte(part), offset); err != nil {
+			t.Fatal(err)
+		}
+	}
+	file, err := dir.Open("a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = file.Close() }()
+	if got, err := io.ReadAll(file); err != nil || string(got) != "first second" {
+		t.Errorf("content = %q, %v", got, err)
+	}
+	if err := dir.Write("b", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := dir.Names(); err != nil || !slices.Equal(got, []string{"a", "b"}) {
+		t.Errorf("Names() = %v, %v", got, err)
+	}
+}
+
 func TestNoNameLeadsOutOfTheDirectory(t *testing.T) {
 	parent := t.TempDir()
 	secret := filepath.Join(parent, "secret")
@@ -52,6 +82,12 @@ func TestNoNameLeadsOutOfTheDirectory(t *testing.T) {
 	}
 	if err := dir.Write("../secret", nil); err == nil {
 		t.Error("Write() left the directory")
+	}
+	if err := dir.WriteAt("../secret", nil, 0); err == nil {
+		t.Error("WriteAt() left the directory")
+	}
+	if _, err := dir.Open("../secret"); err == nil {
+		t.Error("Open() left the directory")
 	}
 	if err := dir.Remove("../secret"); err == nil {
 		t.Error("Remove() left the directory")

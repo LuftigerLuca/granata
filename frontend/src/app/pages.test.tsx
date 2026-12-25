@@ -2,6 +2,9 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/account", () => ({ Account: () => <p>account card</p> }));
+vi.mock("@/components/demos/demos-page-content", () => ({
+  DemosContent: () => <p>demo list</p>,
+}));
 vi.mock("@/components/maps/map-list", () => ({
   MapList: () => <p>map list</p>,
 }));
@@ -43,6 +46,7 @@ vi.mock("@/components/auth/register-form", () => ({
 }));
 
 import Home from "./page";
+import DemosPage from "./demos/page";
 import EditLineupPage from "./lineups/[id]/edit/page";
 import LineupPage from "./lineups/[id]/page";
 import LoginPage from "./login/page";
@@ -145,6 +149,15 @@ describe("pages", () => {
       screen.getByRole("heading", { level: 1, name: "Practice" }),
     ).toBeInTheDocument();
     expect(screen.getByText("practice session")).toBeInTheDocument();
+  });
+
+  it("the demos page shows the demos", () => {
+    render(<DemosPage />);
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Your demos" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("demo list")).toBeInTheDocument();
   });
 
   it("the progress page shows the overview", () => {
