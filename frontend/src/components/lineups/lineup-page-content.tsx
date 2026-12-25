@@ -1,7 +1,11 @@
+import Link from "next/link";
+import { LineupDetails } from "@/components/lineups/lineup-details";
 import { LineupForm } from "@/components/lineups/lineup-form";
 import { LineupMedia } from "@/components/lineups/lineup-media";
+import { buttonVariants } from "@/components/ui/button";
 import { getLineup } from "@/lib/lineups/queries";
 import { getMap } from "@/lib/maps";
+import { cn } from "@/lib/utils";
 
 /** The form for a new lineup on a map. Reads the session, so it needs a Suspense boundary. */
 export async function NewLineupContent({
@@ -21,6 +25,41 @@ export async function NewLineupContent({
   );
 }
 
+/** One lineup with everything about it. Reads the session, so it needs a Suspense boundary. */
+export async function LineupContent({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const lineup = await getLineup(id);
+  const map = await getMap(lineup.map);
+  return (
+    <>
+      <div className="flex w-full max-w-6xl flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <Link
+            href={`/maps/${map.slug}`}
+            className="text-sm text-muted-foreground underline"
+          >
+            {map.name}
+          </Link>
+          <h1 className="text-2xl font-semibold tracking-tight break-words">
+            {lineup.title}
+          </h1>
+        </div>
+        <Link
+          href={`/lineups/${lineup.id}/edit`}
+          className={cn(buttonVariants({ variant: "outline" }))}
+        >
+          Edit
+        </Link>
+      </div>
+      <LineupDetails lineup={lineup} map={map} />
+    </>
+  );
+}
+
 /** The form for a stored lineup. Reads the session, so it needs a Suspense boundary. */
 export async function EditLineupContent({
   params,
@@ -33,6 +72,9 @@ export async function EditLineupContent({
   return (
     <>
       <h1 className="text-2xl font-semibold tracking-tight">Edit lineup</h1>
+      <Link href={`/lineups/${lineup.id}`} className="text-sm underline">
+        Back to the lineup
+      </Link>
       {/* A changed lineup starts a fresh form instead of showing old values. */}
       <LineupForm
         key={`${lineup.id} ${lineup.updatedAt}`}

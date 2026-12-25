@@ -139,7 +139,7 @@ export function LineupForm({ map, lineup, children }: LineupFormProps) {
     }
     // A new lineup continues on its own page, where screenshots can be added.
     router.push(
-      lineup ? `/maps/${map.slug}` : `/lineups/${outcome.data?.id}/edit`,
+      lineup ? `/lineups/${lineup.id}` : `/lineups/${outcome.data?.id}/edit`,
     );
     router.refresh();
   }

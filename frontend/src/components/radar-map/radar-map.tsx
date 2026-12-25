@@ -56,6 +56,8 @@ export interface MapPosition {
 
 interface RadarMapProps {
   layers: readonly MapLayer[];
+  /** The slug of the layer to start with, by default the first one. */
+  initialLayer?: string;
   markers?: readonly MapMarker[];
   lines?: readonly MapLine[];
   selectedMarkerId?: string;
@@ -98,6 +100,7 @@ const KEY_ACTIONS: Record<string, (v: View) => View> = {
  */
 export function RadarMap({
   layers,
+  initialLayer,
   markers = [],
   lines = [],
   selectedMarkerId,
@@ -110,7 +113,7 @@ export function RadarMap({
     () => layers.filter((l): l is RadarLayer => l.radar !== undefined),
     [layers],
   );
-  const [slug, setSlug] = useState(radarLayers[0]?.slug);
+  const [slug, setSlug] = useState(initialLayer ?? radarLayers[0]?.slug);
   const [view, setView] = useState<View>(FULL_VIEW);
 
   const pointers = useRef(new Map<number, Point>());

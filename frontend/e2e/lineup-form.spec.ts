@@ -51,6 +51,7 @@ test("a user creates a lineup on the map and edits it", async ({ page }) => {
   await expect(page).toHaveURL(/\/lineups\/[0-9a-f-]+\/edit$/);
   await page.goto("/maps/mirage");
   await page.getByRole("link", { name: "Window smoke" }).click();
+  await page.getByRole("link", { name: "Edit" }).click();
   const title = page.getByRole("textbox", { name: "Title" });
   await expect(title).toHaveValue("Window smoke");
   await expect(targetX).toHaveValue(dragged);
@@ -60,7 +61,11 @@ test("a user creates a lineup on the map and edits it", async ({ page }) => {
 
   await title.fill("Window smoke v2");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page).toHaveURL(/\/maps\/mirage$/);
+  await expect(page).toHaveURL(/\/lineups\/[0-9a-f-]+$/);
+  await expect(
+    page.getByRole("heading", { name: "Window smoke v2" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Mirage" }).click();
   await expect(
     page.getByRole("link", { name: "Window smoke v2" }),
   ).toBeVisible();

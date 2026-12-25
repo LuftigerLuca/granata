@@ -2,7 +2,7 @@ import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { getLineups } from "@/lib/lineups/queries";
 
-/** The visitor's lineups on one map, as links to edit them, and the way to a new one. */
+/** The visitor's lineups on one map, as links, and the way to a new one. */
 export async function MapLineups({ mapSlug }: { mapSlug: string }) {
   const lineups = (await getLineups()).filter((l) => l.map === mapSlug);
   return (
@@ -28,7 +28,7 @@ export async function MapLineups({ mapSlug }: { mapSlug: string }) {
           {lineups.map((lineup) => (
             <li key={lineup.id}>
               <Link
-                href={`/lineups/${lineup.id}/edit`}
+                href={`/lineups/${lineup.id}`}
                 className="block rounded-lg border px-4 py-3 font-medium hover:bg-muted"
               >
                 {lineup.title}
