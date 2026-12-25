@@ -69,11 +69,6 @@ describe("LineupMap", () => {
     expect(
       marker("Short (Flash)").querySelector("[data-grenade]"),
     ).toHaveAttribute("data-grenade", "flash");
-    expect(
-      within(screen.getByRole("list", { name: "Grenade types" }))
-        .getAllByRole("listitem")
-        .map((item) => item.textContent),
-    ).toEqual(["Smoke", "Flash", "Molotov", "HE grenade"]);
     expect(preview()).toHaveTextContent("Select a marker");
   });
 
@@ -154,5 +149,11 @@ describe("LineupMap", () => {
 
     expect(screen.getByText(/no lineups on this map/)).toBeInTheDocument();
     expect(preview()).toBeEmptyDOMElement();
+  });
+
+  it("says when the filters match none", () => {
+    render(<LineupMap map={map} lineups={[]} filtered />);
+
+    expect(screen.getByText(/match the filters/)).toBeInTheDocument();
   });
 });

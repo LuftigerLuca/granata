@@ -19,19 +19,16 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { mediaUrl } from "@/lib/lineups/media";
-import {
-  GRENADE_TYPES,
-  SIDES,
-  TECHNIQUES,
-  valuesOf,
-} from "@/lib/lineups/options";
+import { GRENADE_TYPES, SIDES, TECHNIQUES } from "@/lib/lineups/options";
 import type { Lineup } from "@/lib/lineups/schema";
 import { cn } from "@/lib/utils";
 
 interface LineupMapProps {
   map: { slug: string; name: string; layers: MapLayer[] };
-  /** The lineups on this map. */
+  /** The lineups to show on this map. */
   lineups: Lineup[];
+  /** Whether the visitor may have more lineups that a filter hides. */
+  filtered?: boolean;
 }
 
 /** Lineups from exactly the same spot, whose markers cover each other. */
@@ -44,7 +41,7 @@ const sameSpot = (a: Lineup, b: Lineup) =>
  * A map with a marker at the throw position of every lineup. A click on a marker
  * shows where the grenade goes and a preview that leads to the lineup.
  */
-export function LineupMap({ map, lineups }: LineupMapProps) {
+export function LineupMap({ map, lineups, filtered }: LineupMapProps) {
   const [selectedId, setSelectedId] = useState<string>();
   const selected = lineups.find((l) => l.id === selectedId);
   const previewed = selected
@@ -70,36 +67,23 @@ export function LineupMap({ map, lineups }: LineupMapProps) {
 
   return (
     <div className="grid w-full max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-      <div className="flex flex-col gap-3">
-        <RadarMap
-          layers={map.layers}
-          label={`${map.name} radar`}
-          markers={markers}
-          lines={previewed.map((l) => ({
-            id: l.id,
-            from: l.throw,
-            to: l.target,
-          }))}
-          selectedMarkerId={selected?.id}
-          onMapClick={() => setSelectedId(undefined)}
-          onMarkerClick={({ id }) => {
-            if (lineups.some((l) => l.id === id)) {
-              setSelectedId(id);
-            }
-          }}
-        />
-        <ul
-          aria-label="Grenade types"
-          className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground"
-        >
-          {valuesOf(GRENADE_TYPES).map((type) => (
-            <li key={type} className="flex items-center gap-1.5">
-              <GrenadeIcon type={type} />
-              {GRENADE_TYPES[type]}
-            </li>
-          ))}
-        </ul>
-      </div>
+      <RadarMap
+        layers={map.layers}
+        label={`${map.name} radar`}
+        markers={markers}
+        lines={previewed.map((l) => ({
+          id: l.id,
+          from: l.throw,
+          to: l.target,
+        }))}
+        selectedMarkerId={selected?.id}
+        onMapClick={() => setSelectedId(undefined)}
+        onMarkerClick={({ id }) => {
+          if (lineups.some((l) => l.id === id)) {
+            setSelectedId(id);
+          }
+        }}
+      />
       <div className="flex min-w-0 flex-col gap-6">
         <section
           aria-label="Preview"
@@ -127,7 +111,9 @@ export function LineupMap({ map, lineups }: LineupMapProps) {
           </div>
           {lineups.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              You have no lineups on this map yet.
+              {filtered
+                ? "None of your lineups on this map match the filters."
+                : "You have no lineups on this map yet."}
             </p>
           ) : (
             <ul className="grid gap-2">

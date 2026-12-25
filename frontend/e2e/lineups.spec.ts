@@ -31,7 +31,7 @@ test("a user manages their lineups and nobody else can touch them", async ({
   expect(tags).toEqual(["b-site", "retake"]);
 
   const listed = await (await request.get("/api/lineups")).json();
-  expect(listed.map((l: { id: string }) => l.id)).toEqual([id]);
+  expect(listed.items.map((l: { id: string }) => l.id)).toEqual([id]);
 
   const changed = await request.put(`/api/lineups/${id}`, {
     data: { ...lineup, title: "Vent smoke v2" },
@@ -53,7 +53,10 @@ test("a user manages their lineups and nobody else can touch them", async ({
     (await other.put(`/api/lineups/${id}`, { data: lineup })).status(),
   ).toBe(404);
   expect((await other.delete(`/api/lineups/${id}`)).status()).toBe(404);
-  expect(await (await other.get("/api/lineups")).json()).toEqual([]);
+  expect(await (await other.get("/api/lineups")).json()).toEqual({
+    items: [],
+    hasMore: false,
+  });
   await other.dispose();
 
   // The owner's lineup is untouched and can be deleted.

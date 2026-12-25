@@ -56,7 +56,16 @@ type Lineups interface {
 	Create(ctx context.Context, owner uuid.UUID, in lineups.Input) (lineups.Lineup, error)
 	Update(ctx context.Context, owner, id uuid.UUID, in lineups.Input) (lineups.Lineup, error)
 	Get(ctx context.Context, owner, id uuid.UUID) (lineups.Lineup, error)
-	List(ctx context.Context, owner uuid.UUID) ([]lineups.Lineup, error)
+	List(ctx context.Context, owner uuid.UUID, filter lineups.Filter) (lineups.Page, error)
+	Tags(ctx context.Context, owner uuid.UUID, mapSlug string) ([]string, error)
+	CreateSet(ctx context.Context, owner uuid.UUID, in lineups.SetInput) (lineups.Set, error)
+	UpdateSet(ctx context.Context, owner, id uuid.UUID, in lineups.SetInput) (lineups.Set, error)
+	DeleteSet(ctx context.Context, owner, id uuid.UUID) error
+	ListSets(ctx context.Context, owner uuid.UUID) ([]lineups.Set, error)
+	GetSet(ctx context.Context, owner, id uuid.UUID) (lineups.Set, []lineups.Lineup, error)
+	AddToSet(ctx context.Context, owner, set, lineup uuid.UUID) error
+	RemoveFromSet(ctx context.Context, owner, set, lineup uuid.UUID) error
+	SortSet(ctx context.Context, owner, set uuid.UUID, order []uuid.UUID) error
 	Delete(ctx context.Context, owner, id uuid.UUID) error
 	AddMedia(ctx context.Context, owner, lineup uuid.UUID, data []byte) (lineups.Media, error)
 	ReadMedia(ctx context.Context, owner, lineup, media uuid.UUID) ([]byte, error)
@@ -219,15 +228,56 @@ func (s service) ListLineups(ctx context.Context, request api.ListLineupsRequest
 	case err != nil:
 		return nil, err
 	}
-	list, err := s.lineups.List(ctx, user.ID)
+	page, err := s.lineups.List(ctx, user.ID, toLineupFilter(request.Params))
+	switch {
+	case errors.Is(err, lineups.ErrInvalidInput):
+		return api.ListLineups400JSONResponse{Code: "invalid_input", Message: err.Error()}, nil
+	case err != nil:
+		return nil, err
+	}
+	items := make([]api.Lineup, 0, len(page.Lineups))
+	for _, l := range page.Lineups {
+		items = append(items, toAPILineup(l))
+	}
+	return api.ListLineups200JSONResponse{Items: items, HasMore: page.HasMore}, nil
+}
+
+func (s service) ListTags(ctx context.Context, request api.ListTagsRequestObject) (api.ListTagsResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.ListTags401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	tags, err := s.lineups.Tags(ctx, user.ID, valueOr(request.Params.Map, ""))
 	if err != nil {
 		return nil, err
 	}
-	body := make(api.ListLineups200JSONResponse, 0, len(list))
-	for _, l := range list {
-		body = append(body, toAPILineup(l))
+	return append(api.ListTags200JSONResponse{}, tags...), nil
+}
+
+func toLineupFilter(p api.ListLineupsParams) lineups.Filter {
+	filter := lineups.Filter{
+		Map:    valueOr(p.Map, ""),
+		Side:   dbgen.TeamSide(valueOr(p.Side, "")),
+		Tags:   valueOr(p.Tag, nil),
+		Search: valueOr(p.Q, ""),
+		Limit:  valueOr(p.Limit, lineups.DefaultPageSize),
+		Offset: valueOr(p.Offset, 0),
 	}
-	return body, nil
+	for _, t := range valueOr(p.GrenadeType, nil) {
+		filter.GrenadeTypes = append(filter.GrenadeTypes, dbgen.GrenadeType(t))
+	}
+	return filter
+}
+
+// valueOr returns the value of an optional parameter, or fallback without one.
+func valueOr[T any](v *T, fallback T) T {
+	if v == nil {
+		return fallback
+	}
+	return *v
 }
 
 func (s service) CreateLineup(ctx context.Context, request api.CreateLineupRequestObject) (api.CreateLineupResponseObject, error) {

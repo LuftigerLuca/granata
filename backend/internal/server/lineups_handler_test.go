@@ -56,7 +56,8 @@ var (
 
 // fakeLineups answers with fixed lineups and records what it was asked.
 type fakeLineups struct {
-	list []lineups.Lineup
+	page lineups.Page
+	tags []string
 	err  error
 	echo bool // Update answers with the input instead of the fixed lineup
 
@@ -65,6 +66,12 @@ type fakeLineups struct {
 	media uuid.UUID
 	input lineups.Input
 	data  []byte
+
+	filter  lineups.Filter
+	mapSlug string
+
+	setInput lineups.SetInput
+	order    []uuid.UUID
 }
 
 func (f *fakeLineups) AddMedia(_ context.Context, owner, lineup uuid.UUID, data []byte) (lineups.Media, error) {
@@ -100,9 +107,14 @@ func (f *fakeLineups) Get(_ context.Context, owner, id uuid.UUID) (lineups.Lineu
 	return testLineup, f.err
 }
 
-func (f *fakeLineups) List(_ context.Context, owner uuid.UUID) ([]lineups.Lineup, error) {
-	f.owner = owner
-	return f.list, f.err
+func (f *fakeLineups) List(_ context.Context, owner uuid.UUID, filter lineups.Filter) (lineups.Page, error) {
+	f.owner, f.filter = owner, filter
+	return f.page, f.err
+}
+
+func (f *fakeLineups) Tags(_ context.Context, owner uuid.UUID, mapSlug string) ([]string, error) {
+	f.owner, f.mapSlug = owner, mapSlug
+	return f.tags, f.err
 }
 
 func (f *fakeLineups) Delete(_ context.Context, owner, id uuid.UUID) error {
@@ -120,6 +132,15 @@ type endpoint struct {
 
 var lineupEndpoints = []endpoint{
 	{"list", http.MethodGet, "/lineups", ""},
+	{"list tags", http.MethodGet, "/tags", ""},
+	{"list sets", http.MethodGet, "/sets", ""},
+	{"create set", http.MethodPost, "/sets", setBody},
+	{"get set", http.MethodGet, setPath, ""},
+	{"update set", http.MethodPut, setPath, setBody},
+	{"delete set", http.MethodDelete, setPath, ""},
+	{"sort set", http.MethodPut, setPath + "/lineups", orderBody},
+	{"add to set", http.MethodPut, setLineupPath, ""},
+	{"remove from set", http.MethodDelete, setLineupPath, ""},
 	{"create", http.MethodPost, "/lineups", lineupBody},
 	{"get", http.MethodGet, lineupPath, ""},
 	{"update", http.MethodPut, lineupPath, lineupBody},
@@ -209,17 +230,23 @@ func checkSentInput(t *testing.T, f *fakeLineups) {
 
 func TestListLineups(t *testing.T) {
 	t.Run("returns the lineups", func(t *testing.T) {
-		f := &fakeLineups{list: []lineups.Lineup{testLineup}}
+		f := &fakeLineups{page: lineups.Page{Lineups: []lineups.Lineup{testLineup}, HasMore: true}}
 		rec := send(newLineupServer(f, &fakeAuth{}), http.MethodGet, "/lineups", "", true)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d (%s)", rec.Code, rec.Body)
 		}
-		var list []json.RawMessage
-		if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil || len(list) != 1 {
-			t.Fatalf("body = %s, want one lineup", rec.Body)
+		var page struct {
+			Items   []json.RawMessage
+			HasMore bool
 		}
-		checkTestLineup(t, list[0])
+		if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil || len(page.Items) != 1 || !page.HasMore {
+			t.Fatalf("body = %s, want one lineup and more to come", rec.Body)
+		}
+		checkTestLineup(t, page.Items[0])
+		if want := (lineups.Filter{Limit: lineups.DefaultPageSize}); !reflect.DeepEqual(f.filter, want) {
+			t.Errorf("filter = %+v, want %+v", f.filter, want)
+		}
 		if f.owner != testUser.ID {
 			t.Errorf("listed the lineups of %v, want the logged-in user", f.owner)
 		}
@@ -227,10 +254,63 @@ func TestListLineups(t *testing.T) {
 
 	t.Run("no lineups is an empty list", func(t *testing.T) {
 		rec := send(newLineupServer(&fakeLineups{}, &fakeAuth{}), http.MethodGet, "/lineups", "", true)
-		if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != "[]" {
-			t.Errorf("answer = %d %q, want 200 []", rec.Code, rec.Body)
+		if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"hasMore":false,"items":[]}` {
+			t.Errorf("answer = %d %q, want 200 and an empty list", rec.Code, rec.Body)
 		}
 	})
+
+	t.Run("passes the filters on", func(t *testing.T) {
+		f := &fakeLineups{}
+		path := "/lineups?map=nuke&grenadeType=smoke&grenadeType=he&side=ct&tag=a-site&tag=retake&q=vent%20x&limit=7&offset=14"
+		rec := send(newLineupServer(f, &fakeAuth{}), http.MethodGet, path, "", true)
+
+		want := lineups.Filter{
+			Map: "nuke", GrenadeTypes: []dbgen.GrenadeType{dbgen.GrenadeTypeSmoke, dbgen.GrenadeTypeHe}, Side: dbgen.TeamSideCt,
+			Tags: []string{"a-site", "retake"}, Search: "vent x", Limit: 7, Offset: 14,
+		}
+		if rec.Code != http.StatusOK || !reflect.DeepEqual(f.filter, want) {
+			t.Errorf("status = %d, filter = %+v, want %+v", rec.Code, f.filter, want)
+		}
+	})
+
+	t.Run("an invalid filter", func(t *testing.T) {
+		f := &fakeLineups{err: errors.Join(lineups.ErrInvalidInput, errors.New("unknown side"))}
+		rec := send(newLineupServer(f, &fakeAuth{}), http.MethodGet, "/lineups?side=x", "", true)
+		if rec.Code != http.StatusBadRequest || errorCode(t, rec) != "invalid_input" || !strings.Contains(rec.Body.String(), "unknown side") {
+			t.Errorf("answer = %d %s, want 400 invalid_input with the reason", rec.Code, rec.Body)
+		}
+	})
+
+	t.Run("a limit that is not a number", func(t *testing.T) {
+		rec := send(newLineupServer(&fakeLineups{}, &fakeAuth{}), http.MethodGet, "/lineups?limit=many", "", true)
+		if rec.Code != http.StatusBadRequest || errorCode(t, rec) != "invalid_request" {
+			t.Errorf("answer = %d %s, want 400 invalid_request", rec.Code, rec.Body)
+		}
+	})
+}
+
+func TestListTags(t *testing.T) {
+	for name, tc := range map[string]struct {
+		tags    []string
+		path    string
+		mapSlug string
+		want    string
+	}{
+		"of a map":    {[]string{"a-site", "retake"}, "/tags?map=nuke", "nuke", `["a-site","retake"]`},
+		"without any": {nil, "/tags", "", `[]`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := &fakeLineups{tags: tc.tags}
+			rec := send(newLineupServer(f, &fakeAuth{}), http.MethodGet, tc.path, "", true)
+
+			if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != tc.want {
+				t.Errorf("answer = %d %s, want 200 %s", rec.Code, rec.Body, tc.want)
+			}
+			if f.owner != testUser.ID || f.mapSlug != tc.mapSlug {
+				t.Errorf("asked for %q of %v, want %q of the logged-in user", f.mapSlug, f.owner, tc.mapSlug)
+			}
+		})
+	}
 }
 
 func TestCreateLineup(t *testing.T) {

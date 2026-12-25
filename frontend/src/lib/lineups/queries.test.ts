@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { getLineup, getLineups } from "./queries";
+import { getLineup, getLineups, getTags } from "./queries";
 
 const lineup = { id: "1", title: "Window smoke" };
 
@@ -48,19 +48,77 @@ const unauthenticated = () =>
 
 describe("getLineups", () => {
   it("returns the lineups and sends the session along", async () => {
-    const fetchMock = vi.fn(async () => jsonResponse([lineup]));
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ items: [lineup], hasMore: false }),
+    );
 
-    await expect(getLineups(asFetch(fetchMock))).resolves.toEqual([lineup]);
+    await expect(
+      getLineups("nuke", { types: [], tags: [], q: "" }, asFetch(fetchMock)),
+    ).resolves.toEqual([lineup]);
 
-    expect(requestOf(fetchMock).url).toBe("http://localhost:8080/lineups");
+    expect(requestOf(fetchMock).url).toBe(
+      "http://localhost:8080/lineups?map=nuke&limit=200&offset=0",
+    );
     expect(requestOf(fetchMock).headers.get("cookie")).toBe(
       "granata_session=secret-token",
     );
   });
 
+  it("passes the filters on and reads all pages", async () => {
+    const second = { id: "2", title: "Short flash" };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ items: [lineup], hasMore: true }))
+      .mockResolvedValueOnce(jsonResponse({ items: [second], hasMore: false }));
+
+    await expect(
+      getLineups(
+        "mirage",
+        { types: ["smoke", "he"], side: "t", tags: ["a", "b c"], q: "x&y" },
+        asFetch(fetchMock),
+      ),
+    ).resolves.toEqual([lineup, second]);
+
+    const queries = fetchMock.mock.calls.map(
+      ([request]) => new URL((request as Request).url).searchParams,
+    );
+    expect(queries.map((query) => query.get("offset"))).toEqual(["0", "1"]);
+    for (const query of queries) {
+      expect(query.getAll("grenadeType")).toEqual(["smoke", "he"]);
+      expect(query.get("side")).toBe("t");
+      expect(query.getAll("tag")).toEqual(["a", "b c"]);
+      expect(query.get("q")).toBe("x&y");
+    }
+  });
+
   it("sends visitors with an invalid session to the login page", async () => {
     await expect(
-      getLineups(asFetch(vi.fn(async () => unauthenticated()))),
+      getLineups(
+        "nuke",
+        { types: [], tags: [], q: "" },
+        asFetch(vi.fn(async () => unauthenticated())),
+      ),
+    ).rejects.toThrow("NEXT_REDIRECT /login");
+  });
+});
+
+describe("getTags", () => {
+  it("returns the tags of the lineups on the map", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(["mid", "retake"]));
+
+    await expect(getTags("nuke", asFetch(fetchMock))).resolves.toEqual([
+      "mid",
+      "retake",
+    ]);
+
+    expect(requestOf(fetchMock).url).toBe(
+      "http://localhost:8080/tags?map=nuke",
+    );
+  });
+
+  it("sends visitors with an invalid session to the login page", async () => {
+    await expect(
+      getTags("nuke", asFetch(vi.fn(async () => unauthenticated()))),
     ).rejects.toThrow("NEXT_REDIRECT /login");
   });
 });

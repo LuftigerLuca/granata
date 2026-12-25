@@ -1,20 +1,31 @@
 import Link from "next/link";
+import { LineupFilters } from "@/components/lineups/lineup-filters";
 import { LineupMap } from "@/components/lineups/lineup-map";
 import { buttonVariants } from "@/components/ui/button";
-import { getLineups } from "@/lib/lineups/queries";
+import {
+  parseFilters,
+  toQuery,
+  type SearchParams,
+} from "@/lib/lineups/filters";
+import { getLineups, getTags } from "@/lib/lineups/queries";
 import { getMap, getMaps } from "@/lib/maps";
 
-/** The choice of maps and one map with the visitor's lineups. Reads the session, so it needs a Suspense boundary. */
+/** The choice of maps and one map with the visitor's lineups, filtered by the query of the URL. Reads the session, so it needs a Suspense boundary. */
 export async function MapPageContent({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<SearchParams>;
 }) {
   const { slug } = await params;
-  const [map, maps, lineups] = await Promise.all([
+  const filters = parseFilters(await searchParams);
+  const query = toQuery(filters);
+  const [map, maps, lineups, tags] = await Promise.all([
     getMap(slug),
     getMaps(),
-    getLineups(),
+    getLineups(slug, filters),
+    getTags(slug),
   ]);
   return (
     <>
@@ -24,7 +35,7 @@ export async function MapPageContent({
           {maps.map(({ slug, name }) => (
             <li key={slug}>
               <Link
-                href={`/maps/${slug}`}
+                href={`/maps/${slug}${query}`}
                 aria-current={slug === map.slug ? "page" : undefined}
                 className={buttonVariants({
                   variant: slug === map.slug ? "secondary" : "ghost",
@@ -37,10 +48,17 @@ export async function MapPageContent({
           ))}
         </ul>
       </nav>
+      <LineupFilters
+        path={`/maps/${map.slug}`}
+        filters={filters}
+        tags={tags}
+        count={lineups.length}
+      />
       <LineupMap
         key={map.slug}
         map={map}
-        lineups={lineups.filter((l) => l.map === map.slug)}
+        lineups={lineups}
+        filtered={query !== ""}
       />
     </>
   );
