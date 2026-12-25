@@ -67,6 +67,59 @@ func (e GrenadeType) Valid() bool {
 	return false
 }
 
+type LearningStatus string
+
+const (
+	LearningStatusNew      LearningStatus = "new"
+	LearningStatusLearning LearningStatus = "learning"
+	LearningStatusKnown    LearningStatus = "known"
+)
+
+func (e *LearningStatus) Scan(src any) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = LearningStatus(s)
+	case string:
+		*e = LearningStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for LearningStatus: %T", src)
+	}
+	return nil
+}
+
+type NullLearningStatus struct {
+	LearningStatus LearningStatus
+	Valid          bool // Valid is true if LearningStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullLearningStatus) Scan(value any) error {
+	if value == nil {
+		ns.LearningStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.LearningStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullLearningStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.LearningStatus), nil
+}
+
+func (e LearningStatus) Valid() bool {
+	switch e {
+	case LearningStatusNew,
+		LearningStatusLearning,
+		LearningStatusKnown:
+		return true
+	}
+	return false
+}
+
 type MediaKind string
 
 const (
@@ -292,28 +345,30 @@ type Invitation struct {
 }
 
 type Lineup struct {
-	ID            uuid.UUID
-	OwnerID       uuid.UUID
-	MapID         uuid.UUID
-	ThrowLayerID  uuid.UUID
-	TargetLayerID uuid.UUID
-	Title         string
-	Description   string
-	GrenadeType   GrenadeType
-	Side          TeamSide
-	Technique     ThrowTechnique
-	Strength      ThrowStrength
-	ThrowX        float64
-	ThrowY        float64
-	ThrowZ        pgtype.Float8
-	TargetX       float64
-	TargetY       float64
-	TargetZ       pgtype.Float8
-	Pitch         float64
-	Yaw           float64
-	CreatedAt     pgtype.Timestamptz
-	UpdatedAt     pgtype.Timestamptz
-	ShareToken    pgtype.Text
+	ID              uuid.UUID
+	OwnerID         uuid.UUID
+	MapID           uuid.UUID
+	ThrowLayerID    uuid.UUID
+	TargetLayerID   uuid.UUID
+	Title           string
+	Description     string
+	GrenadeType     GrenadeType
+	Side            TeamSide
+	Technique       ThrowTechnique
+	Strength        ThrowStrength
+	ThrowX          float64
+	ThrowY          float64
+	ThrowZ          pgtype.Float8
+	TargetX         float64
+	TargetY         float64
+	TargetZ         pgtype.Float8
+	Pitch           float64
+	Yaw             float64
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	ShareToken      pgtype.Text
+	CopiedFromID    uuid.NullUUID
+	CopiedFromOwner pgtype.Text
 }
 
 type LineupMedium struct {
@@ -326,14 +381,24 @@ type LineupMedium struct {
 	CreatedAt   pgtype.Timestamptz
 }
 
+type LineupProgress struct {
+	UserID    uuid.UUID
+	LineupID  uuid.UUID
+	Status    LearningStatus
+	Favorite  bool
+	UpdatedAt pgtype.Timestamptz
+}
+
 type LineupSet struct {
-	ID          uuid.UUID
-	OwnerID     uuid.UUID
-	Name        string
-	Description string
-	CreatedAt   pgtype.Timestamptz
-	UpdatedAt   pgtype.Timestamptz
-	ShareToken  pgtype.Text
+	ID              uuid.UUID
+	OwnerID         uuid.UUID
+	Name            string
+	Description     string
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	ShareToken      pgtype.Text
+	CopiedFromID    uuid.NullUUID
+	CopiedFromOwner pgtype.Text
 }
 
 type LineupSetItem struct {

@@ -13,40 +13,67 @@ import (
 )
 
 const findSharedLineup = `-- name: FindSharedLineup :one
-SELECT l.id, l.owner_id, u.username AS owner_name
-FROM lineups l JOIN users u ON u.id = l.owner_id
-WHERE l.share_token = $1::text
+SELECT l.id, l.owner_id, u.username AS owner_name, mine.id AS library_id
+FROM lineups l
+JOIN users u ON u.id = l.owner_id
+LEFT JOIN lineups mine ON mine.owner_id = $1 AND (mine.id = l.id OR mine.copied_from_id = l.id)
+WHERE l.share_token = $2::text
 `
+
+type FindSharedLineupParams struct {
+	Viewer uuid.UUID
+	Token  string
+}
 
 type FindSharedLineupRow struct {
 	ID        uuid.UUID
 	OwnerID   uuid.UUID
 	OwnerName string
+	LibraryID uuid.NullUUID
 }
 
-func (q *Queries) FindSharedLineup(ctx context.Context, token string) (FindSharedLineupRow, error) {
-	row := q.db.QueryRow(ctx, findSharedLineup, token)
+// library_id is what the viewer has of it: their copy, or the original as its owner.
+func (q *Queries) FindSharedLineup(ctx context.Context, arg FindSharedLineupParams) (FindSharedLineupRow, error) {
+	row := q.db.QueryRow(ctx, findSharedLineup, arg.Viewer, arg.Token)
 	var i FindSharedLineupRow
-	err := row.Scan(&i.ID, &i.OwnerID, &i.OwnerName)
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.OwnerName,
+		&i.LibraryID,
+	)
 	return i, err
 }
 
 const findSharedSet = `-- name: FindSharedSet :one
-SELECT s.id, s.owner_id, u.username AS owner_name
-FROM lineup_sets s JOIN users u ON u.id = s.owner_id
-WHERE s.share_token = $1::text
+SELECT s.id, s.owner_id, u.username AS owner_name, mine.id AS library_id
+FROM lineup_sets s
+JOIN users u ON u.id = s.owner_id
+LEFT JOIN lineup_sets mine ON mine.owner_id = $1 AND (mine.id = s.id OR mine.copied_from_id = s.id)
+WHERE s.share_token = $2::text
 `
+
+type FindSharedSetParams struct {
+	Viewer uuid.UUID
+	Token  string
+}
 
 type FindSharedSetRow struct {
 	ID        uuid.UUID
 	OwnerID   uuid.UUID
 	OwnerName string
+	LibraryID uuid.NullUUID
 }
 
-func (q *Queries) FindSharedSet(ctx context.Context, token string) (FindSharedSetRow, error) {
-	row := q.db.QueryRow(ctx, findSharedSet, token)
+func (q *Queries) FindSharedSet(ctx context.Context, arg FindSharedSetParams) (FindSharedSetRow, error) {
+	row := q.db.QueryRow(ctx, findSharedSet, arg.Viewer, arg.Token)
 	var i FindSharedSetRow
-	err := row.Scan(&i.ID, &i.OwnerID, &i.OwnerName)
+	err := row.Scan(
+		&i.ID,
+		&i.OwnerID,
+		&i.OwnerName,
+		&i.LibraryID,
+	)
 	return i, err
 }
 

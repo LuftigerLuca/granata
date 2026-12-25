@@ -881,6 +881,48 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /lineups/{id}/progress:
+    patch:
+      operationId: updateLineupProgress
+      summary: Change how far you are with a lineup
+      description: Only for your own lineups. A value that is left out stays as it is.
+      tags: [learning]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/LineupId"
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LineupProgressChange"
+      responses:
+        "200":
+          description: The progress after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LineupProgress"
+        "400":
+          description: The status is unknown (`invalid_input`), or the id or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no lineup with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /lineups/{id}/share:
     get:
       operationId: getLineupShare
@@ -1115,6 +1157,45 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /shared/lineups/{token}/copy:
+    post:
+      operationId: copySharedLineup
+      summary: Copy a shared lineup into your library
+      description: |
+        Creates an independent copy of the lineup, including the
+        screenshots. Nothing is copied twice: whoever already has a copy, or owns
+        the lineup, gets the id of that one.
+      tags: [sharing]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ShareToken"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The lineup was already in your library.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryEntry"
+        "201":
+          description: The new copy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryEntry"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The token is unknown or was revoked (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /shared/lineups/{token}/media/{mediaId}:
     get:
       operationId: getSharedLineupMedia
@@ -1175,6 +1256,45 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SharedLineupSet"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The token is unknown or was revoked (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /shared/sets/{token}/copy:
+    post:
+      operationId: copySharedSet
+      summary: Copy a shared set into your library
+      description: |
+        Creates an independent copy of the set and of its lineups, including the
+        screenshots. Nothing is copied twice: whoever already has a copy, or owns
+        the set, gets the id of that one. Lineups that were copied before are used again.
+      tags: [sharing]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/ShareToken"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The set was already in your library.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryEntry"
+        "201":
+          description: The new copy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryEntry"
         "401":
           description: There is no valid session (`unauthenticated`).
           content:
@@ -1504,6 +1624,13 @@ components:
           description: The screenshots in display order.
           items:
             $ref: "#/components/schemas/LineupMedia"
+        copiedFrom:
+          type: string
+          description: The username of the user whose shared lineup this is a copy of. Absent when it is not a copy.
+        progress:
+          description: How far you are with your own lineup. Absent in shared content.
+          allOf:
+            - $ref: "#/components/schemas/LineupProgress"
         createdAt:
           type: string
           format: date-time
@@ -1536,6 +1663,9 @@ components:
           type: string
         lineupCount:
           type: integer
+        copiedFrom:
+          type: string
+          description: The username of the user whose shared set this is a copy of. Absent when it is not a copy.
         createdAt:
           type: string
           format: date-time
@@ -1559,6 +1689,32 @@ components:
         token:
           type: string
           description: The secret part of the link. Absent when nothing is shared.
+    LearningStatus:
+      type: string
+      enum: [new, learning, known]
+    LineupProgress:
+      type: object
+      required: [status, favorite]
+      properties:
+        status:
+          $ref: "#/components/schemas/LearningStatus"
+        favorite:
+          type: boolean
+    LineupProgressChange:
+      type: object
+      properties:
+        status:
+          $ref: "#/components/schemas/LearningStatus"
+        favorite:
+          type: boolean
+    LibraryEntry:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The id in your own library.
     SharedLineup:
       type: object
       required: [owner, lineup]
@@ -1566,6 +1722,10 @@ components:
         owner:
           type: string
           description: The username of the owner.
+        libraryId:
+          type: string
+          format: uuid
+          description: The id in your own library, absent when it is not there. It is your copy, or the original when you own it.
         lineup:
           $ref: "#/components/schemas/Lineup"
     SharedLineupSet:
@@ -1575,6 +1735,10 @@ components:
         owner:
           type: string
           description: The username of the owner.
+        libraryId:
+          type: string
+          format: uuid
+          description: The id in your own library, absent when it is not there. It is your copy, or the original when you own it.
         set:
           $ref: "#/components/schemas/LineupSet"
         lineups:

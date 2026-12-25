@@ -174,6 +174,7 @@ func toAPISet(set lineups.Set) api.LineupSet {
 		Name:        set.Name,
 		Description: set.Description,
 		LineupCount: set.LineupCount,
+		CopiedFrom:  optional(set.CopiedFrom),
 		CreatedAt:   set.CreatedAt,
 		UpdatedAt:   set.UpdatedAt,
 	}

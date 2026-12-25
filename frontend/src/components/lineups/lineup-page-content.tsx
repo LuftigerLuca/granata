@@ -2,6 +2,7 @@ import Link from "next/link";
 import { LineupDetails } from "@/components/lineups/lineup-details";
 import { LineupForm } from "@/components/lineups/lineup-form";
 import { LineupMedia } from "@/components/lineups/lineup-media";
+import { LineupProgress } from "@/components/lineups/lineup-progress";
 import { ShareLink } from "@/components/shares/share-link";
 import { buttonVariants } from "@/components/ui/button";
 import { getLineup } from "@/lib/lineups/queries";
@@ -53,12 +54,15 @@ export async function LineupContent({
             {lineup.title}
           </h1>
         </div>
-        <Link
-          href={`/lineups/${lineup.id}/edit`}
-          className={cn(buttonVariants({ variant: "outline" }))}
-        >
-          Edit
-        </Link>
+        <div className="flex items-center gap-3">
+          <LineupProgress lineup={lineup} />
+          <Link
+            href={`/lineups/${lineup.id}/edit`}
+            className={cn(buttonVariants({ variant: "outline" }))}
+          >
+            Edit
+          </Link>
+        </div>
       </div>
       <LineupDetails lineup={lineup} map={map} />
       <div className="w-full max-w-6xl">

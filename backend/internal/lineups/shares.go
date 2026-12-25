@@ -13,6 +13,15 @@ import (
 // the share can read it, but not change it. The functions without an owner take such
 // a token; an unknown or revoked one is ErrNotFound.
 
+// Share is what comes with shared content.
+type Share struct {
+	// Owner is the name of the user who shared it.
+	Owner string
+	// LibraryID is the lineup or set in the library of the reader: their copy, or the
+	// original as its owner.
+	LibraryID uuid.NullUUID
+}
+
 // LineupShare returns the token of a lineup of the owner, empty when it is private.
 func (s *Service) LineupShare(ctx context.Context, owner, id uuid.UUID) (string, error) {
 	token, err := s.q.GetLineupShare(ctx, dbgen.GetLineupShareParams{ID: id, OwnerID: owner})
@@ -66,38 +75,42 @@ func (s *Service) UnshareSet(ctx context.Context, owner, id uuid.UUID) error {
 	return nil
 }
 
-// SharedLineup returns the lineup of a token and the name of its owner.
-func (s *Service) SharedLineup(ctx context.Context, token string) (string, Lineup, error) {
-	found, err := s.findSharedLineup(ctx, token)
+// SharedLineup returns the lineup of a token.
+func (s *Service) SharedLineup(ctx context.Context, viewer uuid.UUID, token string) (Share, Lineup, error) {
+	found, err := s.findSharedLineup(ctx, viewer, token)
 	if err != nil {
-		return "", Lineup{}, err
+		return Share{}, Lineup{}, err
 	}
 	lineup, err := s.Get(ctx, found.OwnerID, found.ID)
 	if err != nil {
-		return "", Lineup{}, err
+		return Share{}, Lineup{}, err
 	}
-	return found.OwnerName, lineup, nil
+	lineup.Progress = nil // it is the owner's
+	return Share{Owner: found.OwnerName, LibraryID: found.LibraryID}, lineup, nil
 }
 
-// SharedSet returns the set of a token, its lineups and the name of its owner.
-func (s *Service) SharedSet(ctx context.Context, token string) (string, Set, []Lineup, error) {
+// SharedSet returns the set of a token and its lineups.
+func (s *Service) SharedSet(ctx context.Context, viewer uuid.UUID, token string) (Share, Set, []Lineup, error) {
 	if !isText(token) {
-		return "", Set{}, nil, ErrNotFound
+		return Share{}, Set{}, nil, ErrNotFound
 	}
-	found, err := s.q.FindSharedSet(ctx, token)
+	found, err := s.q.FindSharedSet(ctx, dbgen.FindSharedSetParams{Token: token, Viewer: viewer})
 	if err != nil {
-		return "", Set{}, nil, notFoundOr("find shared set", err)
+		return Share{}, Set{}, nil, notFoundOr("find shared set", err)
 	}
 	set, lineups, err := s.GetSet(ctx, found.OwnerID, found.ID)
 	if err != nil {
-		return "", Set{}, nil, err
+		return Share{}, Set{}, nil, err
 	}
-	return found.OwnerName, set, lineups, nil
+	for i := range lineups {
+		lineups[i].Progress = nil // it is the owner's
+	}
+	return Share{Owner: found.OwnerName, LibraryID: found.LibraryID}, set, lineups, nil
 }
 
 // SharedLineupMedia returns the WebP file of a screenshot of a shared lineup.
 func (s *Service) SharedLineupMedia(ctx context.Context, token string, media uuid.UUID) ([]byte, error) {
-	found, err := s.findSharedLineup(ctx, token)
+	found, err := s.findSharedLineup(ctx, uuid.Nil, token)
 	if err != nil {
 		return nil, err
 	}
@@ -116,11 +129,11 @@ func (s *Service) SharedSetMedia(ctx context.Context, token string, media uuid.U
 	return s.ReadMedia(ctx, found.OwnerID, found.LineupID, media)
 }
 
-func (s *Service) findSharedLineup(ctx context.Context, token string) (dbgen.FindSharedLineupRow, error) {
+func (s *Service) findSharedLineup(ctx context.Context, viewer uuid.UUID, token string) (dbgen.FindSharedLineupRow, error) {
 	if !isText(token) {
 		return dbgen.FindSharedLineupRow{}, ErrNotFound
 	}
-	found, err := s.q.FindSharedLineup(ctx, token)
+	found, err := s.q.FindSharedLineup(ctx, dbgen.FindSharedLineupParams{Token: token, Viewer: viewer})
 	if err != nil {
 		return dbgen.FindSharedLineupRow{}, notFoundOr("find shared lineup", err)
 	}

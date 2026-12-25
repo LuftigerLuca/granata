@@ -34,12 +34,12 @@ func shareFixture(t *testing.T) (*lineups.Service, lineups.Lineup, lineups.Set, 
 	return svc, lineup, set, media, map[string]shareOps{
 		"lineup": {
 			lineup.ID, svc.LineupShare, svc.ShareLineup, svc.UnshareLineup,
-			func(token string) error { _, _, err := svc.SharedLineup(ctx, token); return err },
+			func(token string) error { _, _, err := svc.SharedLineup(ctx, bobby, token); return err },
 			func(token string) error { _, err := svc.SharedLineupMedia(ctx, token, media.ID); return err },
 		},
 		"set": {
 			set.ID, svc.SetShare, svc.ShareSet, svc.UnshareSet,
-			func(token string) error { _, _, _, err := svc.SharedSet(ctx, token); return err },
+			func(token string) error { _, _, _, err := svc.SharedSet(ctx, bobby, token); return err },
 			func(token string) error { _, err := svc.SharedSetMedia(ctx, token, media.ID); return err },
 		},
 	}
@@ -121,13 +121,13 @@ func TestSharedContent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	owner, got, err := svc.SharedLineup(ctx, lineupToken)
-	if err != nil || owner != "alice" || got.ID != lineup.ID || got.Title != lineup.Title || len(got.Media) != 1 {
-		t.Errorf("SharedLineup() = %q, %+v, %v", owner, got, err)
+	share, got, err := svc.SharedLineup(ctx, bobby, lineupToken)
+	if err != nil || share.Owner != "alice" || got.ID != lineup.ID || got.Title != lineup.Title || len(got.Media) != 1 {
+		t.Errorf("SharedLineup() = %+v, %+v, %v", share, got, err)
 	}
-	owner, gotSet, list, err := svc.SharedSet(ctx, setToken)
-	if err != nil || owner != "alice" || gotSet.ID != set.ID || len(list) != 1 || list[0].ID != lineup.ID {
-		t.Errorf("SharedSet() = %q, %+v, %v, %v", owner, gotSet, titles(list), err)
+	share, gotSet, list, err := svc.SharedSet(ctx, bobby, setToken)
+	if err != nil || share.Owner != "alice" || gotSet.ID != set.ID || len(list) != 1 || list[0].ID != lineup.ID {
+		t.Errorf("SharedSet() = %+v, %+v, %v, %v", share, gotSet, titles(list), err)
 	}
 	for name, read := range map[string]func() ([]byte, error){
 		"lineup": func() ([]byte, error) { return svc.SharedLineupMedia(ctx, lineupToken, media.ID) },
@@ -143,8 +143,8 @@ func TestSharedContent(t *testing.T) {
 	secret := mustAdd(t, svc, other.ID, "secret")
 	_, lineupErr := svc.SharedLineupMedia(ctx, lineupToken, secret.ID)
 	_, setErr := svc.SharedSetMedia(ctx, setToken, secret.ID)
-	_, _, crossErr := svc.SharedLineup(ctx, setToken)
-	_, _, _, crossSetErr := svc.SharedSet(ctx, lineupToken)
+	_, _, crossErr := svc.SharedLineup(ctx, bobby, setToken)
+	_, _, _, crossSetErr := svc.SharedSet(ctx, bobby, lineupToken)
 	for name, err := range map[string]error{
 		"image of another lineup": lineupErr, "image outside of the set": setErr,
 		"set token for a lineup": crossErr, "lineup token for a set": crossSetErr,
@@ -180,8 +180,8 @@ func TestADatabaseFailureOfAShareIsReported(t *testing.T) {
 		name string
 		op   func(*lineups.Service) error
 	}{
-		{"shared lineup", func(s *lineups.Service) error { _, _, err := s.SharedLineup(ctx, lineupToken); return err }},
-		{"shared set", func(s *lineups.Service) error { _, _, _, err := s.SharedSet(ctx, setToken); return err }},
+		{"shared lineup", func(s *lineups.Service) error { _, _, err := s.SharedLineup(ctx, bobby, lineupToken); return err }},
+		{"shared set", func(s *lineups.Service) error { _, _, _, err := s.SharedSet(ctx, bobby, setToken); return err }},
 		{"lineup image", func(s *lineups.Service) error { _, err := s.SharedLineupMedia(ctx, lineupToken, media.ID); return err }},
 		{"set image", func(s *lineups.Service) error { _, err := s.SharedSetMedia(ctx, setToken, media.ID); return err }},
 		{"lineup share", func(s *lineups.Service) error { _, err := s.LineupShare(ctx, alice, lineup.ID); return err }},

@@ -2,13 +2,13 @@
 
 -- name: CreateSet :one
 INSERT INTO lineup_sets (owner_id, name, description) VALUES (@owner_id, @name, @description)
-RETURNING id, name, description, created_at, updated_at, 0::bigint AS lineup_count;
+RETURNING id, name, description, copied_from_owner, created_at, updated_at, 0::bigint AS lineup_count;
 
 -- Only the owner can change a set: for anybody else no row matches.
 -- name: UpdateSet :one
 UPDATE lineup_sets s SET name = @name, description = @description, updated_at = now()
 WHERE s.id = @id AND s.owner_id = @owner_id
-RETURNING s.id, s.name, s.description, s.created_at, s.updated_at,
+RETURNING s.id, s.name, s.description, s.copied_from_owner, s.created_at, s.updated_at,
     (SELECT count(*) FROM lineup_set_items i WHERE i.set_id = s.id) AS lineup_count;
 
 -- name: DeleteSet :one
@@ -16,13 +16,13 @@ DELETE FROM lineup_sets WHERE id = @id AND owner_id = @owner_id
 RETURNING id;
 
 -- name: GetSet :one
-SELECT s.id, s.name, s.description, s.created_at, s.updated_at,
+SELECT s.id, s.name, s.description, s.copied_from_owner, s.created_at, s.updated_at,
     (SELECT count(*) FROM lineup_set_items i WHERE i.set_id = s.id) AS lineup_count
 FROM lineup_sets s
 WHERE s.id = @id AND s.owner_id = @owner_id;
 
 -- name: ListSets :many
-SELECT s.id, s.name, s.description, s.created_at, s.updated_at,
+SELECT s.id, s.name, s.description, s.copied_from_owner, s.created_at, s.updated_at,
     (SELECT count(*) FROM lineup_set_items i WHERE i.set_id = s.id) AS lineup_count
 FROM lineup_sets s
 WHERE s.owner_id = @owner_id

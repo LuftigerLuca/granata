@@ -42,6 +42,27 @@ func (e GrenadeType) Valid() bool {
 	}
 }
 
+// Defines values for LearningStatus.
+const (
+	Known    LearningStatus = "known"
+	Learning LearningStatus = "learning"
+	New      LearningStatus = "new"
+)
+
+// Valid indicates whether the value is a known member of the LearningStatus enum.
+func (e LearningStatus) Valid() bool {
+	switch e {
+	case Known:
+		return true
+	case Learning:
+		return true
+	case New:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StatusStatus.
 const (
 	Ok StatusStatus = "ok"
@@ -155,8 +176,19 @@ type Invitation struct {
 	ExpiresAt time.Time `json:"expiresAt"`
 }
 
+// LearningStatus defines model for LearningStatus.
+type LearningStatus string
+
+// LibraryEntry defines model for LibraryEntry.
+type LibraryEntry struct {
+	// Id The id in your own library.
+	Id openapi_types.UUID `json:"id"`
+}
+
 // Lineup defines model for Lineup.
 type Lineup struct {
+	// CopiedFrom The username of the user whose shared lineup this is a copy of. Absent when it is not a copy.
+	CopiedFrom  *string            `json:"copiedFrom,omitempty"`
 	CreatedAt   time.Time          `json:"createdAt"`
 	Description string             `json:"description"`
 	GrenadeType GrenadeType        `json:"grenadeType"`
@@ -166,7 +198,10 @@ type Lineup struct {
 	// Media The screenshots in display order.
 	Media []LineupMedia `json:"media"`
 	Pitch float64       `json:"pitch"`
-	Side  TeamSide      `json:"side"`
+
+	// Progress How far you are with your own lineup. Absent in shared content.
+	Progress *LineupProgress `json:"progress,omitempty"`
+	Side     TeamSide        `json:"side"`
 
 	// Strength Which mouse buttons throw it. A left click throws fully, a right click short, both medium.
 	Strength ThrowStrength `json:"strength"`
@@ -256,8 +291,22 @@ type LineupPage struct {
 	Items   []Lineup `json:"items"`
 }
 
+// LineupProgress defines model for LineupProgress.
+type LineupProgress struct {
+	Favorite bool           `json:"favorite"`
+	Status   LearningStatus `json:"status"`
+}
+
+// LineupProgressChange defines model for LineupProgressChange.
+type LineupProgressChange struct {
+	Favorite *bool           `json:"favorite,omitempty"`
+	Status   *LearningStatus `json:"status,omitempty"`
+}
+
 // LineupSet A named collection of lineups.
 type LineupSet struct {
+	// CopiedFrom The username of the user whose shared set this is a copy of. Absent when it is not a copy.
+	CopiedFrom  *string            `json:"copiedFrom,omitempty"`
 	CreatedAt   time.Time          `json:"createdAt"`
 	Description string             `json:"description"`
 	Id          openapi_types.UUID `json:"id"`
@@ -379,7 +428,9 @@ type Share struct {
 
 // SharedLineup defines model for SharedLineup.
 type SharedLineup struct {
-	Lineup Lineup `json:"lineup"`
+	// LibraryId The id in your own library, absent when it is not there. It is your copy, or the original when you own it.
+	LibraryId *openapi_types.UUID `json:"libraryId,omitempty"`
+	Lineup    Lineup              `json:"lineup"`
 
 	// Owner The username of the owner.
 	Owner string `json:"owner"`
@@ -387,6 +438,9 @@ type SharedLineup struct {
 
 // SharedLineupSet defines model for SharedLineupSet.
 type SharedLineupSet struct {
+	// LibraryId The id in your own library, absent when it is not there. It is your copy, or the original when you own it.
+	LibraryId *openapi_types.UUID `json:"libraryId,omitempty"`
+
 	// Lineups The lineups in the order of the set.
 	Lineups []Lineup `json:"lineups"`
 
@@ -541,6 +595,13 @@ type GetLineupMediaParams struct {
 	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
 }
 
+// UpdateLineupProgressParams defines parameters for UpdateLineupProgress.
+type UpdateLineupProgressParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
 // UnshareLineupParams defines parameters for UnshareLineup.
 type UnshareLineupParams struct {
 	// GranataSession The session token. Optional in the contract so that a missing cookie is
@@ -660,6 +721,13 @@ type GetSharedLineupParams struct {
 	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
 }
 
+// CopySharedLineupParams defines parameters for CopySharedLineup.
+type CopySharedLineupParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
 // GetSharedLineupMediaParams defines parameters for GetSharedLineupMedia.
 type GetSharedLineupMediaParams struct {
 	// GranataSession The session token. Optional in the contract so that a missing cookie is
@@ -669,6 +737,13 @@ type GetSharedLineupMediaParams struct {
 
 // GetSharedSetParams defines parameters for GetSharedSet.
 type GetSharedSetParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// CopySharedSetParams defines parameters for CopySharedSet.
+type CopySharedSetParams struct {
 	// GranataSession The session token. Optional in the contract so that a missing cookie is
 	// answered with the `unauthenticated` error instead of a request error.
 	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
@@ -702,6 +777,9 @@ type CreateLineupJSONRequestBody = LineupInput
 
 // UpdateLineupJSONRequestBody defines body for UpdateLineup for application/json ContentType.
 type UpdateLineupJSONRequestBody = LineupInput
+
+// UpdateLineupProgressJSONRequestBody defines body for UpdateLineupProgress for application/json ContentType.
+type UpdateLineupProgressJSONRequestBody = LineupProgressChange
 
 // CreateSetJSONRequestBody defines body for CreateSet for application/json ContentType.
 type CreateSetJSONRequestBody = LineupSetInput
@@ -756,6 +834,9 @@ type ServerInterface interface {
 	// GetLineupMedia The image file of a screenshot
 	// (GET /lineups/{id}/media/{mediaId})
 	GetLineupMedia(w http.ResponseWriter, r *http.Request, id LineupId, mediaId MediaId, params GetLineupMediaParams)
+	// UpdateLineupProgress Change how far you are with a lineup
+	// (PATCH /lineups/{id}/progress)
+	UpdateLineupProgress(w http.ResponseWriter, r *http.Request, id LineupId, params UpdateLineupProgressParams)
 	// UnshareLineup Make a lineup private again
 	// (DELETE /lineups/{id}/share)
 	UnshareLineup(w http.ResponseWriter, r *http.Request, id LineupId, params UnshareLineupParams)
@@ -810,12 +891,18 @@ type ServerInterface interface {
 	// GetSharedLineup A lineup that somebody shared
 	// (GET /shared/lineups/{token})
 	GetSharedLineup(w http.ResponseWriter, r *http.Request, token ShareToken, params GetSharedLineupParams)
+	// CopySharedLineup Copy a shared lineup into your library
+	// (POST /shared/lineups/{token}/copy)
+	CopySharedLineup(w http.ResponseWriter, r *http.Request, token ShareToken, params CopySharedLineupParams)
 	// GetSharedLineupMedia The image file of a screenshot in a shared lineup
 	// (GET /shared/lineups/{token}/media/{mediaId})
 	GetSharedLineupMedia(w http.ResponseWriter, r *http.Request, token ShareToken, mediaId MediaId, params GetSharedLineupMediaParams)
 	// GetSharedSet A set that somebody shared
 	// (GET /shared/sets/{token})
 	GetSharedSet(w http.ResponseWriter, r *http.Request, token ShareToken, params GetSharedSetParams)
+	// CopySharedSet Copy a shared set into your library
+	// (POST /shared/sets/{token}/copy)
+	CopySharedSet(w http.ResponseWriter, r *http.Request, token ShareToken, params CopySharedSetParams)
 	// GetSharedSetMedia The image file of a screenshot in a shared set
 	// (GET /shared/sets/{token}/media/{mediaId})
 	GetSharedSetMedia(w http.ResponseWriter, r *http.Request, token ShareToken, mediaId MediaId, params GetSharedSetMediaParams)
@@ -1414,6 +1501,50 @@ func (siw *ServerInterfaceWrapper) GetLineupMedia(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetLineupMedia(w, r, id, mediaId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateLineupProgress operation middleware
+func (siw *ServerInterfaceWrapper) UpdateLineupProgress(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id LineupId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateLineupProgressParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateLineupProgress(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2176,6 +2307,50 @@ func (siw *ServerInterfaceWrapper) GetSharedLineup(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// CopySharedLineup operation middleware
+func (siw *ServerInterfaceWrapper) CopySharedLineup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "token" -------------
+	var token ShareToken
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token", r.PathValue("token"), &token, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CopySharedLineupParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CopySharedLineup(w, r, token, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSharedLineupMedia operation middleware
 func (siw *ServerInterfaceWrapper) GetSharedLineupMedia(w http.ResponseWriter, r *http.Request) {
 
@@ -2264,6 +2439,50 @@ func (siw *ServerInterfaceWrapper) GetSharedSet(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetSharedSet(w, r, token, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CopySharedSet operation middleware
+func (siw *ServerInterfaceWrapper) CopySharedSet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "token" -------------
+	var token ShareToken
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token", r.PathValue("token"), &token, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CopySharedSetParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CopySharedSet(w, r, token, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2520,6 +2739,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/lineups/{id}/media", wrapper.AddLineupMedia)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/lineups/{id}/media/{mediaId}", wrapper.DeleteLineupMedia)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lineups/{id}/media/{mediaId}", wrapper.GetLineupMedia)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/lineups/{id}/progress", wrapper.UpdateLineupProgress)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/lineups/{id}/share", wrapper.UnshareLineup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lineups/{id}/share", wrapper.GetLineupShare)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/lineups/{id}/share", wrapper.ShareLineup)
@@ -2527,8 +2747,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sets/{id}/share", wrapper.GetSetShare)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/sets/{id}/share", wrapper.ShareSet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/shared/lineups/{token}", wrapper.GetSharedLineup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/shared/lineups/{token}/copy", wrapper.CopySharedLineup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/shared/lineups/{token}/media/{mediaId}", wrapper.GetSharedLineupMedia)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/shared/sets/{token}", wrapper.GetSharedSet)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/shared/sets/{token}/copy", wrapper.CopySharedSet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/shared/sets/{token}/media/{mediaId}", wrapper.GetSharedSetMedia)
 
 	return m
@@ -3322,6 +3544,72 @@ func (response GetLineupMedia401JSONResponse) VisitGetLineupMediaResponse(w http
 type GetLineupMedia404JSONResponse Error
 
 func (response GetLineupMedia404JSONResponse) VisitGetLineupMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLineupProgressRequestObject struct {
+	Id     LineupId `json:"id"`
+	Params UpdateLineupProgressParams
+	Body   *UpdateLineupProgressJSONRequestBody
+}
+
+type UpdateLineupProgressResponseObject interface {
+	VisitUpdateLineupProgressResponse(w http.ResponseWriter) error
+}
+
+type UpdateLineupProgress200JSONResponse LineupProgress
+
+func (response UpdateLineupProgress200JSONResponse) VisitUpdateLineupProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLineupProgress400JSONResponse Error
+
+func (response UpdateLineupProgress400JSONResponse) VisitUpdateLineupProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLineupProgress401JSONResponse Error
+
+func (response UpdateLineupProgress401JSONResponse) VisitUpdateLineupProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLineupProgress404JSONResponse Error
+
+func (response UpdateLineupProgress404JSONResponse) VisitUpdateLineupProgressResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -4355,6 +4643,71 @@ func (response GetSharedLineup404JSONResponse) VisitGetSharedLineupResponse(w ht
 	return err
 }
 
+type CopySharedLineupRequestObject struct {
+	Token  ShareToken `json:"token"`
+	Params CopySharedLineupParams
+}
+
+type CopySharedLineupResponseObject interface {
+	VisitCopySharedLineupResponse(w http.ResponseWriter) error
+}
+
+type CopySharedLineup200JSONResponse LibraryEntry
+
+func (response CopySharedLineup200JSONResponse) VisitCopySharedLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CopySharedLineup201JSONResponse LibraryEntry
+
+func (response CopySharedLineup201JSONResponse) VisitCopySharedLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CopySharedLineup401JSONResponse Error
+
+func (response CopySharedLineup401JSONResponse) VisitCopySharedLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CopySharedLineup404JSONResponse Error
+
+func (response CopySharedLineup404JSONResponse) VisitCopySharedLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSharedLineupMediaRequestObject struct {
 	Token   ShareToken `json:"token"`
 	MediaId MediaId    `json:"mediaId"`
@@ -4479,6 +4832,71 @@ func (response GetSharedSet401JSONResponse) VisitGetSharedSetResponse(w http.Res
 type GetSharedSet404JSONResponse Error
 
 func (response GetSharedSet404JSONResponse) VisitGetSharedSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CopySharedSetRequestObject struct {
+	Token  ShareToken `json:"token"`
+	Params CopySharedSetParams
+}
+
+type CopySharedSetResponseObject interface {
+	VisitCopySharedSetResponse(w http.ResponseWriter) error
+}
+
+type CopySharedSet200JSONResponse LibraryEntry
+
+func (response CopySharedSet200JSONResponse) VisitCopySharedSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CopySharedSet201JSONResponse LibraryEntry
+
+func (response CopySharedSet201JSONResponse) VisitCopySharedSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CopySharedSet401JSONResponse Error
+
+func (response CopySharedSet401JSONResponse) VisitCopySharedSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CopySharedSet404JSONResponse Error
+
+func (response CopySharedSet404JSONResponse) VisitCopySharedSetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -4654,6 +5072,9 @@ type StrictServerInterface interface {
 	// GetLineupMedia The image file of a screenshot
 	// (GET /lineups/{id}/media/{mediaId})
 	GetLineupMedia(ctx context.Context, request GetLineupMediaRequestObject) (GetLineupMediaResponseObject, error)
+	// UpdateLineupProgress Change how far you are with a lineup
+	// (PATCH /lineups/{id}/progress)
+	UpdateLineupProgress(ctx context.Context, request UpdateLineupProgressRequestObject) (UpdateLineupProgressResponseObject, error)
 	// UnshareLineup Make a lineup private again
 	// (DELETE /lineups/{id}/share)
 	UnshareLineup(ctx context.Context, request UnshareLineupRequestObject) (UnshareLineupResponseObject, error)
@@ -4708,12 +5129,18 @@ type StrictServerInterface interface {
 	// GetSharedLineup A lineup that somebody shared
 	// (GET /shared/lineups/{token})
 	GetSharedLineup(ctx context.Context, request GetSharedLineupRequestObject) (GetSharedLineupResponseObject, error)
+	// CopySharedLineup Copy a shared lineup into your library
+	// (POST /shared/lineups/{token}/copy)
+	CopySharedLineup(ctx context.Context, request CopySharedLineupRequestObject) (CopySharedLineupResponseObject, error)
 	// GetSharedLineupMedia The image file of a screenshot in a shared lineup
 	// (GET /shared/lineups/{token}/media/{mediaId})
 	GetSharedLineupMedia(ctx context.Context, request GetSharedLineupMediaRequestObject) (GetSharedLineupMediaResponseObject, error)
 	// GetSharedSet A set that somebody shared
 	// (GET /shared/sets/{token})
 	GetSharedSet(ctx context.Context, request GetSharedSetRequestObject) (GetSharedSetResponseObject, error)
+	// CopySharedSet Copy a shared set into your library
+	// (POST /shared/sets/{token}/copy)
+	CopySharedSet(ctx context.Context, request CopySharedSetRequestObject) (CopySharedSetResponseObject, error)
 	// GetSharedSetMedia The image file of a screenshot in a shared set
 	// (GET /shared/sets/{token}/media/{mediaId})
 	GetSharedSetMedia(ctx context.Context, request GetSharedSetMediaRequestObject) (GetSharedSetMediaResponseObject, error)
@@ -5154,6 +5581,40 @@ func (sh *strictHandler) GetLineupMedia(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetLineupMediaResponseObject); ok {
 		if err := validResponse.VisitGetLineupMediaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateLineupProgress operation middleware
+func (sh *strictHandler) UpdateLineupProgress(w http.ResponseWriter, r *http.Request, id LineupId, params UpdateLineupProgressParams) {
+	var request UpdateLineupProgressRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body UpdateLineupProgressJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateLineupProgress(ctx, request.(UpdateLineupProgressRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateLineupProgress")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateLineupProgressResponseObject); ok {
+		if err := validResponse.VisitUpdateLineupProgressResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -5664,6 +6125,33 @@ func (sh *strictHandler) GetSharedLineup(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// CopySharedLineup operation middleware
+func (sh *strictHandler) CopySharedLineup(w http.ResponseWriter, r *http.Request, token ShareToken, params CopySharedLineupParams) {
+	var request CopySharedLineupRequestObject
+
+	request.Token = token
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CopySharedLineup(ctx, request.(CopySharedLineupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CopySharedLineup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CopySharedLineupResponseObject); ok {
+		if err := validResponse.VisitCopySharedLineupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetSharedLineupMedia operation middleware
 func (sh *strictHandler) GetSharedLineupMedia(w http.ResponseWriter, r *http.Request, token ShareToken, mediaId MediaId, params GetSharedLineupMediaParams) {
 	var request GetSharedLineupMediaRequestObject
@@ -5712,6 +6200,33 @@ func (sh *strictHandler) GetSharedSet(w http.ResponseWriter, r *http.Request, to
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSharedSetResponseObject); ok {
 		if err := validResponse.VisitGetSharedSetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CopySharedSet operation middleware
+func (sh *strictHandler) CopySharedSet(w http.ResponseWriter, r *http.Request, token ShareToken, params CopySharedSetParams) {
+	var request CopySharedSetRequestObject
+
+	request.Token = token
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CopySharedSet(ctx, request.(CopySharedSetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CopySharedSet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CopySharedSetResponseObject); ok {
+		if err := validResponse.VisitCopySharedSetResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

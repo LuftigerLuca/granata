@@ -13,9 +13,21 @@ vi.mock("@/lib/shares/queries", () => ({
   sharedPath: (kind: string, token: string) => `/shared/${kind}/${token}`,
   getSharedLineup: async () => ({
     owner: "alice",
+    libraryId: "l9",
     lineup: { id: "7", title: "Vent smoke", map: "nuke" },
   }),
   getSharedSet: (token: string) => getSharedSet(token),
+}));
+vi.mock("./copy-to-library", () => ({
+  CopyToLibrary: (props: {
+    kind: string;
+    token: string;
+    libraryId?: string;
+  }) => (
+    <p>
+      copy {props.kind} {props.token}, have {props.libraryId}
+    </p>
+  ),
 }));
 vi.mock("@/lib/maps", () => ({
   getMap: async (slug: string) => ({ slug, name: `Map ${slug}`, layers: [] }),
@@ -52,7 +64,12 @@ async function show(element: ReactElement) {
 }
 
 beforeEach(() => {
-  getSharedSet.mockResolvedValue({ owner: "alice", set, lineups: [lineup] });
+  getSharedSet.mockResolvedValue({
+    owner: "alice",
+    libraryId: "s9",
+    set,
+    lineups: [lineup],
+  });
 });
 
 describe("SharedLineupContent", () => {
@@ -66,6 +83,7 @@ describe("SharedLineupContent", () => {
     expect(
       screen.getByText("details of Vent smoke through /shared/lineups/abc"),
     ).toBeInTheDocument();
+    expect(screen.getByText("copy lineups abc, have l9")).toBeInTheDocument();
     expect(screen.queryByRole("link")).toBeNull();
   });
 });
@@ -79,6 +97,7 @@ describe("SharedSetContent", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Shared by alice")).toBeInTheDocument();
     expect(screen.getByText("Fast.")).toBeInTheDocument();
+    expect(screen.getByText("copy sets abc, have s9")).toBeInTheDocument();
     const link = screen.getByRole("link", { name: /Vent smoke/ });
     expect(link).toHaveAttribute("href", "/shared/sets/abc/lineups/7");
     expect(link).toHaveTextContent("Map nuke");

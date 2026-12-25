@@ -74,6 +74,9 @@ export function LineupDetails({ lineup, map, sharedPath }: LineupDetailsProps) {
             <Fact term="Target">
               {describe(lineup.target, lineup.targetLayer)}
             </Fact>
+            {lineup.copiedFrom && (
+              <Fact term="Copied from">{lineup.copiedFrom}</Fact>
+            )}
           </dl>
           {lineup.tags.length > 0 && (
             <ul aria-label="Tags" className="flex flex-wrap gap-2">

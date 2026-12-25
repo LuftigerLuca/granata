@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { GrenadeIcon } from "@/components/lineups/grenade-symbol";
+import { LineupProgress } from "@/components/lineups/lineup-progress";
 import {
   RadarMap,
   type MapLayer,
@@ -118,14 +119,18 @@ export function LineupMap({ map, lineups, filtered }: LineupMapProps) {
           ) : (
             <ul className="grid gap-2">
               {lineups.map((lineup) => (
-                <li key={lineup.id}>
+                <li
+                  key={lineup.id}
+                  className="flex items-center gap-2 rounded-lg border pr-2"
+                >
                   <Link
                     href={`/lineups/${lineup.id}`}
-                    className="flex items-center gap-3 rounded-lg border px-4 py-3 font-medium hover:bg-muted"
+                    className="flex min-w-0 grow items-center gap-3 rounded-lg px-4 py-3 font-medium hover:bg-muted"
                   >
                     <GrenadeIcon type={lineup.grenadeType} />
                     <span className="min-w-0 break-words">{lineup.title}</span>
                   </Link>
+                  <LineupProgress lineup={lineup} />
                 </li>
               ))}
             </ul>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { DeleteSet } from "@/components/sets/delete-set";
 import { SetForm } from "@/components/sets/set-form";
 import { SetLineups } from "@/components/sets/set-lineups";
+import { CopiedFrom } from "@/components/shares/copied-from";
 import { ShareLink } from "@/components/shares/share-link";
 import { buttonVariants } from "@/components/ui/button";
 import { NO_FILTERS } from "@/lib/lineups/filters";
@@ -74,6 +75,7 @@ export async function SetContent({
           Edit
         </Link>
       </div>
+      <CopiedFrom owner={set.copiedFrom} />
       {set.description && (
         <p className="whitespace-pre-line break-words">{set.description}</p>
       )}

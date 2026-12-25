@@ -160,7 +160,7 @@ func (q *Queries) DeleteMedia(ctx context.Context, arg DeleteMediaParams) (strin
 }
 
 const getLineup = `-- name: GetLineup :one
-SELECT l.id, l.owner_id, l.map_id, l.throw_layer_id, l.target_layer_id, l.title, l.description, l.grenade_type, l.side, l.technique, l.strength, l.throw_x, l.throw_y, l.throw_z, l.target_x, l.target_y, l.target_z, l.pitch, l.yaw, l.created_at, l.updated_at, l.share_token, m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug
+SELECT l.id, l.owner_id, l.map_id, l.throw_layer_id, l.target_layer_id, l.title, l.description, l.grenade_type, l.side, l.technique, l.strength, l.throw_x, l.throw_y, l.throw_z, l.target_x, l.target_y, l.target_z, l.pitch, l.yaw, l.created_at, l.updated_at, l.share_token, l.copied_from_id, l.copied_from_owner, m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug
 FROM lineups l
 JOIN maps m ON m.id = l.map_id
 JOIN map_layers tl ON tl.id = l.throw_layer_id
@@ -206,6 +206,8 @@ func (q *Queries) GetLineup(ctx context.Context, arg GetLineupParams) (GetLineup
 		&i.Lineup.CreatedAt,
 		&i.Lineup.UpdatedAt,
 		&i.Lineup.ShareToken,
+		&i.Lineup.CopiedFromID,
+		&i.Lineup.CopiedFromOwner,
 		&i.MapSlug,
 		&i.ThrowLayerSlug,
 		&i.TargetLayerSlug,
@@ -234,7 +236,7 @@ func (q *Queries) GetMediaPath(ctx context.Context, arg GetMediaPathParams) (str
 }
 
 const listLineups = `-- name: ListLineups :many
-SELECT l.id, l.owner_id, l.map_id, l.throw_layer_id, l.target_layer_id, l.title, l.description, l.grenade_type, l.side, l.technique, l.strength, l.throw_x, l.throw_y, l.throw_z, l.target_x, l.target_y, l.target_z, l.pitch, l.yaw, l.created_at, l.updated_at, l.share_token, m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug
+SELECT l.id, l.owner_id, l.map_id, l.throw_layer_id, l.target_layer_id, l.title, l.description, l.grenade_type, l.side, l.technique, l.strength, l.throw_x, l.throw_y, l.throw_z, l.target_x, l.target_y, l.target_z, l.pitch, l.yaw, l.created_at, l.updated_at, l.share_token, l.copied_from_id, l.copied_from_owner, m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug
 FROM lineups l
 JOIN maps m ON m.id = l.map_id
 JOIN map_layers tl ON tl.id = l.throw_layer_id
@@ -315,6 +317,8 @@ func (q *Queries) ListLineups(ctx context.Context, arg ListLineupsParams) ([]Lis
 			&i.Lineup.CreatedAt,
 			&i.Lineup.UpdatedAt,
 			&i.Lineup.ShareToken,
+			&i.Lineup.CopiedFromID,
+			&i.Lineup.CopiedFromOwner,
 			&i.MapSlug,
 			&i.ThrowLayerSlug,
 			&i.TargetLayerSlug,

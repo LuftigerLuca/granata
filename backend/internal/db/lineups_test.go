@@ -120,8 +120,8 @@ func TestTheEnumsHaveTheirValues(t *testing.T) {
 func TestRollbackAlsoRemovesTheEnumTypes(t *testing.T) {
 	pool := migratedPool(t)
 	enums := `SELECT count(*) FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE t.typtype = 'e' AND n.nspname = 'public'`
-	if got := count(t, pool, enums); got != 5 {
-		t.Fatalf("enum types after migrating = %d, want 5", got)
+	if got := count(t, pool, enums); got != 6 {
+		t.Fatalf("enum types after migrating = %d, want 6", got)
 	}
 
 	if err := db.Rollback(context.Background(), pool); err != nil {

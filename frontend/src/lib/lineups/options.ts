@@ -28,6 +28,12 @@ export const STRENGTHS: Labels<Schemas["ThrowStrength"]> = {
   both_clicks: "Both clicks (medium)",
 };
 
+export const LEARNING_STATUSES: Labels<Schemas["LearningStatus"]> = {
+  new: "New",
+  learning: "Learning",
+  known: "Known",
+};
+
 /** The values of a label record in display order, typed as its keys. */
 export function valuesOf<T extends string>(labels: Labels<T>): T[] {
   return Object.keys(labels) as T[];

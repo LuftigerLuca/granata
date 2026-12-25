@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { CopiedFrom } from "@/components/shares/copied-from";
 import { GrenadeIcon } from "@/components/lineups/grenade-symbol";
 import { LineupDetails } from "@/components/lineups/lineup-details";
+import { CopyToLibrary } from "@/components/shares/copy-to-library";
 import { getMap, getMaps } from "@/lib/maps";
 import type { Lineup } from "@/lib/lineups/schema";
 import {
@@ -14,16 +16,21 @@ import {
 function SharedHeading({
   title,
   children,
+  action,
 }: {
   title: string;
   children: ReactNode;
+  action?: ReactNode;
 }) {
   return (
-    <div className="w-full max-w-6xl">
-      <p className="text-sm text-muted-foreground">{children}</p>
-      <h1 className="text-2xl font-semibold tracking-tight break-words">
-        {title}
-      </h1>
+    <div className="flex w-full max-w-6xl flex-wrap items-center justify-between gap-4">
+      <div className="min-w-0">
+        <p className="text-sm text-muted-foreground">{children}</p>
+        <h1 className="text-2xl font-semibold tracking-tight break-words">
+          {title}
+        </h1>
+      </div>
+      {action}
     </div>
   );
 }
@@ -33,16 +40,18 @@ async function SharedLineupView({
   lineup,
   path,
   children,
+  action,
 }: {
   lineup: Lineup;
   /** The path of the share that the lineup belongs to. */
   path: string;
   children: ReactNode;
+  action?: ReactNode;
 }) {
   const map = await getMap(lineup.map);
   return (
     <>
-      <SharedHeading title={lineup.title}>
+      <SharedHeading title={lineup.title} action={action}>
         {map.name} · {children}
       </SharedHeading>
       <LineupDetails lineup={lineup} map={map} sharedPath={path} />
@@ -57,9 +66,15 @@ export async function SharedLineupContent({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const { owner, lineup } = await getSharedLineup(token);
+  const { owner, lineup, libraryId } = await getSharedLineup(token);
   return (
-    <SharedLineupView lineup={lineup} path={sharedPath("lineups", token)}>
+    <SharedLineupView
+      lineup={lineup}
+      path={sharedPath("lineups", token)}
+      action={
+        <CopyToLibrary kind="lineups" token={token} libraryId={libraryId} />
+      }
+    >
       Shared by {owner}
     </SharedLineupView>
   );
@@ -72,13 +87,21 @@ export async function SharedSetContent({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const [{ owner, set, lineups }, maps] = await Promise.all([
+  const [{ owner, set, lineups, libraryId }, maps] = await Promise.all([
     getSharedSet(token),
     getMaps(),
   ]);
   return (
     <>
-      <SharedHeading title={set.name}>Shared by {owner}</SharedHeading>
+      <SharedHeading
+        title={set.name}
+        action={
+          <CopyToLibrary kind="sets" token={token} libraryId={libraryId} />
+        }
+      >
+        Shared by {owner}
+      </SharedHeading>
+      <CopiedFrom owner={set.copiedFrom} />
       {set.description && (
         <p className="whitespace-pre-line break-words">{set.description}</p>
       )}
