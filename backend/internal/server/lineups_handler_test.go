@@ -4,18 +4,21 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
+	"github.com/LuftigerLuca/granata/backend/internal/imaging"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
 )
@@ -23,6 +26,8 @@ import (
 var (
 	lineupID     = uuid.MustParse("55555555-5555-5555-5555-555555555555")
 	lineupPath   = "/lineups/" + lineupID.String()
+	mediaID      = uuid.MustParse("66666666-6666-6666-6666-666666666666")
+	mediaPath    = lineupPath + "/media/" + mediaID.String()
 	lineupMadeAt = time.Date(2031, 2, 3, 4, 5, 6, 0, time.UTC)
 
 	testLineup = lineups.Lineup{
@@ -38,6 +43,7 @@ var (
 			Pitch:  -12.5, Yaw: 90,
 			Tags: []string{"a-site", "retake"},
 		},
+		Media:     []lineups.Media{{ID: mediaID}},
 		CreatedAt: lineupMadeAt,
 		UpdatedAt: lineupMadeAt.Add(time.Hour),
 	}
@@ -56,7 +62,24 @@ type fakeLineups struct {
 
 	owner uuid.UUID
 	id    uuid.UUID
+	media uuid.UUID
 	input lineups.Input
+	data  []byte
+}
+
+func (f *fakeLineups) AddMedia(_ context.Context, owner, lineup uuid.UUID, data []byte) (lineups.Media, error) {
+	f.owner, f.id, f.data = owner, lineup, data
+	return testLineup.Media[0], f.err
+}
+
+func (f *fakeLineups) ReadMedia(_ context.Context, owner, lineup, media uuid.UUID) ([]byte, error) {
+	f.owner, f.id, f.media = owner, lineup, media
+	return []byte("webp data"), f.err
+}
+
+func (f *fakeLineups) DeleteMedia(_ context.Context, owner, lineup, media uuid.UUID) error {
+	f.owner, f.id, f.media = owner, lineup, media
+	return f.err
 }
 
 func (f *fakeLineups) Create(_ context.Context, owner uuid.UUID, in lineups.Input) (lineups.Lineup, error) {
@@ -101,6 +124,9 @@ var lineupEndpoints = []endpoint{
 	{"get", http.MethodGet, lineupPath, ""},
 	{"update", http.MethodPut, lineupPath, lineupBody},
 	{"delete", http.MethodDelete, lineupPath, ""},
+	{"add media", http.MethodPost, lineupPath + "/media", "image data"},
+	{"read media", http.MethodGet, mediaPath, ""},
+	{"delete media", http.MethodDelete, mediaPath, ""},
 }
 
 func TestLineupEndpointsNeedASession(t *testing.T) {
@@ -150,6 +176,7 @@ type lineupJSON struct {
 	Throw, Target                                        struct{ X, Y, Z float64 }
 	Pitch, Yaw                                           float64
 	Tags                                                 []string
+	Media                                                []struct{ ID string }
 	CreatedAt, UpdatedAt                                 time.Time
 }
 
@@ -163,7 +190,7 @@ func checkTestLineup(t *testing.T, raw []byte) {
 		got.Title != "Vent smoke" || got.Description != "Jump throw." || got.GrenadeType != "smoke" || got.Side != "t" ||
 		got.Technique != "jump" || got.Strength != "both_clicks" || got.Pitch != -12.5 || got.Yaw != 90 ||
 		got.Throw.X != 1.5 || got.Throw.Y != -2 || got.Throw.Z != 3 || got.Target.X != 4 || got.Target.Y != 5.25 || got.Target.Z != -6 ||
-		!slices.Equal(got.Tags, []string{"a-site", "retake"}) || !got.CreatedAt.Equal(testLineup.CreatedAt) || !got.UpdatedAt.Equal(testLineup.UpdatedAt) {
+		!slices.Equal(got.Tags, []string{"a-site", "retake"}) || len(got.Media) != 1 || got.Media[0].ID != mediaID.String() || !got.CreatedAt.Equal(testLineup.CreatedAt) || !got.UpdatedAt.Equal(testLineup.UpdatedAt) {
 		t.Errorf("lineup = %s", raw)
 	}
 }
@@ -345,4 +372,97 @@ func TestDeleteLineup(t *testing.T) {
 	})
 }
 
-var _ = httptest.NewRecorder
+func TestAddLineupMedia(t *testing.T) {
+	path := lineupPath + "/media"
+
+	t.Run("passes the file on", func(t *testing.T) {
+		f := &fakeLineups{}
+		rec := send(newLineupServer(f, &fakeAuth{}), http.MethodPost, path, "image data", true)
+
+		if rec.Code != http.StatusCreated || !strings.Contains(rec.Body.String(), mediaID.String()) {
+			t.Errorf("answer = %d %s, want 201 with the id", rec.Code, rec.Body)
+		}
+		if f.owner != testUser.ID || f.id != lineupID || string(f.data) != "image data" {
+			t.Errorf("the service got %v, %v, %q", f.owner, f.id, f.data)
+		}
+	})
+
+	t.Run("the size limit", func(t *testing.T) {
+		f := &fakeLineups{}
+		if rec := send(newLineupServer(f, &fakeAuth{}), http.MethodPost, path, strings.Repeat("a", 10_000_000), true); rec.Code != http.StatusCreated {
+			t.Errorf("10 MB = %d, want 201", rec.Code)
+		}
+		f = &fakeLineups{}
+		rec := send(newLineupServer(f, &fakeAuth{}), http.MethodPost, path, strings.Repeat("a", 10_000_001), true)
+		if rec.Code != http.StatusRequestEntityTooLarge || errorCode(t, rec) != "too_large" || f.data != nil {
+			t.Errorf("more than 10 MB = %d %s, want 413 without asking the service", rec.Code, rec.Body)
+		}
+	})
+
+	t.Run("a content type that is not an image", func(t *testing.T) {
+		f := &fakeLineups{}
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader("image data"))
+		req.Header.Set("Content-Type", "text/plain")
+		req.AddCookie(&http.Cookie{Name: "granata_session", Value: "token"}) //nolint:gosec // a request cookie carries no attributes
+		rec := httptest.NewRecorder()
+		newLineupServer(f, &fakeAuth{}).ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnsupportedMediaType || f.data != nil {
+			t.Errorf("answer = %d %s, want 415 without asking the service", rec.Code, rec.Body)
+		}
+	})
+
+	t.Run("the connection breaks", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodPost, path, iotest.ErrReader(errors.New("gone")))
+		req.Header.Set("Content-Type", "image/png")
+		req.AddCookie(&http.Cookie{Name: "granata_session", Value: "token"}) //nolint:gosec // a request cookie carries no attributes
+		rec := httptest.NewRecorder()
+		newLineupServer(&fakeLineups{}, &fakeAuth{}).ServeHTTP(rec, req)
+		if rec.Code != http.StatusInternalServerError {
+			t.Errorf("status = %d, want 500", rec.Code)
+		}
+	})
+
+	for _, tt := range []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{imaging.ErrUnsupportedType, http.StatusUnsupportedMediaType, "unsupported_type"},
+		{fmt.Errorf("%w: internal detail", imaging.ErrDamaged), http.StatusBadRequest, "invalid_image"},
+		{imaging.ErrTooLarge, http.StatusRequestEntityTooLarge, "too_large"},
+		{lineups.ErrMediaLimit, http.StatusConflict, "media_limit"},
+		{lineups.ErrNotFound, http.StatusNotFound, "not_found"},
+	} {
+		t.Run(tt.code, func(t *testing.T) {
+			rec := send(newLineupServer(&fakeLineups{err: tt.err}, &fakeAuth{}), http.MethodPost, path, "x", true)
+			if rec.Code != tt.status || errorCode(t, rec) != tt.code || strings.Contains(rec.Body.String(), "internal detail") {
+				t.Errorf("answer = %d %s, want %d %s", rec.Code, rec.Body, tt.status, tt.code)
+			}
+		})
+	}
+}
+
+func TestReadAndDeleteLineupMedia(t *testing.T) {
+	f := &fakeLineups{}
+	rec := send(newLineupServer(f, &fakeAuth{}), http.MethodGet, mediaPath, "", true)
+	if rec.Code != http.StatusOK || rec.Body.String() != "webp data" || rec.Header().Get("Content-Type") != "image/webp" ||
+		rec.Header().Get("Cache-Control") != "private, max-age=3600" {
+		t.Errorf("answer = %d %v %q", rec.Code, rec.Header(), rec.Body)
+	}
+	if f.owner != testUser.ID || f.id != lineupID || f.media != mediaID {
+		t.Errorf("read %v, %v, %v", f.owner, f.id, f.media)
+	}
+
+	f = &fakeLineups{}
+	rec = send(newLineupServer(f, &fakeAuth{}), http.MethodDelete, mediaPath, "", true)
+	if rec.Code != http.StatusNoContent || f.owner != testUser.ID || f.id != lineupID || f.media != mediaID {
+		t.Errorf("delete = %d of %v, %v, %v", rec.Code, f.owner, f.id, f.media)
+	}
+
+	for _, method := range []string{http.MethodGet, http.MethodDelete} {
+		rec := send(newLineupServer(&fakeLineups{err: lineups.ErrNotFound}, &fakeAuth{}), method, mediaPath, "", true)
+		if rec.Code != http.StatusNotFound || errorCode(t, rec) != "not_found" {
+			t.Errorf("%s of an unknown screenshot = %d %s, want 404", method, rec.Code, rec.Body)
+		}
+	}
+}

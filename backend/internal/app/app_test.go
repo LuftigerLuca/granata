@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/cookiejar"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -22,8 +23,26 @@ import (
 
 func discardLogger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
+// mediaDir is the storage of all tests that do not set MEDIA_DIR themselves.
+var mediaDir string
+
+func TestMain(m *testing.M) {
+	var err error
+	if mediaDir, err = os.MkdirTemp("", "granata-media-"); err != nil {
+		panic(err)
+	}
+	code := m.Run()
+	_ = os.RemoveAll(mediaDir)
+	os.Exit(code)
+}
+
 func envFrom(env map[string]string) func(string) string {
-	return func(key string) string { return env[key] }
+	return func(key string) string {
+		if value, ok := env[key]; ok || key != "MEDIA_DIR" {
+			return value
+		}
+		return mediaDir
+	}
 }
 
 func freeAddr(t *testing.T) string {
@@ -155,6 +174,13 @@ func TestRunFailsOnInvalidAddress(t *testing.T) {
 	env := envFrom(map[string]string{"DATABASE_URL": testutil.StartPostgres(t), "ADDR": "not-an-address"})
 	if err := app.Run(context.Background(), env, discardLogger()); err == nil {
 		t.Error("Run() with invalid ADDR = nil, want error")
+	}
+}
+
+func TestRunFailsWithoutStorage(t *testing.T) {
+	env := envFrom(map[string]string{"DATABASE_URL": testutil.StartPostgres(t), "MEDIA_DIR": "/dev/null/media"})
+	if err := app.Run(context.Background(), env, discardLogger()); err == nil {
+		t.Error("Run() with an impossible MEDIA_DIR = nil, want error")
 	}
 }
 

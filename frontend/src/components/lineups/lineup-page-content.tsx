@@ -1,4 +1,5 @@
 import { LineupForm } from "@/components/lineups/lineup-form";
+import { LineupMedia } from "@/components/lineups/lineup-media";
 import { getLineup } from "@/lib/lineups/queries";
 import { getMap } from "@/lib/maps";
 
@@ -37,7 +38,9 @@ export async function EditLineupContent({
         key={`${lineup.id} ${lineup.updatedAt}`}
         map={map}
         lineup={lineup}
-      />
+      >
+        <LineupMedia lineupId={lineup.id} media={lineup.media} />
+      </LineupForm>
     </>
   );
 }

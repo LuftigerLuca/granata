@@ -15,21 +15,27 @@ type Config struct {
 	Addr string
 	// DatabaseURL is the Postgres connection string.
 	DatabaseURL string
+	// MediaDir is the directory for the uploaded images.
+	MediaDir string
 	// CookieSecure marks the session cookie as Secure. It is on by default and
 	// only turned off for local development over plain HTTP.
 	CookieSecure bool
 }
 
 // Load builds a Config from the given environment lookup function.
-// DATABASE_URL is required, ADDR defaults to ":8080" and COOKIE_SECURE to true.
+// DATABASE_URL and MEDIA_DIR are required, ADDR defaults to ":8080" and COOKIE_SECURE to true.
 func Load(getenv func(string) string) (Config, error) {
 	cfg := Config{
 		Addr:         getenv("ADDR"),
 		DatabaseURL:  getenv("DATABASE_URL"),
+		MediaDir:     getenv("MEDIA_DIR"),
 		CookieSecure: true,
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is required")
+	}
+	if cfg.MediaDir == "" {
+		return Config{}, errors.New("MEDIA_DIR is required")
 	}
 	if cfg.Addr == "" {
 		cfg.Addr = defaultAddr

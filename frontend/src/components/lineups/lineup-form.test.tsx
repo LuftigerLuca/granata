@@ -64,6 +64,7 @@ const stored: Lineup = {
   pitch: -12.5,
   yaw: 90,
   tags: ["b-site"],
+  media: [],
   createdAt: "2026-12-25T00:00:00Z",
   updatedAt: "2026-12-25T00:00:00Z",
 };
@@ -116,7 +117,7 @@ describe("a new lineup", () => {
     await user.type(screen.getByLabelText("Description"), "Aim high.");
     await submit();
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/maps/mirage"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/lineups/7/edit"));
     expect(refresh).toHaveBeenCalled();
     expect(post).toHaveBeenCalledWith("/lineups", {
       body: {

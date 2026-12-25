@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { FormError } from "@/components/auth/form-error";
 import {
@@ -57,10 +57,12 @@ interface LineupFormProps {
   map: { slug: string; name: string; layers: MapLayer[] };
   /** The lineup to edit; without one the form creates a new lineup. */
   lineup?: Lineup;
+  /** Shown below the map. */
+  children?: ReactNode;
 }
 
 /** Creates or edits a lineup. Both positions can be set on the map or typed in. */
-export function LineupForm({ map, lineup }: LineupFormProps) {
+export function LineupForm({ map, lineup, children }: LineupFormProps) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState<PositionName>("throw");
@@ -135,7 +137,10 @@ export function LineupForm({ map, lineup }: LineupFormProps) {
       reset();
       setActive("throw");
     }
-    router.push(`/maps/${map.slug}`);
+    // A new lineup continues on its own page, where screenshots can be added.
+    router.push(
+      lineup ? `/maps/${map.slug}` : `/lineups/${outcome.data?.id}/edit`,
+    );
     router.refresh();
   }
 
@@ -183,6 +188,7 @@ export function LineupForm({ map, lineup }: LineupFormProps) {
         <p className="text-sm text-muted-foreground">
           Click the map to set the selected position, drag a marker to move it.
         </p>
+        {children}
       </div>
 
       <FieldGroup>
@@ -271,6 +277,11 @@ export function LineupForm({ map, lineup }: LineupFormProps) {
         <Button type="submit" disabled={isSubmitting}>
           {lineup ? "Save changes" : "Create lineup"}
         </Button>
+        {!lineup && (
+          <FieldDescription>
+            You can add screenshots in the next step.
+          </FieldDescription>
+        )}
       </FieldGroup>
     </form>
   );

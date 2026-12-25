@@ -15,32 +15,37 @@ func TestLoad(t *testing.T) {
 	}{
 		{
 			name: "applies the defaults",
-			env:  map[string]string{"DATABASE_URL": "postgres://db"},
-			want: config.Config{Addr: ":8080", DatabaseURL: "postgres://db", CookieSecure: true},
+			env:  map[string]string{"DATABASE_URL": "postgres://db", "MEDIA_DIR": "/media"},
+			want: config.Config{Addr: ":8080", DatabaseURL: "postgres://db", MediaDir: "/media", CookieSecure: true},
 		},
 		{
 			name: "uses the configured address",
-			env:  map[string]string{"DATABASE_URL": "postgres://db", "ADDR": "127.0.0.1:9000"},
-			want: config.Config{Addr: "127.0.0.1:9000", DatabaseURL: "postgres://db", CookieSecure: true},
+			env:  map[string]string{"DATABASE_URL": "postgres://db", "MEDIA_DIR": "/media", "ADDR": "127.0.0.1:9000"},
+			want: config.Config{Addr: "127.0.0.1:9000", DatabaseURL: "postgres://db", MediaDir: "/media", CookieSecure: true},
 		},
 		{
 			name: "allows insecure cookies for local development",
-			env:  map[string]string{"DATABASE_URL": "postgres://db", "COOKIE_SECURE": "false"},
-			want: config.Config{Addr: ":8080", DatabaseURL: "postgres://db", CookieSecure: false},
+			env:  map[string]string{"DATABASE_URL": "postgres://db", "MEDIA_DIR": "/media", "COOKIE_SECURE": "false"},
+			want: config.Config{Addr: ":8080", DatabaseURL: "postgres://db", MediaDir: "/media", CookieSecure: false},
 		},
 		{
 			name: "accepts an explicit secure cookie",
-			env:  map[string]string{"DATABASE_URL": "postgres://db", "COOKIE_SECURE": "true"},
-			want: config.Config{Addr: ":8080", DatabaseURL: "postgres://db", CookieSecure: true},
+			env:  map[string]string{"DATABASE_URL": "postgres://db", "MEDIA_DIR": "/media", "COOKIE_SECURE": "true"},
+			want: config.Config{Addr: ":8080", DatabaseURL: "postgres://db", MediaDir: "/media", CookieSecure: true},
 		},
 		{
 			name:    "requires the database url",
-			env:     map[string]string{"ADDR": ":9000"},
+			env:     map[string]string{"ADDR": ":9000", "MEDIA_DIR": "/media"},
+			wantErr: true,
+		},
+		{
+			name:    "requires the media directory",
+			env:     map[string]string{"DATABASE_URL": "postgres://db"},
 			wantErr: true,
 		},
 		{
 			name:    "rejects an invalid cookie setting",
-			env:     map[string]string{"DATABASE_URL": "postgres://db", "COOKIE_SECURE": "maybe"},
+			env:     map[string]string{"DATABASE_URL": "postgres://db", "MEDIA_DIR": "/media", "COOKIE_SECURE": "maybe"},
 			wantErr: true,
 		},
 	}

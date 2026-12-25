@@ -1,0 +1,80 @@
+package storage_test
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/LuftigerLuca/granata/backend/internal/storage"
+)
+
+func TestFilesAreStoredReadAndRemoved(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "new", "media")
+	dir, err := storage.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = dir.Close() }()
+
+	if err := dir.Write("a.webp", []byte("content")); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := dir.Read("a.webp"); err != nil || string(got) != "content" {
+		t.Errorf("Read() = %q, %v", got, err)
+	}
+	if err := dir.Remove("a.webp"); err != nil {
+		t.Errorf("Remove() = %v", err)
+	}
+	if _, err := dir.Read("a.webp"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("Read() after removing = %v, want fs.ErrNotExist", err)
+	}
+	if err := dir.Remove("a.webp"); err != nil {
+		t.Errorf("removing a missing file = %v, want nil", err)
+	}
+}
+
+func TestNoNameLeadsOutOfTheDirectory(t *testing.T) {
+	parent := t.TempDir()
+	secret := filepath.Join(parent, "secret")
+	if err := os.WriteFile(secret, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir, err := storage.Open(filepath.Join(parent, "media"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = dir.Close() }()
+
+	if _, err := dir.Read("../secret"); err == nil {
+		t.Error("Read() left the directory")
+	}
+	if err := dir.Write("../secret", nil); err == nil {
+		t.Error("Write() left the directory")
+	}
+	if err := dir.Remove("../secret"); err == nil {
+		t.Error("Remove() left the directory")
+	}
+	if _, err := os.Stat(secret); err != nil {
+		t.Errorf("the file outside is gone: %v", err)
+	}
+}
+
+func TestOpenFailures(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := storage.Open(filepath.Join(file, "media")); err == nil {
+		t.Error("Open() below a file = nil, want an error")
+	}
+
+	locked := filepath.Join(t.TempDir(), "locked")
+	if err := os.Mkdir(locked, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := storage.Open(locked); err == nil {
+		t.Error("Open() without permission = nil, want an error")
+	}
+}

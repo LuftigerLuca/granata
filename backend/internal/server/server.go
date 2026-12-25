@@ -2,11 +2,14 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,6 +17,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/api"
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
+	"github.com/LuftigerLuca/granata/backend/internal/imaging"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
 )
@@ -21,6 +25,8 @@ import (
 const (
 	readHeaderTimeout = 5 * time.Second
 	shutdownTimeout   = 10 * time.Second
+
+	maxUploadBytes = 10_000_000
 
 	sessionCookieName = "granata_session"
 )
@@ -52,6 +58,9 @@ type Lineups interface {
 	Get(ctx context.Context, owner, id uuid.UUID) (lineups.Lineup, error)
 	List(ctx context.Context, owner uuid.UUID) ([]lineups.Lineup, error)
 	Delete(ctx context.Context, owner, id uuid.UUID) error
+	AddMedia(ctx context.Context, owner, lineup uuid.UUID, data []byte) (lineups.Media, error)
+	ReadMedia(ctx context.Context, owner, lineup, media uuid.UUID) ([]byte, error)
+	DeleteMedia(ctx context.Context, owner, lineup, media uuid.UUID) error
 }
 
 // Options configures the handler.
@@ -295,6 +304,84 @@ func (s service) DeleteLineup(ctx context.Context, request api.DeleteLineupReque
 	return api.DeleteLineup204Response{}, nil
 }
 
+func (s service) AddLineupMedia(ctx context.Context, request api.AddLineupMediaRequestObject) (api.AddLineupMediaResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.AddLineupMedia401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	// The real type is detected from the data. The header still has to name an image,
+	// because a page of another origin cannot send such a request without asking first.
+	if !strings.HasPrefix(request.ContentType, "image/") {
+		return api.AddLineupMedia415JSONResponse{Code: "unsupported_type", Message: imaging.ErrUnsupportedType.Error()}, nil
+	}
+	data, err := io.ReadAll(io.LimitReader(request.Body, maxUploadBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxUploadBytes {
+		return api.AddLineupMedia413JSONResponse{Code: "too_large", Message: "The file is larger than 10 MB."}, nil
+	}
+	media, err := s.lineups.AddMedia(ctx, user.ID, request.Id, data)
+	switch {
+	case errors.Is(err, imaging.ErrUnsupportedType):
+		return api.AddLineupMedia415JSONResponse{Code: "unsupported_type", Message: err.Error()}, nil
+	case errors.Is(err, imaging.ErrTooLarge):
+		return api.AddLineupMedia413JSONResponse{Code: "too_large", Message: err.Error()}, nil
+	case errors.Is(err, imaging.ErrDamaged):
+		return api.AddLineupMedia400JSONResponse{Code: "invalid_image", Message: imaging.ErrDamaged.Error()}, nil
+	case errors.Is(err, lineups.ErrMediaLimit):
+		return api.AddLineupMedia409JSONResponse{Code: "media_limit", Message: err.Error()}, nil
+	case errors.Is(err, lineups.ErrNotFound):
+		return api.AddLineupMedia404JSONResponse(lineupNotFound()), nil
+	case err != nil:
+		return nil, err
+	}
+	return api.AddLineupMedia201JSONResponse{Id: media.ID}, nil
+}
+
+func (s service) GetLineupMedia(ctx context.Context, request api.GetLineupMediaRequestObject) (api.GetLineupMediaResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.GetLineupMedia401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	data, err := s.lineups.ReadMedia(ctx, user.ID, request.Id, request.MediaId)
+	switch {
+	case errors.Is(err, lineups.ErrNotFound):
+		return api.GetLineupMedia404JSONResponse(mediaNotFound()), nil
+	case err != nil:
+		return nil, err
+	}
+	return api.GetLineupMedia200ImagewebpResponse{
+		Body:          bytes.NewReader(data),
+		ContentLength: int64(len(data)),
+		Headers:       api.GetLineupMedia200ResponseHeaders{CacheControl: "private, max-age=3600"},
+	}, nil
+}
+
+func (s service) DeleteLineupMedia(ctx context.Context, request api.DeleteLineupMediaRequestObject) (api.DeleteLineupMediaResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.DeleteLineupMedia401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	err = s.lineups.DeleteMedia(ctx, user.ID, request.Id, request.MediaId)
+	switch {
+	case errors.Is(err, lineups.ErrNotFound):
+		return api.DeleteLineupMedia404JSONResponse(mediaNotFound()), nil
+	case err != nil:
+		return nil, err
+	}
+	return api.DeleteLineupMedia204Response{}, nil
+}
+
 // authenticate resolves the session cookie to a user.
 func (s service) authenticate(ctx context.Context, token *api.SessionCookie) (auth.User, error) {
 	if token == nil {
@@ -375,6 +462,10 @@ func toLineupInput(in api.LineupInput) lineups.Input {
 }
 
 func toAPILineup(l lineups.Lineup) api.Lineup {
+	media := make([]api.LineupMedia, len(l.Media))
+	for i, m := range l.Media {
+		media[i] = api.LineupMedia{Id: m.ID}
+	}
 	return api.Lineup{
 		Id: l.ID, Map: l.Map, ThrowLayer: l.ThrowLayer, TargetLayer: l.TargetLayer,
 		Title: l.Title, Description: l.Description,
@@ -384,12 +475,17 @@ func toAPILineup(l lineups.Lineup) api.Lineup {
 		Target: api.GamePosition{X: l.Target.X, Y: l.Target.Y, Z: l.Target.Z},
 		Pitch:  l.Pitch, Yaw: l.Yaw,
 		Tags:      l.Tags,
+		Media:     media,
 		CreatedAt: l.CreatedAt, UpdatedAt: l.UpdatedAt,
 	}
 }
 
 func lineupNotFound() api.Error {
 	return api.Error{Code: "not_found", Message: "There is no lineup with this id."}
+}
+
+func mediaNotFound() api.Error {
+	return api.Error{Code: "not_found", Message: "There is no screenshot with this id."}
 }
 
 func toAPIUser(u auth.User) api.User {
