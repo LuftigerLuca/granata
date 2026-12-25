@@ -36,8 +36,8 @@ const (
 var (
 	// ErrInvalidInput means the data does not meet the rules; the error text says which.
 	ErrInvalidInput = errors.New("invalid input")
-	// ErrNotFound means there is no lineup with this id for this owner.
-	ErrNotFound = errors.New("lineup not found")
+	// ErrNotFound means there is no lineup or set with this id for this owner.
+	ErrNotFound = errors.New("not found")
 
 	// The same rule as the check constraint of the tags table.
 	tagPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9 _-]{0,30}[a-z0-9])?$`)
@@ -229,17 +229,26 @@ func (s *Service) List(ctx context.Context, owner uuid.UUID, filter Filter) (Pag
 	if hasMore {
 		rows = rows[:filter.Limit]
 	}
+	lineups, err := s.complete(ctx, rows)
+	if err != nil {
+		return Page{}, err
+	}
+	return Page{Lineups: lineups, HasMore: hasMore}, nil
+}
+
+// complete adds the tags and the media to the lineups.
+func (s *Service) complete(ctx context.Context, rows []dbgen.ListLineupsRow) ([]Lineup, error) {
 	ids := make([]uuid.UUID, len(rows))
 	for i, row := range rows {
 		ids[i] = row.Lineup.ID
 	}
 	tags, err := s.q.ListTagsOfLineups(ctx, ids)
 	if err != nil {
-		return Page{}, fmt.Errorf("list tags: %w", err)
+		return nil, fmt.Errorf("list tags: %w", err)
 	}
 	media, err := mediaOf(ctx, s.q, ids)
 	if err != nil {
-		return Page{}, err
+		return nil, err
 	}
 
 	byLineup := make(map[uuid.UUID][]string)
@@ -250,7 +259,7 @@ func (s *Service) List(ctx context.Context, owner uuid.UUID, filter Filter) (Pag
 	for i, row := range rows {
 		lineups[i] = toLineup(row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, byLineup[row.Lineup.ID], media[row.Lineup.ID])
 	}
-	return Page{Lineups: lineups, HasMore: hasMore}, nil
+	return lineups, nil
 }
 
 // Tags returns the tags that the owner's lineups have in alphabetical order, on one

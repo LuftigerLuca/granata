@@ -18,7 +18,7 @@ const NUMBER = /^-?\d+(\.\d+)?$/;
 export const TAG = /^[a-z0-9]([a-z0-9 _-]{0,30}[a-z0-9])?$/;
 
 /** Characters as the backend counts them: an emoji is one, not two. */
-const characters = (text: string) => [...text].length;
+export const characters = (text: string) => [...text].length;
 
 function inRange(text: string, limit: number) {
   return NUMBER.test(text) && Math.abs(Number(text)) <= limit;

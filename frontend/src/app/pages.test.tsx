@@ -13,6 +13,14 @@ vi.mock("@/components/lineups/lineup-page-content", () => ({
   EditLineupContent: () => <p>edit lineup</p>,
   LineupContent: () => <p>lineup details</p>,
 }));
+vi.mock("@/components/sets/set-page-content", () => ({
+  SetList: () => <p>set list</p>,
+  SetContent: () => <p>set details</p>,
+  EditSetContent: () => <p>edit set</p>,
+}));
+vi.mock("@/components/sets/set-form", () => ({
+  SetForm: () => <p>set form</p>,
+}));
 vi.mock("@/components/auth/login-form", () => ({
   LoginForm: () => <p>login form</p>,
 }));
@@ -28,6 +36,9 @@ import MapsPage from "./maps/page";
 import MapPage from "./maps/[slug]/page";
 import NewLineupPage from "./maps/[slug]/lineups/new/page";
 import RegisterPage from "./register/page";
+import EditSetPage from "./sets/[id]/edit/page";
+import SetPage from "./sets/[id]/page";
+import SetsPage from "./sets/page";
 
 describe("pages", () => {
   it("the start page shows the account card", () => {
@@ -105,5 +116,26 @@ describe("pages", () => {
     );
 
     expect(screen.getByText("edit lineup")).toBeInTheDocument();
+  });
+
+  it("the sets page lists the sets and creates new ones", () => {
+    render(<SetsPage />);
+
+    expect(screen.getByText("set list")).toBeInTheDocument();
+    expect(screen.getByText("set form")).toBeInTheDocument();
+  });
+
+  it.each([
+    [SetPage, "set details"],
+    [EditSetPage, "edit set"],
+  ])("the pages of a set show their content (%#)", (Page, text) => {
+    render(
+      <Page
+        params={Promise.resolve({ id: "1" })}
+        searchParams={Promise.resolve({})}
+      />,
+    );
+
+    expect(screen.getByText(text)).toBeInTheDocument();
   });
 });

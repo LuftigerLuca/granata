@@ -58,6 +58,14 @@ type Lineups interface {
 	Get(ctx context.Context, owner, id uuid.UUID) (lineups.Lineup, error)
 	List(ctx context.Context, owner uuid.UUID, filter lineups.Filter) (lineups.Page, error)
 	Tags(ctx context.Context, owner uuid.UUID, mapSlug string) ([]string, error)
+	CreateSet(ctx context.Context, owner uuid.UUID, in lineups.SetInput) (lineups.Set, error)
+	UpdateSet(ctx context.Context, owner, id uuid.UUID, in lineups.SetInput) (lineups.Set, error)
+	DeleteSet(ctx context.Context, owner, id uuid.UUID) error
+	ListSets(ctx context.Context, owner uuid.UUID) ([]lineups.Set, error)
+	GetSet(ctx context.Context, owner, id uuid.UUID) (lineups.Set, []lineups.Lineup, error)
+	AddToSet(ctx context.Context, owner, set, lineup uuid.UUID) error
+	RemoveFromSet(ctx context.Context, owner, set, lineup uuid.UUID) error
+	SortSet(ctx context.Context, owner, set uuid.UUID, order []uuid.UUID) error
 	Delete(ctx context.Context, owner, id uuid.UUID) error
 	AddMedia(ctx context.Context, owner, lineup uuid.UUID, data []byte) (lineups.Media, error)
 	ReadMedia(ctx context.Context, owner, lineup, media uuid.UUID) ([]byte, error)
