@@ -139,15 +139,17 @@ func TestNothingIsCopiedTwice(t *testing.T) {
 	f := newCopyFixture(t)
 	ctx := context.Background()
 
-	for name, tc := range map[string]struct {
+	// In this order: a copy of the set brings a copy of the lineup along.
+	for _, tc := range []struct {
+		name     string
 		copy     func(user uuid.UUID) (uuid.UUID, bool, error)
 		original uuid.UUID
 	}{
-		"lineup": {func(u uuid.UUID) (uuid.UUID, bool, error) { return f.svc.CopySharedLineup(ctx, u, f.lineupToken) }, f.a.ID},
-		"set":    {func(u uuid.UUID) (uuid.UUID, bool, error) { return f.svc.CopySharedSet(ctx, u, f.setToken) }, f.set.ID},
+		{"lineup", func(u uuid.UUID) (uuid.UUID, bool, error) { return f.svc.CopySharedLineup(ctx, u, f.lineupToken) }, f.a.ID},
+		{"set", func(u uuid.UUID) (uuid.UUID, bool, error) { return f.svc.CopySharedSet(ctx, u, f.setToken) }, f.set.ID},
 	} {
 		if id, created, err := tc.copy(alice); err != nil || created || id != tc.original {
-			t.Errorf("%s: a copy by the owner = %v, %v, %v, want the original", name, id, created, err)
+			t.Errorf("%s: a copy by the owner = %v, %v, %v, want the original", tc.name, id, created, err)
 		}
 
 		var wg sync.WaitGroup
@@ -159,14 +161,14 @@ func TestNothingIsCopiedTwice(t *testing.T) {
 		created := 0
 		for i := range ids {
 			if errs[i] != nil || ids[i] != ids[0] {
-				t.Errorf("%s: copy %d = %v, %v, want %v like the others", name, i, ids[i], errs[i], ids[0])
+				t.Errorf("%s: copy %d = %v, %v, want %v like the others", tc.name, i, ids[i], errs[i], ids[0])
 			}
 			if news[i] {
 				created++
 			}
 		}
 		if created != 1 {
-			t.Errorf("%s: %d of the copies are new, want 1", name, created)
+			t.Errorf("%s: %d of the copies are new, want 1", tc.name, created)
 		}
 	}
 	if n := count(t, f.svc, alice); n != 2 {
