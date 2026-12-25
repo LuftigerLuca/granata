@@ -66,3 +66,10 @@ INSERT INTO demo_throws (
     @demo_id, @round, @tick, @player, @throw_layer_id, @target_layer_id, @grenade_type, @side, @technique, @strength,
     @throw_x, @throw_y, @throw_z, @target_x, @target_y, @target_z, @pitch, @yaw, @path
 );
+
+-- name: ListDemoThrows :many
+SELECT sqlc.embed(t), a.slug AS throw_layer_slug, b.slug AS target_layer_slug
+FROM demo_throws t
+JOIN map_layers a ON a.id = t.throw_layer_id
+JOIN map_layers b ON b.id = t.target_layer_id
+WHERE t.demo_id = @demo_id ORDER BY t.tick, t.id;

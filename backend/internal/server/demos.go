@@ -71,6 +71,36 @@ func (s service) GetDemo(ctx context.Context, request api.GetDemoRequestObject) 
 	return api.GetDemo200JSONResponse(toAPIDemo(found)), nil
 }
 
+func (s service) ListDemoThrows(ctx context.Context, request api.ListDemoThrowsRequestObject) (api.ListDemoThrowsResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.ListDemoThrows401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	throws, err := s.demos.Throws(ctx, user.ID, request.Id)
+	switch {
+	case errors.Is(err, demos.ErrNotFound):
+		return api.ListDemoThrows404JSONResponse(demoNotFound()), nil
+	case err != nil:
+		return nil, err
+	}
+	body := make(api.ListDemoThrows200JSONResponse, len(throws))
+	for i, t := range throws {
+		body[i] = api.DemoThrow{
+			Id: t.ID, Round: t.Round, Player: t.Player,
+			GrenadeType: api.GrenadeType(t.GrenadeType), Side: api.TeamSide(t.Side),
+			Technique: api.ThrowTechnique(t.Technique), Strength: api.ThrowStrength(t.Strength),
+			ThrowLayer: t.ThrowLayer, TargetLayer: t.TargetLayer,
+			Throw:  api.GamePosition{X: t.Position.X, Y: t.Position.Y, Z: &t.Position.Z},
+			Target: api.GamePosition{X: t.Target.X, Y: t.Target.Y, Z: &t.Target.Z},
+			Pitch:  t.Pitch, Yaw: t.Yaw,
+		}
+	}
+	return body, nil
+}
+
 func (s service) AddDemoPart(ctx context.Context, request api.AddDemoPartRequestObject) (api.AddDemoPartResponseObject, error) {
 	user, err := s.authenticate(ctx, request.Params.GranataSession)
 	switch {

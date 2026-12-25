@@ -103,6 +103,11 @@ func (f *fakeLineups) Create(_ context.Context, owner uuid.UUID, in lineups.Inpu
 	return testLineup, f.err
 }
 
+func (f *fakeLineups) CreateAll(_ context.Context, owner uuid.UUID, inputs []lineups.Input) ([]lineups.Lineup, error) {
+	f.owner, f.input = owner, inputs[len(inputs)-1]
+	return slices.Repeat([]lineups.Lineup{testLineup}, len(inputs)), f.err
+}
+
 func (f *fakeLineups) Update(_ context.Context, owner, id uuid.UUID, in lineups.Input) (lineups.Lineup, error) {
 	f.owner, f.id, f.input = owner, id, in
 	if f.echo {
@@ -151,6 +156,7 @@ var lineupEndpoints = []endpoint{
 	{"add to set", http.MethodPut, setLineupPath, ""},
 	{"remove from set", http.MethodDelete, setLineupPath, ""},
 	{"create", http.MethodPost, "/lineups", lineupBody},
+	{"create several", http.MethodPost, "/lineups/batch", "[" + lineupBody + "]"},
 	{"get", http.MethodGet, lineupPath, ""},
 	{"update", http.MethodPut, lineupPath, lineupBody},
 	{"delete", http.MethodDelete, lineupPath, ""},
@@ -336,6 +342,18 @@ func TestListTags(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCreateLineups(t *testing.T) {
+	f := &fakeLineups{}
+	rec := send(newLineupServer(f, &fakeAuth{}), http.MethodPost, "/lineups/batch", "[{},"+lineupBody+"]", true)
+
+	var created []json.RawMessage
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil || rec.Code != http.StatusCreated || len(created) != 2 {
+		t.Fatalf("answer = %d %s, want 201 with two lineups", rec.Code, rec.Body)
+	}
+	checkTestLineup(t, created[1])
+	checkSentInput(t, f)
 }
 
 func TestCreateLineup(t *testing.T) {

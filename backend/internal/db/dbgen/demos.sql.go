@@ -267,6 +267,63 @@ func (q *Queries) GetDemo(ctx context.Context, arg GetDemoParams) (GetDemoRow, e
 	return i, err
 }
 
+const listDemoThrows = `-- name: ListDemoThrows :many
+SELECT t.id, t.demo_id, t.round, t.tick, t.player, t.throw_layer_id, t.target_layer_id, t.grenade_type, t.side, t.technique, t.strength, t.throw_x, t.throw_y, t.throw_z, t.target_x, t.target_y, t.target_z, t.pitch, t.yaw, t.path, a.slug AS throw_layer_slug, b.slug AS target_layer_slug
+FROM demo_throws t
+JOIN map_layers a ON a.id = t.throw_layer_id
+JOIN map_layers b ON b.id = t.target_layer_id
+WHERE t.demo_id = $1 ORDER BY t.tick, t.id
+`
+
+type ListDemoThrowsRow struct {
+	DemoThrow       DemoThrow
+	ThrowLayerSlug  string
+	TargetLayerSlug string
+}
+
+func (q *Queries) ListDemoThrows(ctx context.Context, demoID uuid.UUID) ([]ListDemoThrowsRow, error) {
+	rows, err := q.db.Query(ctx, listDemoThrows, demoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDemoThrowsRow
+	for rows.Next() {
+		var i ListDemoThrowsRow
+		if err := rows.Scan(
+			&i.DemoThrow.ID,
+			&i.DemoThrow.DemoID,
+			&i.DemoThrow.Round,
+			&i.DemoThrow.Tick,
+			&i.DemoThrow.Player,
+			&i.DemoThrow.ThrowLayerID,
+			&i.DemoThrow.TargetLayerID,
+			&i.DemoThrow.GrenadeType,
+			&i.DemoThrow.Side,
+			&i.DemoThrow.Technique,
+			&i.DemoThrow.Strength,
+			&i.DemoThrow.ThrowX,
+			&i.DemoThrow.ThrowY,
+			&i.DemoThrow.ThrowZ,
+			&i.DemoThrow.TargetX,
+			&i.DemoThrow.TargetY,
+			&i.DemoThrow.TargetZ,
+			&i.DemoThrow.Pitch,
+			&i.DemoThrow.Yaw,
+			&i.DemoThrow.Path,
+			&i.ThrowLayerSlug,
+			&i.TargetLayerSlug,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDemos = `-- name: ListDemos :many
 SELECT d.id, d.owner_id, d.file_name, d.size, d.received, d.status, d.problem, d.attempts, d.created_at, d.updated_at, d.map_id, coalesce(m.slug, '')::text AS map,
     (SELECT count(*) FROM demo_throws t WHERE t.demo_id = d.id) AS throws

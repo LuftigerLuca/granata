@@ -82,8 +82,54 @@ test("a demo is uploaded in parts and its throws are found", async ({
   expect((await other.get(`/api/demos/${id}`)).status()).toBe(401);
   await registerViaApi(other);
   expect((await other.get(`/api/demos/${id}`)).status()).toBe(404);
+  expect((await other.get(`/api/demos/${id}/throws`)).status()).toBe(404);
   await other.dispose();
 
   await page.getByRole("button", { name: "Delete match.dem" }).click();
   await expect(row("match.dem")).toHaveCount(0);
+});
+
+test("throws of a demo become lineups", async ({ page }) => {
+  await register(page, uniqueUsername(), createInvitationCode());
+  await page.goto("/demos");
+  const picker = page.getByLabel("Upload a demo");
+  await expect(picker).toBeEnabled();
+  await picker.setInputFiles(demoFile("match.dem", inferno));
+  await page
+    .getByRole("link", { name: "Pick lineups from match.dem" })
+    .click({ timeout: 20_000 });
+
+  await expect(page.getByText("3 of 3 throws")).toBeVisible();
+  await page.getByLabel("Round", { exact: true }).selectOption("Round 2");
+  await expect(page.getByRole("checkbox")).toHaveCount(2);
+  await page.getByRole("checkbox", { name: "Molotov" }).click();
+  await page.getByLabel("Round", { exact: true }).selectOption("All rounds");
+  // The smoke on the map
+  await page.getByRole("button", { name: /^Round 1, .*: Smoke$/ }).click();
+  await page.getByRole("button", { name: "Continue with 2 picked" }).click();
+
+  const smoke = page.getByRole("group", { name: /: Smoke$/ });
+  await expect(smoke.getByLabel("Title")).toHaveValue(/^Smoke by .+, round 1$/);
+  await expect(smoke.getByLabel("Technique")).toHaveValue("walk");
+  await smoke.getByLabel("Title").fill("Banana smoke");
+  await smoke.getByLabel("Tags").fill("b-site");
+  await page.getByRole("button", { name: "Create 2 lineups" }).click();
+
+  await expect(page).toHaveURL(/\/maps\/inferno$/);
+  const lineups = page.getByRole("region", { name: "Your lineups" });
+  await expect(lineups.getByRole("listitem")).toHaveCount(2);
+  await expect(lineups.getByText(/^Molotov by .+, round 2$/)).toBeVisible();
+  await lineups.getByRole("link", { name: "Banana smoke" }).click();
+  await expect(page.getByText("618.429, 1953.589, 136.031")).toBeVisible();
+  await expect(
+    page.getByRole("definition").filter({ hasText: "Walking" }),
+  ).toBeVisible();
+
+  // Nothing is picked when the visitor comes back to the demo.
+  await page.goBack();
+  await page.goBack();
+  await expect(page.getByText("3 of 3 throws")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Continue with 0 picked" }),
+  ).toBeDisabled();
 });

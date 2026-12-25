@@ -1,6 +1,7 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
+import Link from "next/link";
 import {
   useEffect,
   useId,
@@ -167,8 +168,8 @@ export function DemoUploads({ demos, maps }: DemoUploadsProps) {
           onChange={onFileChange}
         />
         <FieldDescription>
-          A CS2 demo (.dem) of at most 600 MB. For now Granata only finds the
-          grenade throws; picking them as lineups comes next.
+          A CS2 demo (.dem) of at most 600 MB. Granata finds the grenade throws,
+          and you pick the ones that become lineups.
         </FieldDescription>
       </Field>
       <FormError message={error} />
@@ -217,6 +218,15 @@ export function DemoUploads({ demos, maps }: DemoUploadsProps) {
                     {maps.find(({ slug }) => slug === demo.map)?.name}:{" "}
                     {throwsOf(demo)}
                   </p>
+                )}
+                {!!demo.throws && (
+                  <Link
+                    href={`/demos/${demo.id}`}
+                    aria-label={`Pick lineups from ${demo.fileName}`}
+                    className="text-sm underline"
+                  >
+                    Pick lineups
+                  </Link>
                 )}
                 {demo.problem && (
                   <p className="text-sm">

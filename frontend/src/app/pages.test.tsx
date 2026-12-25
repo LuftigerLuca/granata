@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/components/account", () => ({ Account: () => <p>account card</p> }));
 vi.mock("@/components/demos/demos-page-content", () => ({
   DemosContent: () => <p>demo list</p>,
+  DemoContent: () => <p>demo throws</p>,
 }));
 vi.mock("@/components/maps/map-list", () => ({
   MapList: () => <p>map list</p>,
@@ -46,6 +47,7 @@ vi.mock("@/components/auth/register-form", () => ({
 }));
 
 import Home from "./page";
+import DemoPage from "./demos/[id]/page";
 import DemosPage from "./demos/page";
 import EditLineupPage from "./lineups/[id]/edit/page";
 import LineupPage from "./lineups/[id]/page";
@@ -87,6 +89,17 @@ describe("pages", () => {
       "href",
       "/login",
     );
+  });
+
+  it("the page of a demo shows its throws", () => {
+    render(
+      <DemoPage
+        params={Promise.resolve({ id: "1" })}
+        searchParams={Promise.resolve({})}
+      />,
+    );
+
+    expect(screen.getByText("demo throws")).toBeInTheDocument();
   });
 
   it("the maps page lists the maps", () => {

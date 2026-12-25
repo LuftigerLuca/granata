@@ -247,3 +247,33 @@ func TestRunProcessesDemosAsTheyArrive(t *testing.T) {
 	stop()
 	<-done
 }
+
+func TestThrowsOfADemo(t *testing.T) {
+	ctx := context.Background()
+	first, second := testThrow, testThrow
+	first.Tick, first.Player = 100, "ropz"
+	f := newFixture(t, func(context.Context, io.Reader) (demofile.Demo, error) {
+		return demofile.Demo{Map: "de_nuke", Throws: []demofile.Throw{second, first}}, nil
+	})
+	id := f.upload(t, validDemo)
+	if got, err := f.Throws(ctx, alice, id); err != nil || len(got) != 0 {
+		t.Errorf("Throws() of a waiting demo = %v, %v, want none", got, err)
+	}
+	if err := f.ProcessWaiting(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := f.Throws(ctx, alice, id)
+	if err != nil || len(got) != 2 {
+		t.Fatalf("Throws() = %v, %v, want two", got, err)
+	}
+	first.Path, second.Path = nil, nil
+	for i, want := range []demofile.Throw{first, second} {
+		if !reflect.DeepEqual(got[i].Throw, want) || got[i].ID == uuid.Nil || got[i].ThrowLayer != "default" || got[i].TargetLayer != "lower" {
+			t.Errorf("throw %d = %+v, want %+v from default to lower", i, got[i], want)
+		}
+	}
+	if _, err := f.Throws(ctx, bobby, id); !errors.Is(err, demos.ErrNotFound) {
+		t.Errorf("Throws() for another user = %v, want %v", err, demos.ErrNotFound)
+	}
+}

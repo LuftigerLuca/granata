@@ -165,6 +165,41 @@ func (s *Service) Get(ctx context.Context, owner, id uuid.UUID) (Import, error) 
 	return withResult(row.DemoImport, row.Map, row.Throws), nil
 }
 
+// Throw is a grenade throw of a demo, a candidate for a lineup.
+type Throw struct {
+	ID uuid.UUID
+	demofile.Throw
+	// ThrowLayer and TargetLayer are slugs of layers of the map.
+	ThrowLayer, TargetLayer string
+}
+
+// Throws returns the throws of a demo of the owner in the order of the match. Their path
+// is left out.
+func (s *Service) Throws(ctx context.Context, owner, id uuid.UUID) ([]Throw, error) {
+	if _, err := s.Get(ctx, owner, id); err != nil {
+		return nil, err
+	}
+	rows, err := s.q.ListDemoThrows(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("list throws: %w", err)
+	}
+	throws := make([]Throw, len(rows))
+	for i, row := range rows {
+		t := row.DemoThrow
+		throws[i] = Throw{
+			ID: t.ID, ThrowLayer: row.ThrowLayerSlug, TargetLayer: row.TargetLayerSlug,
+			Throw: demofile.Throw{
+				Round: int(t.Round), Tick: int(t.Tick), Player: t.Player,
+				GrenadeType: t.GrenadeType, Side: t.Side, Technique: t.Technique, Strength: t.Strength,
+				Position: demofile.Position{X: t.ThrowX, Y: t.ThrowY, Z: t.ThrowZ},
+				Target:   demofile.Position{X: t.TargetX, Y: t.TargetY, Z: t.TargetZ},
+				Pitch:    t.Pitch, Yaw: t.Yaw,
+			},
+		}
+	}
+	return throws, nil
+}
+
 // AddPart stores the next part of a demo. With the last one the demo waits for its
 // processing. A file that is not a demo is refused with its first part and forgotten.
 func (s *Service) AddPart(ctx context.Context, owner, id uuid.UUID, offset int64, data []byte) (Import, error) {

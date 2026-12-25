@@ -99,6 +99,37 @@ func TestCreate(t *testing.T) {
 	}
 }
 
+func TestCreateAll(t *testing.T) {
+	svc, _ := fixture(t)
+	ctx := context.Background()
+	flash := valid()
+	flash.Title, flash.GrenadeType = "Ramp flash", dbgen.GrenadeTypeFlash
+
+	got, err := svc.CreateAll(ctx, alice, []lineups.Input{valid(), flash})
+	if err != nil || len(got) != 2 || got[0].Title != "Vent smoke" || got[1].Title != "Ramp flash" || got[1].OwnerID != alice {
+		t.Fatalf("CreateAll() = %+v, %v, want both in their order", got, err)
+	}
+
+	noTitle := valid()
+	noTitle.Title = ""
+	for name, tc := range map[string]struct {
+		inputs []lineups.Input
+		want   string
+	}{
+		"one is not valid": {[]lineups.Input{valid(), noTitle}, "lineup 2: "},
+		"none":             {nil, "between 1 and 50"},
+		"too many":         {slices.Repeat([]lineups.Input{valid()}, 51), "between 1 and 50"},
+	} {
+		if _, err := svc.CreateAll(ctx, alice, tc.inputs); !errors.Is(err, lineups.ErrInvalidInput) || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: CreateAll() = %v, want ErrInvalidInput containing %q", name, err, tc.want)
+		}
+	}
+	page, err := svc.List(ctx, alice, everything)
+	if err != nil || len(page.Lineups) != 2 {
+		t.Errorf("%d lineups are stored, %v, want only the first two", len(page.Lineups), err)
+	}
+}
+
 func TestCreateTrimsTheTitleAndKeepsNoTagsAsAnEmptyList(t *testing.T) {
 	svc, _ := fixture(t)
 	in := valid()
@@ -536,6 +567,10 @@ func TestADatabaseFailureIsReported(t *testing.T) {
 		})
 	}
 	sweep("create", func(s *lineups.Service) error { _, err := s.Create(ctx, alice, in); return err })
+	sweep("create several", func(s *lineups.Service) error {
+		_, err := s.CreateAll(ctx, alice, []lineups.Input{in, in})
+		return err
+	})
 	sweep("update", func(s *lineups.Service) error { _, err := s.Update(ctx, alice, existing.ID, in); return err })
 	sweep("get", func(s *lineups.Service) error { _, err := s.Get(ctx, alice, existing.ID); return err })
 	sweep("list", func(s *lineups.Service) error { _, err := s.List(ctx, alice, everything); return err })

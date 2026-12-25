@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { authenticatedClient } from "@/lib/auth/session";
 
 /** The visitor's uploaded demos, the newest first. */
@@ -9,4 +9,24 @@ export async function getDemos(fetchImpl?: typeof fetch) {
     redirect("/login");
   }
   return data;
+}
+
+/**
+ * One demo of the visitor and its throws. An unknown id, a malformed one (400) and
+ * another user's demo are a 404, a missing session sends the visitor to the login.
+ */
+export async function getDemoWithThrows(id: string, fetchImpl?: typeof fetch) {
+  const { client, headers } = await authenticatedClient(fetchImpl);
+  const options = { params: { path: { id } }, headers };
+  const [{ data: demo, response }, { data: throws }] = await Promise.all([
+    client.GET("/demos/{id}", options),
+    client.GET("/demos/{id}/throws", options),
+  ]);
+  if (response.status === 404 || response.status === 400) {
+    notFound();
+  }
+  if (!demo || !throws) {
+    redirect("/login");
+  }
+  return { demo, throws };
 }

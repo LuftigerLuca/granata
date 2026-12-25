@@ -412,6 +412,11 @@ func TestDatabaseFailuresSurface(t *testing.T) {
 			return err
 		},
 		"list": func(s *demos.Service) error { _, err := s.List(ctx, alice); return err },
+		"list the throws": func(s *demos.Service) error {
+			f.exec(t, `DELETE FROM demo_imports`)
+			_, err := s.Throws(ctx, alice, f.create(t, validDemo).ID)
+			return err
+		},
 		"add a part": func(s *demos.Service) error {
 			f.exec(t, `DELETE FROM demo_imports`)
 			_, err := s.AddPart(ctx, alice, f.create(t, validDemo).ID, 0, content)

@@ -4,12 +4,15 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => ({ value: "secret-token" }) }),
 }));
 vi.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new Error("NEXT_NOT_FOUND");
+  },
   redirect: (url: string) => {
     throw new Error(`NEXT_REDIRECT ${url}`);
   },
 }));
 
-import { getDemos } from "./queries";
+import { getDemos, getDemoWithThrows } from "./queries";
 
 const answer = (body: unknown, status: number) =>
   vi.fn<typeof fetch>(
@@ -34,6 +37,45 @@ describe("getDemos", () => {
 
   it("sends visitors with an invalid session to the login page", async () => {
     await expect(getDemos(answer({}, 401))).rejects.toThrow(
+      "NEXT_REDIRECT /login",
+    );
+  });
+});
+
+describe("getDemoWithThrows", () => {
+  it("returns the demo and its throws", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const { url } = input as Request;
+      return Response.json(
+        url.endsWith("/throws") ? [{ id: "t" }] : { id: "7" },
+      );
+    });
+
+    await expect(getDemoWithThrows("7", fetchMock)).resolves.toEqual({
+      demo: { id: "7" },
+      throws: [{ id: "t" }],
+    });
+  });
+
+  it.each([404, 400])("answers %i with the 404 page", async (status) => {
+    await expect(getDemoWithThrows("7", answer({}, status))).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
+  });
+
+  it("sends visitors with an invalid session to the login page", async () => {
+    await expect(getDemoWithThrows("7", answer({}, 401))).rejects.toThrow(
+      "NEXT_REDIRECT /login",
+    );
+  });
+
+  it("does the same when the session ends between the two requests", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (input) =>
+      (input as Request).url.endsWith("/throws")
+        ? Response.json({}, { status: 401 })
+        : Response.json({ id: "7" }),
+    );
+    await expect(getDemoWithThrows("7", fetchMock)).rejects.toThrow(
       "NEXT_REDIRECT /login",
     );
   });

@@ -63,6 +63,16 @@ describe("DemoUploads", () => {
     expect(rows()[0]).toHaveTextContent("251 MB");
     expect(rows()[0]).toHaveTextContent("Nuke: 312 throws");
     expect(screen.getByRole("status")).toHaveTextContent("Done");
+    expect(
+      screen.getByRole("link", { name: "Pick lineups from stored.dem" }),
+    ).toHaveAttribute("href", "/demos/1");
+  });
+
+  it("offers nothing to pick from a demo without throws", () => {
+    render(<DemoUploads maps={maps} demos={[demo({ throws: 0 })]} />);
+
+    expect(rows()[0]).toHaveTextContent("Nuke: 0 throws");
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("says when there are no demos", () => {
