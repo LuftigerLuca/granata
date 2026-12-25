@@ -21,6 +21,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
+	"github.com/LuftigerLuca/granata/backend/internal/teams"
 )
 
 const specPath = "../../../api/openapi.yaml"
@@ -63,6 +64,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		maps    fakeMaps
 		lineups fakeLineups
 		demos   fakeDemos
+		teams   fakeTeams
 		want    int
 	}{
 		{name: "liveness", method: "GET", path: "/healthz", want: 200},
@@ -241,12 +243,49 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		{name: "add a part that is refused with 409", method: "PUT", path: partPath, body: "part", session: true, demos: fakeDemos{err: demos.ErrWrongOffset}, want: 409},
 		{name: "add a part that is refused with 415", method: "PUT", path: partPath, body: "part", session: true, demos: fakeDemos{err: demos.ErrNotADemo}, want: 415},
 		{name: "add a part that is too large", method: "PUT", path: partPath, body: strings.Repeat("x", demos.MaxPartSize+1), session: true, want: 413},
+		{name: "list teams", method: "GET", path: "/teams", session: true, want: 200},
+		{name: "list teams without session", method: "GET", path: "/teams", want: 401},
+		{name: "create a team", method: "POST", path: "/teams", body: teamBody, session: true, want: 201},
+		{name: "create a team without session", method: "POST", path: "/teams", body: teamBody, want: 401},
+		{name: "create a team that is refused with 400", method: "POST", path: "/teams", body: teamBody, session: true, teams: fakeTeams{err: teams.ErrInvalidInput}, want: 400},
+		{name: "get a team", method: "GET", path: teamPath, session: true, want: 200},
+		{name: "get a team without session", method: "GET", path: teamPath, want: 401},
+		{name: "get a team that is refused with 404", method: "GET", path: teamPath, session: true, teams: fakeTeams{err: teams.ErrNotFound}, want: 404},
+		{name: "rename a team", method: "PUT", path: teamPath, body: teamBody, session: true, want: 204},
+		{name: "rename a team without session", method: "PUT", path: teamPath, body: teamBody, want: 401},
+		{name: "rename a team that is refused with 400", method: "PUT", path: teamPath, body: teamBody, session: true, teams: fakeTeams{err: teams.ErrInvalidInput}, want: 400},
+		{name: "rename a team that is refused with 403", method: "PUT", path: teamPath, body: teamBody, session: true, teams: fakeTeams{err: teams.ErrForbidden}, want: 403},
+		{name: "rename a team that is refused with 404", method: "PUT", path: teamPath, body: teamBody, session: true, teams: fakeTeams{err: teams.ErrNotFound}, want: 404},
+		{name: "delete a team", method: "DELETE", path: teamPath, session: true, want: 204},
+		{name: "delete a team without session", method: "DELETE", path: teamPath, want: 401},
+		{name: "delete a team that is refused with 403", method: "DELETE", path: teamPath, session: true, teams: fakeTeams{err: teams.ErrForbidden}, want: 403},
+		{name: "delete a team that is refused with 404", method: "DELETE", path: teamPath, session: true, teams: fakeTeams{err: teams.ErrNotFound}, want: 404},
+		{name: "add a member", method: "POST", path: teamPath + "/members", body: memberBody, session: true, want: 201},
+		{name: "add a member without session", method: "POST", path: teamPath + "/members", body: memberBody, want: 401},
+		{name: "add a member that is refused with 400", method: "POST", path: teamPath + "/members", body: memberBody, session: true, teams: fakeTeams{err: teams.ErrInvalidInput}, want: 400},
+		{name: "add a member that is refused with 403", method: "POST", path: teamPath + "/members", body: memberBody, session: true, teams: fakeTeams{err: teams.ErrForbidden}, want: 403},
+		{name: "add a member that is refused with 404", method: "POST", path: teamPath + "/members", body: memberBody, session: true, teams: fakeTeams{err: teams.ErrNotFound}, want: 404},
+		{name: "add a member that is refused with 409", method: "POST", path: teamPath + "/members", body: memberBody, session: true, teams: fakeTeams{err: teams.ErrFull}, want: 409},
+		{name: "change a role", method: "PUT", path: memberPath, body: roleBody, session: true, want: 204},
+		{name: "change a role without session", method: "PUT", path: memberPath, body: roleBody, want: 401},
+		{name: "change a role that is refused with 400", method: "PUT", path: memberPath, body: roleBody, session: true, teams: fakeTeams{err: teams.ErrInvalidInput}, want: 400},
+		{name: "change a role that is refused with 403", method: "PUT", path: memberPath, body: roleBody, session: true, teams: fakeTeams{err: teams.ErrForbidden}, want: 403},
+		{name: "change a role that is refused with 404", method: "PUT", path: memberPath, body: roleBody, session: true, teams: fakeTeams{err: teams.ErrNotFound}, want: 404},
+		{name: "change a role that is refused with 409", method: "PUT", path: memberPath, body: roleBody, session: true, teams: fakeTeams{err: teams.ErrOwner}, want: 409},
+		{name: "remove a member", method: "DELETE", path: memberPath, session: true, want: 204},
+		{name: "remove a member without session", method: "DELETE", path: memberPath, want: 401},
+		{name: "remove a member that is refused with 403", method: "DELETE", path: memberPath, session: true, teams: fakeTeams{err: teams.ErrForbidden}, want: 403},
+		{name: "remove a member that is refused with 404", method: "DELETE", path: memberPath, session: true, teams: fakeTeams{err: teams.ErrNotFound}, want: 404},
+		{name: "remove a member that is refused with 409", method: "DELETE", path: memberPath, session: true, teams: fakeTeams{err: teams.ErrOwner}, want: 409},
+		{name: "get a team with a malformed id", method: "GET", path: "/teams/not-a-uuid", session: true, want: 400},
+		{name: "delete a team with a malformed id", method: "DELETE", path: "/teams/not-a-uuid", session: true, want: 400},
+		{name: "remove a member with a malformed id", method: "DELETE", path: teamPath + "/members/not-a-uuid", session: true, want: 400},
 	}
 
 	covered := map[string]bool{}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			handler := server.New(fakePinger{err: tt.pingErr}, &tt.auth, &tt.maps, &tt.lineups, &tt.demos, server.Options{})
+			handler := server.New(fakePinger{err: tt.pingErr}, &tt.auth, &tt.maps, &tt.lineups, &tt.demos, &tt.teams, server.Options{})
 
 			// The same request is built twice: once for the router lookup, once
 			// to be served (a request body can only be read once).
@@ -291,7 +330,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 // operation that the handler does not answer.
 func TestEverySpecOperationIsServed(t *testing.T) {
 	doc := loadSpec(t)
-	h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, server.Options{})
+	h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeTeams{}, server.Options{})
 
 	for path, item := range doc.Paths.Map() {
 		for method := range item.Operations() {
