@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
-import { expect, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 export const PASSWORD = "a perfectly fine password";
 
@@ -34,4 +34,16 @@ export async function register(page: Page, username: string, code: string) {
 /** The error message of a form. Next.js has its own, empty role="alert" announcer, so match by text. */
 export function formError(page: Page, text: string) {
   return page.getByRole("alert").filter({ hasText: text });
+}
+
+/** Registers a new user through the API; the cookie stays in the request context. */
+export async function registerViaApi(request: APIRequestContext) {
+  const response = await request.post("/api/auth/register", {
+    data: {
+      username: uniqueUsername(),
+      password: PASSWORD,
+      invitationCode: createInvitationCode(),
+    },
+  });
+  expect(response.ok()).toBe(true);
 }

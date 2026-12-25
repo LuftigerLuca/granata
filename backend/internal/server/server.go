@@ -13,6 +13,8 @@ import (
 
 	"github.com/LuftigerLuca/granata/backend/internal/api"
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
+	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
+	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
 )
 
@@ -43,6 +45,15 @@ type Maps interface {
 	Get(ctx context.Context, slug string) (maps.Map, error)
 }
 
+// Lineups is what the handlers need from the lineup service.
+type Lineups interface {
+	Create(ctx context.Context, owner uuid.UUID, in lineups.Input) (lineups.Lineup, error)
+	Update(ctx context.Context, owner, id uuid.UUID, in lineups.Input) (lineups.Lineup, error)
+	Get(ctx context.Context, owner, id uuid.UUID) (lineups.Lineup, error)
+	List(ctx context.Context, owner uuid.UUID) ([]lineups.Lineup, error)
+	Delete(ctx context.Context, owner, id uuid.UUID) error
+}
+
 // Options configures the handler.
 type Options struct {
 	// CookieSecure marks the session cookie as Secure.
@@ -51,8 +62,8 @@ type Options struct {
 
 // New returns the HTTP handler of the backend. The routes and the shape of
 // every response are defined by api/openapi.yaml.
-func New(db Pinger, authSvc Auth, mapsSvc Maps, opts Options) http.Handler {
-	return newHandler(service{db: db, auth: authSvc, maps: mapsSvc, cookieSecure: opts.CookieSecure})
+func New(db Pinger, authSvc Auth, mapsSvc Maps, lineupsSvc Lineups, opts Options) http.Handler {
+	return newHandler(service{db: db, auth: authSvc, maps: mapsSvc, lineups: lineupsSvc, cookieSecure: opts.CookieSecure})
 }
 
 func newHandler(si api.StrictServerInterface) http.Handler {
@@ -60,7 +71,12 @@ func newHandler(si api.StrictServerInterface) http.Handler {
 		RequestErrorHandlerFunc:  requestError,
 		ResponseErrorHandlerFunc: responseError,
 	})
-	return api.HandlerFromMux(strict, http.NewServeMux())
+	// The wrapper that binds path and cookie parameters has its own error handler;
+	// without this a malformed id would be answered in plain text.
+	return api.HandlerWithOptions(strict, api.StdHTTPServerOptions{
+		BaseRouter:       http.NewServeMux(),
+		ErrorHandlerFunc: requestError,
+	})
 }
 
 // service implements the operations of the API.
@@ -68,6 +84,7 @@ type service struct {
 	db           Pinger
 	auth         Auth
 	maps         Maps
+	lineups      Lineups
 	cookieSecure bool
 }
 
@@ -185,6 +202,99 @@ func (s service) GetMap(ctx context.Context, request api.GetMapRequestObject) (a
 	return api.GetMap200JSONResponse(toAPIMap(m)), nil
 }
 
+func (s service) ListLineups(ctx context.Context, request api.ListLineupsRequestObject) (api.ListLineupsResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.ListLineups401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	list, err := s.lineups.List(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	body := make(api.ListLineups200JSONResponse, 0, len(list))
+	for _, l := range list {
+		body = append(body, toAPILineup(l))
+	}
+	return body, nil
+}
+
+func (s service) CreateLineup(ctx context.Context, request api.CreateLineupRequestObject) (api.CreateLineupResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.CreateLineup401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	created, err := s.lineups.Create(ctx, user.ID, toLineupInput(*request.Body))
+	switch {
+	case errors.Is(err, lineups.ErrInvalidInput):
+		return api.CreateLineup400JSONResponse{Code: "invalid_input", Message: err.Error()}, nil
+	case err != nil:
+		return nil, err
+	}
+	return api.CreateLineup201JSONResponse(toAPILineup(created)), nil
+}
+
+func (s service) GetLineup(ctx context.Context, request api.GetLineupRequestObject) (api.GetLineupResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.GetLineup401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	found, err := s.lineups.Get(ctx, user.ID, request.Id)
+	switch {
+	case errors.Is(err, lineups.ErrNotFound):
+		return api.GetLineup404JSONResponse(lineupNotFound()), nil
+	case err != nil:
+		return nil, err
+	}
+	return api.GetLineup200JSONResponse(toAPILineup(found)), nil
+}
+
+func (s service) UpdateLineup(ctx context.Context, request api.UpdateLineupRequestObject) (api.UpdateLineupResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.UpdateLineup401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	updated, err := s.lineups.Update(ctx, user.ID, request.Id, toLineupInput(*request.Body))
+	switch {
+	case errors.Is(err, lineups.ErrInvalidInput):
+		return api.UpdateLineup400JSONResponse{Code: "invalid_input", Message: err.Error()}, nil
+	case errors.Is(err, lineups.ErrNotFound):
+		return api.UpdateLineup404JSONResponse(lineupNotFound()), nil
+	case err != nil:
+		return nil, err
+	}
+	return api.UpdateLineup200JSONResponse(toAPILineup(updated)), nil
+}
+
+func (s service) DeleteLineup(ctx context.Context, request api.DeleteLineupRequestObject) (api.DeleteLineupResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.DeleteLineup401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	err = s.lineups.Delete(ctx, user.ID, request.Id)
+	switch {
+	case errors.Is(err, lineups.ErrNotFound):
+		return api.DeleteLineup404JSONResponse(lineupNotFound()), nil
+	case err != nil:
+		return nil, err
+	}
+	return api.DeleteLineup204Response{}, nil
+}
+
 // authenticate resolves the session cookie to a user.
 func (s service) authenticate(ctx context.Context, token *api.SessionCookie) (auth.User, error) {
 	if token == nil {
@@ -243,6 +353,43 @@ func toAPIMap(m maps.Map) api.Map {
 		layers = append(layers, layer)
 	}
 	return api.Map{Id: m.ID, Slug: m.Slug, Name: m.Name, Layers: layers}
+}
+
+func toLineupInput(in api.LineupInput) lineups.Input {
+	input := lineups.Input{
+		Map: in.Map, ThrowLayer: in.ThrowLayer, TargetLayer: in.TargetLayer,
+		Title:       in.Title,
+		GrenadeType: dbgen.GrenadeType(in.GrenadeType), Side: dbgen.TeamSide(in.Side),
+		Technique: dbgen.ThrowTechnique(in.Technique), Strength: dbgen.ThrowStrength(in.Strength),
+		Throw:  lineups.Position{X: in.Throw.X, Y: in.Throw.Y, Z: in.Throw.Z},
+		Target: lineups.Position{X: in.Target.X, Y: in.Target.Y, Z: in.Target.Z},
+		Pitch:  in.Pitch, Yaw: in.Yaw,
+	}
+	if in.Description != nil {
+		input.Description = *in.Description
+	}
+	if in.Tags != nil {
+		input.Tags = *in.Tags
+	}
+	return input
+}
+
+func toAPILineup(l lineups.Lineup) api.Lineup {
+	return api.Lineup{
+		Id: l.ID, Map: l.Map, ThrowLayer: l.ThrowLayer, TargetLayer: l.TargetLayer,
+		Title: l.Title, Description: l.Description,
+		GrenadeType: api.GrenadeType(l.GrenadeType), Side: api.TeamSide(l.Side),
+		Technique: api.ThrowTechnique(l.Technique), Strength: api.ThrowStrength(l.Strength),
+		Throw:  api.GamePosition{X: l.Throw.X, Y: l.Throw.Y, Z: l.Throw.Z},
+		Target: api.GamePosition{X: l.Target.X, Y: l.Target.Y, Z: l.Target.Z},
+		Pitch:  l.Pitch, Yaw: l.Yaw,
+		Tags:      l.Tags,
+		CreatedAt: l.CreatedAt, UpdatedAt: l.UpdatedAt,
+	}
+}
+
+func lineupNotFound() api.Error {
+	return api.Error{Code: "not_found", Message: "There is no lineup with this id."}
 }
 
 func toAPIUser(u auth.User) api.User {

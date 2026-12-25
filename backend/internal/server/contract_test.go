@@ -15,6 +15,7 @@ import (
 	"github.com/getkin/kin-openapi/routers/legacy"
 
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
+	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
 )
@@ -55,6 +56,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		pingErr error
 		auth    fakeAuth
 		maps    fakeMaps
+		lineups fakeLineups
 		want    int
 	}{
 		{name: "liveness", method: "GET", path: "/healthz", want: 200},
@@ -76,12 +78,29 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		{name: "get a map", method: "GET", path: "/maps/nuke", session: true, maps: fakeMaps{get: testMap}, want: 200},
 		{name: "get a map without session", method: "GET", path: "/maps/nuke", want: 401},
 		{name: "get an unknown map", method: "GET", path: "/maps/atlantis", session: true, maps: fakeMaps{getErr: maps.ErrNotFound}, want: 404},
+		{name: "list lineups", method: "GET", path: "/lineups", session: true, want: 200},
+		{name: "list lineups without session", method: "GET", path: "/lineups", want: 401},
+		{name: "create a lineup", method: "POST", path: "/lineups", body: lineupBody, session: true, want: 201},
+		{name: "create a lineup with invalid data", method: "POST", path: "/lineups", body: lineupBody, session: true, lineups: fakeLineups{err: lineups.ErrInvalidInput}, want: 400},
+		{name: "create a lineup without session", method: "POST", path: "/lineups", body: lineupBody, want: 401},
+		{name: "get a lineup", method: "GET", path: lineupPath, session: true, want: 200},
+		{name: "get a lineup with a malformed id", method: "GET", path: "/lineups/not-a-uuid", session: true, want: 400},
+		{name: "get a lineup without session", method: "GET", path: lineupPath, want: 401},
+		{name: "get an unknown lineup", method: "GET", path: lineupPath, session: true, lineups: fakeLineups{err: lineups.ErrNotFound}, want: 404},
+		{name: "replace a lineup", method: "PUT", path: lineupPath, body: lineupBody, session: true, want: 200},
+		{name: "replace a lineup with invalid data", method: "PUT", path: lineupPath, body: lineupBody, session: true, lineups: fakeLineups{err: lineups.ErrInvalidInput}, want: 400},
+		{name: "replace a lineup without session", method: "PUT", path: lineupPath, body: lineupBody, want: 401},
+		{name: "replace an unknown lineup", method: "PUT", path: lineupPath, body: lineupBody, session: true, lineups: fakeLineups{err: lineups.ErrNotFound}, want: 404},
+		{name: "delete a lineup", method: "DELETE", path: lineupPath, session: true, want: 204},
+		{name: "delete a lineup with a malformed id", method: "DELETE", path: "/lineups/not-a-uuid", session: true, want: 400},
+		{name: "delete a lineup without session", method: "DELETE", path: lineupPath, want: 401},
+		{name: "delete an unknown lineup", method: "DELETE", path: lineupPath, session: true, lineups: fakeLineups{err: lineups.ErrNotFound}, want: 404},
 	}
 
 	covered := map[string]bool{}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			handler := server.New(fakePinger{err: tt.pingErr}, &tt.auth, &tt.maps, server.Options{})
+			handler := server.New(fakePinger{err: tt.pingErr}, &tt.auth, &tt.maps, &tt.lineups, server.Options{})
 
 			// The same request is built twice: once for the router lookup, once
 			// to be served (a request body can only be read once).
@@ -126,7 +145,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 // operation that the handler does not answer.
 func TestEverySpecOperationIsServed(t *testing.T) {
 	doc := loadSpec(t)
-	h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, server.Options{})
+	h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, &fakeLineups{}, server.Options{})
 
 	for path, item := range doc.Paths.Map() {
 		for method := range item.Operations() {
