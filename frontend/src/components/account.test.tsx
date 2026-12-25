@@ -36,6 +36,10 @@ describe("Account", () => {
       "href",
       "/sets",
     );
+    expect(screen.getByRole("link", { name: "Your teams" })).toHaveAttribute(
+      "href",
+      "/teams",
+    );
     expect(screen.getByRole("link", { name: "Your demos" })).toHaveAttribute(
       "href",
       "/demos",

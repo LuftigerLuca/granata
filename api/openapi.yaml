@@ -1774,6 +1774,323 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /teams:
+    get:
+      operationId: listTeams
+      summary: Your teams
+      tags: [teams]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The teams sorted by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Team"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createTeam
+      summary: Create a team
+      tags: [teams]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamInput"
+      responses:
+        "201":
+          description: The team was created. You are its owner.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+        "400":
+          description: The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /teams/{id}:
+    get:
+      operationId: getTeam
+      summary: One of your teams with its members
+      tags: [teams]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/TeamId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The team.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamDetails"
+        "400":
+          description: The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: You are in no team with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      operationId: updateTeam
+      summary: Rename a team
+      tags: [teams]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/TeamId"
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamInput"
+      responses:
+        "204":
+          description: The team was renamed.
+        "400":
+          description: The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Only the owner of the team can do this (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: You are in no team with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteTeam
+      summary: Delete a team
+      tags: [teams]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/TeamId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "204":
+          description: The team is gone.
+        "400":
+          description: The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Only the owner of the team can do this (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: You are in no team with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /teams/{id}/members:
+    post:
+      operationId: addTeamMember
+      summary: Add a user to a team
+      tags: [teams]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/TeamId"
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamMemberInput"
+      responses:
+        "201":
+          description: The user is a member now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamMember"
+        "400":
+          description: The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Only the owner of the team can do this (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: You are in no team with this id (`not_found`), or there is no user with this name (`unknown_user`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The user is a member already (`already_member`), or the team has 50 members (`too_many_members`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /teams/{id}/members/{userId}:
+    put:
+      operationId: updateTeamMember
+      summary: Change the role of a member
+      tags: [teams]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/TeamId"
+        - $ref: "#/components/parameters/MemberId"
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamRoleInput"
+      responses:
+        "204":
+          description: The member has the role now.
+        "400":
+          description: The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Only the owner of the team can do this (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: You are in no team with this id, or it has no such member (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The owner cannot leave the team or get another role (`team_owner`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: removeTeamMember
+      summary: Remove a member or leave a team
+      description: The owner can remove everybody else, the other members only themselves.
+      tags: [teams]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/TeamId"
+        - $ref: "#/components/parameters/MemberId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "204":
+          description: The user is not a member anymore.
+        "400":
+          description: The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Only the owner can remove other members (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: You are in no team with this id, or it has no such member (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The owner cannot leave the team or get another role (`team_owner`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     sessionCookie:
@@ -1818,6 +2135,22 @@ components:
       in: path
       required: true
       description: The id of the demo.
+      schema:
+        type: string
+        format: uuid
+    TeamId:
+      name: id
+      in: path
+      required: true
+      description: The id of the team.
+      schema:
+        type: string
+        format: uuid
+    MemberId:
+      name: userId
+      in: path
+      required: true
+      description: The id of the user who is a member.
       schema:
         type: string
         format: uuid
@@ -2373,6 +2706,75 @@ components:
         yaw:
           type: number
           format: double
+    TeamRole:
+      description: The `owner` manages the team, an `editor` can change its content and a `viewer` can only read it.
+      type: string
+      enum: [owner, editor, viewer]
+    TeamInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: 1 to 120 characters after trimming.
+          example: Five Stack
+    Team:
+      type: object
+      required: [id, name, role, memberCount, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        role:
+          $ref: "#/components/schemas/TeamRole"
+        memberCount:
+          type: integer
+          description: The number of members, the owner included.
+        createdAt:
+          type: string
+          format: date-time
+    TeamMember:
+      type: object
+      required: [userId, username, role]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        role:
+          $ref: "#/components/schemas/TeamRole"
+    TeamDetails:
+      type: object
+      required: [team, members]
+      properties:
+        team:
+          $ref: "#/components/schemas/Team"
+        members:
+          type: array
+          description: The owner first, then the others by name.
+          items:
+            $ref: "#/components/schemas/TeamMember"
+    TeamMemberInput:
+      type: object
+      required: [username, role]
+      properties:
+        username:
+          type: string
+        role:
+          description: Not `owner`, a team has only one.
+          allOf:
+            - $ref: "#/components/schemas/TeamRole"
+    TeamRoleInput:
+      type: object
+      required: [role]
+      properties:
+        role:
+          description: Not `owner`, a team has only one.
+          allOf:
+            - $ref: "#/components/schemas/TeamRole"
     Status:
       type: object
       required: [status]

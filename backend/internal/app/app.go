@@ -24,6 +24,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
 	"github.com/LuftigerLuca/granata/backend/internal/storage"
+	"github.com/LuftigerLuca/granata/backend/internal/teams"
 )
 
 // Execute runs the command given on the command line: no argument starts the
@@ -73,7 +74,7 @@ func Run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 	defer stopWorker()
 
 	log.Info("listening", "addr", ln.Addr().String())
-	handler := server.New(pool, auth.NewService(pool), maps.NewService(pool), lineups.NewService(pool, files, imaging.Normalize), demoSvc, server.Options{CookieSecure: cfg.CookieSecure, TrustedProxies: cfg.TrustedProxies})
+	handler := server.New(pool, auth.NewService(pool), maps.NewService(pool), lineups.NewService(pool, files, imaging.Normalize), demoSvc, teams.NewService(pool), server.Options{CookieSecure: cfg.CookieSecure, TrustedProxies: cfg.TrustedProxies})
 	return server.Serve(ctx, ln, handler)
 }
 

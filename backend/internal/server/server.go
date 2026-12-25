@@ -23,6 +23,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
 	"github.com/LuftigerLuca/granata/backend/internal/srs"
+	"github.com/LuftigerLuca/granata/backend/internal/teams"
 )
 
 const (
@@ -102,6 +103,18 @@ type Demos interface {
 	Delete(ctx context.Context, owner, id uuid.UUID) error
 }
 
+// Teams is what the handlers need from the team service.
+type Teams interface {
+	Create(ctx context.Context, user uuid.UUID, name string) (teams.Team, error)
+	List(ctx context.Context, user uuid.UUID) ([]teams.Team, error)
+	Get(ctx context.Context, user, id uuid.UUID) (teams.Team, []teams.Member, error)
+	Rename(ctx context.Context, user, id uuid.UUID, name string) error
+	Delete(ctx context.Context, user, id uuid.UUID) error
+	AddMember(ctx context.Context, user, id uuid.UUID, username string, role dbgen.TeamRole) (teams.Member, error)
+	SetRole(ctx context.Context, user, id, member uuid.UUID, role dbgen.TeamRole) error
+	RemoveMember(ctx context.Context, user, id, member uuid.UUID) error
+}
+
 // Options configures the handler.
 type Options struct {
 	// CookieSecure marks the session cookie as Secure.
@@ -113,8 +126,8 @@ type Options struct {
 
 // New returns the HTTP handler of the backend. The routes and the shape of
 // every response are defined by api/openapi.yaml.
-func New(db Pinger, authSvc Auth, mapsSvc Maps, lineupsSvc Lineups, demosSvc Demos, opts Options) http.Handler {
-	handler := newHandler(service{db: db, auth: authSvc, maps: mapsSvc, lineups: lineupsSvc, demos: demosSvc, cookieSecure: opts.CookieSecure})
+func New(db Pinger, authSvc Auth, mapsSvc Maps, lineupsSvc Lineups, demosSvc Demos, teamsSvc Teams, opts Options) http.Handler {
+	handler := newHandler(service{db: db, auth: authSvc, maps: mapsSvc, lineups: lineupsSvc, demos: demosSvc, teams: teamsSvc, cookieSecure: opts.CookieSecure})
 	return withClient(handler, opts.TrustedProxies)
 }
 
@@ -138,6 +151,7 @@ type service struct {
 	maps         Maps
 	lineups      Lineups
 	demos        Demos
+	teams        Teams
 	cookieSecure bool
 }
 
