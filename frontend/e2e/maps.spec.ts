@@ -1,5 +1,10 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { createInvitationCode, register, uniqueUsername } from "./support";
+import {
+  createInvitationCode,
+  createLineup,
+  register,
+  uniqueUsername,
+} from "./support";
 
 async function viewSize(svg: Locator) {
   const viewBox = (await svg.getAttribute("viewBox")) as string;
@@ -36,30 +41,55 @@ test.describe("when logged in", () => {
     await expect(page.getByRole("tablist")).toHaveCount(0);
   });
 
-  test("a click places a marker and a click on the marker selects it", async ({
+  test("the lineups are markers that open a preview and lead to the lineup", async ({
     page,
   }) => {
+    await createLineup(page, { title: "Window smoke", grenadeType: "smoke" });
+    await createLineup(page, {
+      title: "Short flash",
+      grenadeType: "flash",
+      throw: { x: 200, y: 200 },
+    });
+    await createLineup(page, { title: "Vent smoke", map: "nuke" });
+
     await page.goto("/maps/mirage");
     const svg = page.getByRole("application", { name: "Mirage radar" });
-    const status = page.getByRole("status");
-    await expect(status).toHaveText("Click the map to place a marker.");
+    await expect(svg.locator("[data-marker]")).toHaveCount(2);
+    const smoke = page.getByRole("button", { name: "Window smoke (Smoke)" });
+    const flash = page.getByRole("button", { name: "Short flash (Flash)" });
+    await expect(smoke.locator("circle")).toHaveCount(1);
+    await expect(flash.locator("polygon")).toHaveCount(1);
 
-    const box = (await svg.boundingBox())!;
-    expect(box.y + box.height).toBeLessThanOrEqual(1000); // the whole map is visible
-    await svg.click({ position: { x: box.width / 2, y: box.height / 2 } }); // pixel (512, 512)
+    await flash.click();
 
-    const marker = page.getByRole("button", { name: /^Position / });
-    await expect(marker).toBeVisible();
-    await expect(status).toHaveText(/^Marker at -?\d+, -?\d+ \(default\)$/);
-    // Mirage: x = -3230 + 512 * 5 = -670, y = 1713 - 512 * 5 = -847, give or take the click's pixel
-    const [x, y] = (await status.innerText()).match(/-?\d+/g)!.map(Number);
-    expect(Math.abs(x - -670)).toBeLessThan(15);
-    expect(Math.abs(y - -847)).toBeLessThan(15);
+    const preview = page.getByRole("region", { name: "Preview" });
+    await expect(preview).toContainText("Short flash");
+    await expect(flash).toHaveAttribute("aria-pressed", "true");
+    await expect(svg.locator("line")).toHaveCount(1);
 
-    await marker.click();
+    await smoke.click();
+    await expect(preview).not.toContainText("Short flash");
+    await preview.getByRole("link", { name: "Open Window smoke" }).click();
 
-    await expect(status).toHaveText(/^Selected marker at /);
-    await expect(marker).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(/\/lineups\/[0-9a-f-]+$/);
+    await expect(
+      page.getByRole("heading", { name: "Window smoke" }),
+    ).toBeVisible();
+  });
+
+  test("another map can be chosen on the page of a map", async ({ page }) => {
+    await createLineup(page, { title: "Vent smoke", map: "nuke" });
+    await page.goto("/maps/mirage");
+
+    await page
+      .getByRole("navigation", { name: "Maps" })
+      .getByRole("link", { name: "Nuke" })
+      .click();
+
+    await expect(page).toHaveURL(/\/maps\/nuke$/);
+    await expect(
+      page.getByRole("button", { name: "Vent smoke (Smoke)" }),
+    ).toBeVisible();
   });
 
   test("zooming with the buttons and the wheel", async ({ page }) => {
@@ -79,11 +109,12 @@ test.describe("when logged in", () => {
     expect(await viewSize(svg)).toBe(1024);
   });
 
-  test("dragging moves the view and does not place a marker", async ({
-    page,
-  }) => {
+  test("dragging moves the view and keeps the selection", async ({ page }) => {
+    await createLineup(page, { title: "Window smoke" });
     await page.goto("/maps/mirage");
     const svg = page.getByRole("application", { name: "Mirage radar" });
+    const marker = page.getByRole("button", { name: "Window smoke (Smoke)" });
+    await marker.click();
     await page.getByRole("button", { name: "Zoom in" }).click();
     const box = (await svg.boundingBox())!;
     const before = (await svg.getAttribute("viewBox"))!;
@@ -98,21 +129,23 @@ test.describe("when logged in", () => {
     await page.mouse.up();
 
     expect(await svg.getAttribute("viewBox")).not.toBe(before);
-    await expect(page.getByRole("status")).toHaveText(
-      "Click the map to place a marker.",
-    );
-    await expect(page.getByRole("button", { name: /^Position / })).toHaveCount(
-      0,
-    );
+    await expect(marker).toHaveAttribute("aria-pressed", "true");
   });
 
   test("a map with two levels has a level switch", async ({ page }) => {
+    await createLineup(page, {
+      title: "Vent smoke",
+      map: "nuke",
+      throwLayer: "lower",
+    });
     await page.goto("/maps/nuke");
+    const marker = page.getByRole("button", { name: "Vent smoke (Smoke)" });
     const svg = page.getByRole("application", { name: "Nuke radar" });
     await expect(svg.locator("image")).toHaveAttribute(
       "href",
       "/radar/nuke.png",
     );
+    await expect(marker).toHaveCount(0);
 
     await page.getByRole("tab", { name: "Lower" }).click();
 
@@ -120,18 +153,18 @@ test.describe("when logged in", () => {
       "href",
       "/radar/nuke_lower.png",
     );
-    await svg.click();
-    await expect(page.getByRole("status")).toHaveText(/\(lower\)$/);
+    await expect(marker).toBeVisible();
   });
 });
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test("the map fits the screen and a tap places a marker", async ({
+  test("the map fits the screen and a tap on a marker opens the preview", async ({
     page,
   }) => {
     await register(page, uniqueUsername(), createInvitationCode());
+    await createLineup(page, { title: "Window smoke" });
     await page.goto("/maps/mirage");
     const svg = page.getByRole("application", { name: "Mirage radar" });
 
@@ -142,10 +175,10 @@ test.describe("on a phone", () => {
     ).toBeLessThanOrEqual(390);
     await expect(page.getByRole("button", { name: "Zoom in" })).toBeVisible();
 
-    await svg.tap();
+    await page.getByRole("button", { name: "Window smoke (Smoke)" }).tap();
 
     await expect(
-      page.getByRole("button", { name: /^Position / }),
+      page.getByRole("link", { name: "Open Window smoke" }),
     ).toBeVisible();
   });
 });

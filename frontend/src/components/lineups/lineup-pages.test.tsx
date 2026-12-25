@@ -1,10 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-const getLineups = vi.fn();
 vi.mock("@/lib/lineups/queries", () => ({
-  getLineups: () => getLineups(),
   getLineup: async (id: string) => ({
     id,
     map: "nuke",
@@ -52,9 +50,6 @@ import {
   LineupContent,
   NewLineupContent,
 } from "./lineup-page-content";
-import { MapLineups } from "./map-lineups";
-
-beforeEach(() => vi.clearAllMocks());
 
 describe("NewLineupContent", () => {
   it("shows an empty form for the map of the slug", async () => {
@@ -106,34 +101,5 @@ describe("EditLineupContent", () => {
     expect(
       screen.getByRole("link", { name: "Back to the lineup" }),
     ).toHaveAttribute("href", "/lineups/7");
-  });
-});
-
-describe("MapLineups", () => {
-  it("links to the lineups of this map and to a new one", async () => {
-    getLineups.mockResolvedValue([
-      { id: "1", map: "nuke", title: "Vent smoke" },
-      { id: "2", map: "mirage", title: "Window smoke" },
-    ]);
-
-    render(await MapLineups({ mapSlug: "nuke" }));
-
-    expect(screen.getByRole("link", { name: "New lineup" })).toHaveAttribute(
-      "href",
-      "/maps/nuke/lineups/new",
-    );
-    expect(screen.getByRole("link", { name: "Vent smoke" })).toHaveAttribute(
-      "href",
-      "/lineups/1",
-    );
-    expect(screen.queryByText("Window smoke")).not.toBeInTheDocument();
-  });
-
-  it("says when there are none", async () => {
-    getLineups.mockResolvedValue([]);
-
-    render(await MapLineups({ mapSlug: "nuke" }));
-
-    expect(screen.getByText(/no lineups on this map/)).toBeInTheDocument();
   });
 });

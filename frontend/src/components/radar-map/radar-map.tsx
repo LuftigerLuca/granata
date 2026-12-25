@@ -3,6 +3,7 @@
 import { Minus, Plus, RotateCcw } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
+import { GrenadeShape } from "@/components/lineups/grenade-symbol";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { components } from "@/lib/api/schema";
@@ -39,6 +40,8 @@ export interface MapMarker {
   position: { x: number; y: number; z?: number };
   layer?: string;
   kind?: "throw" | "target";
+  /** Draws the marker as the symbol of this grenade type instead of its kind. */
+  grenade?: components["schemas"]["GrenadeType"];
 }
 
 export interface MapLine {
@@ -347,6 +350,7 @@ export function RadarMap({
           {shown.map((marker) => {
             const pixel = toPixel(transform, marker.position);
             const selected = marker.id === selectedMarkerId;
+            const radius = markerRadius * (selected ? 1.4 : 1);
             return (
               <g
                 key={marker.id}
@@ -373,18 +377,26 @@ export function RadarMap({
                 }}
               >
                 <title>{marker.label}</title>
-                <circle
-                  cx={pixel.x}
-                  cy={pixel.y}
-                  r={markerRadius * (selected ? 1.4 : 1)}
-                  className={
-                    marker.kind === "target"
-                      ? "fill-transparent stroke-primary"
-                      : "fill-primary stroke-background"
-                  }
-                  strokeWidth={2}
-                  vectorEffect="non-scaling-stroke"
-                />
+                {marker.grenade ? (
+                  <GrenadeShape
+                    type={marker.grenade}
+                    center={pixel}
+                    radius={radius}
+                  />
+                ) : (
+                  <circle
+                    cx={pixel.x}
+                    cy={pixel.y}
+                    r={radius}
+                    className={
+                      marker.kind === "target"
+                        ? "fill-transparent stroke-primary"
+                        : "fill-primary stroke-background"
+                    }
+                    strokeWidth={2}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                )}
               </g>
             );
           })}

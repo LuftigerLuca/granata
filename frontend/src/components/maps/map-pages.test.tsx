@@ -9,13 +9,21 @@ vi.mock("@/lib/maps", () => ({
   getMaps: async () => maps,
   getMap: async (slug: string) => maps.find((m) => m.slug === slug),
 }));
-vi.mock("@/components/maps/map-explorer", () => ({
-  MapExplorer: ({ map }: { map: { name: string } }) => (
-    <p>explorer of {map.name}</p>
-  ),
+vi.mock("@/lib/lineups/queries", () => ({
+  getLineups: async () => [
+    { id: "1", map: "nuke", title: "Vent smoke" },
+    { id: "2", map: "mirage", title: "Window smoke" },
+  ],
 }));
-vi.mock("@/components/lineups/map-lineups", () => ({
-  MapLineups: ({ mapSlug }: { mapSlug: string }) => <p>lineups on {mapSlug}</p>,
+vi.mock("@/components/lineups/lineup-map", () => ({
+  LineupMap: (props: {
+    map: { name: string };
+    lineups: { title: string }[];
+  }) => (
+    <p>
+      {props.lineups.map((l) => l.title).join()} on {props.map.name}
+    </p>
+  ),
 }));
 
 import { MapList } from "./map-list";
@@ -37,13 +45,22 @@ describe("MapList", () => {
 });
 
 describe("MapPageContent", () => {
-  it("shows the name, the explorer and the lineups of the map of the slug", async () => {
+  it("shows the map of the slug with its lineups only", async () => {
     render(await MapPageContent({ params: Promise.resolve({ slug: "nuke" }) }));
 
     expect(
       screen.getByRole("heading", { level: 1, name: "Nuke" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("explorer of Nuke")).toBeInTheDocument();
-    expect(screen.getByText("lineups on nuke")).toBeInTheDocument();
+    expect(screen.getByText("Vent smoke on Nuke")).toBeInTheDocument();
+  });
+
+  it("offers the other maps and marks the current one", async () => {
+    render(await MapPageContent({ params: Promise.resolve({ slug: "nuke" }) }));
+
+    const nuke = screen.getByRole("link", { name: "Nuke" });
+    expect(nuke).toHaveAttribute("aria-current", "page");
+    const mirage = screen.getByRole("link", { name: "Mirage" });
+    expect(mirage).toHaveAttribute("href", "/maps/mirage");
+    expect(mirage).not.toHaveAttribute("aria-current");
   });
 });
