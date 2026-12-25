@@ -50,7 +50,7 @@ JOIN lineups l ON l.id = p.lineup_id AND l.owner_id = p.user_id
 JOIN maps m ON m.id = l.map_id
 JOIN map_layers tl ON tl.id = l.throw_layer_id
 JOIN map_layers gl ON gl.id = l.target_layer_id
-WHERE p.user_id = $1
+WHERE p.user_id = $1 AND m.active
   AND (p.due_on <= $2::date OR (p.due_on IS NULL AND p.status = 'learning'))
 ORDER BY p.due_on NULLS LAST, l.created_at, l.id
 LIMIT $3::bigint
@@ -70,7 +70,8 @@ type ListDueLineupsRow struct {
 }
 
 // Due are the lineups whose day has come, the longest overdue first, and then those
-// that the user wants to learn but never reviewed.
+// that the user wants to learn but never reviewed. Maps that are not active have no page
+// and no radar for the user, so their lineups wait.
 func (q *Queries) ListDueLineups(ctx context.Context, arg ListDueLineupsParams) ([]ListDueLineupsRow, error) {
 	rows, err := q.db.Query(ctx, listDueLineups, arg.UserID, arg.Today, arg.MaxRows)
 	if err != nil {

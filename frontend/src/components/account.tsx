@@ -20,6 +20,9 @@ export async function Account() {
         <CardDescription>Signed in as {user.username}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
+        <Link href="/practice" className="font-medium underline">
+          Practice your lineups
+        </Link>
         <Link href="/maps" className="font-medium underline">
           Browse the maps
         </Link>

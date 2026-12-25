@@ -124,6 +124,13 @@ func TestDueLineups(t *testing.T) {
 	if err != nil || !page.HasMore || len(page.Lineups) != 2 {
 		t.Errorf("Due() with a limit = %v, more %v, %v", titles(page.Lineups), page.HasMore, err)
 	}
+
+	if _, err := pool.Exec(ctx, `UPDATE maps SET active = false WHERE slug = $1`, valid().Map); err != nil {
+		t.Fatal(err)
+	}
+	if page, err = svc.Due(ctx, alice, 3); err != nil || len(page.Lineups) != 0 {
+		t.Errorf("Due() on a map that is not active = %v, %v, want none", titles(page.Lineups), err)
+	}
 }
 
 func TestReviewFailures(t *testing.T) {

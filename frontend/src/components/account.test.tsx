@@ -19,6 +19,9 @@ describe("Account", () => {
 
     expect(screen.getByText("Signed in as alice")).toBeInTheDocument();
     expect(
+      screen.getByRole("link", { name: "Practice your lineups" }),
+    ).toHaveAttribute("href", "/practice");
+    expect(
       screen.getByRole("link", { name: "Browse the maps" }),
     ).toHaveAttribute("href", "/maps");
     expect(screen.getByRole("link", { name: "Your sets" })).toHaveAttribute(
