@@ -26,12 +26,15 @@ var (
 	ErrOtherMap = errors.New("the lineup is on another map than the set")
 	// ErrInSet means that the map of a lineup cannot change, because it has to match its sets.
 	ErrInSet = errors.New("the map of a lineup cannot change while it is in a set")
+	// ErrInStrat means the same for the strats that a lineup is in.
+	ErrInStrat = errors.New("the map of a lineup cannot change while it is in a strat")
 )
 
-// The foreign keys that keep the lineups of a set on its map.
+// The foreign keys that keep the lineups of a set or a strat on its map.
 const (
 	setItemSetKey    = "lineup_set_items_set_fkey"
 	setItemLineupKey = "lineup_set_items_lineup_fkey"
+	stratLineupKey   = "strat_lineups_lineup_fkey"
 )
 
 // SetInput is what the owner of a set can change.

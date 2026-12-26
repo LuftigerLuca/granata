@@ -25,6 +25,12 @@ vi.mock("@/components/sets/set-page-content", () => ({
   SetContent: () => <p>set details</p>,
   EditSetContent: () => <p>edit set</p>,
 }));
+vi.mock("@/components/strats/strat-page-content", () => ({
+  NewStrat: () => <p>strat form</p>,
+  StratList: () => <p>strat list</p>,
+  StratContent: () => <p>strat details</p>,
+  EditStratContent: () => <p>edit strat</p>,
+}));
 vi.mock("@/components/shares/shared-page-content", () => ({
   SharedLineupContent: () => <p>shared lineup</p>,
   SharedSetContent: () => <p>shared set</p>,
@@ -50,6 +56,9 @@ import RegisterPage from "./register/page";
 import EditSetPage from "./(app)/sets/[id]/edit/page";
 import SetPage from "./(app)/sets/[id]/page";
 import SetsPage from "./(app)/sets/page";
+import EditStratPage from "./(app)/strats/[id]/edit/page";
+import StratPage from "./(app)/strats/[id]/page";
+import StratsPage from "./(app)/strats/page";
 import SharedLineupPage from "./(app)/shared/lineups/[token]/page";
 import SharedSetLineupPage from "./(app)/shared/sets/[token]/lineups/[lineupId]/page";
 import SharedSetPage from "./(app)/shared/sets/[token]/page";
@@ -160,10 +169,24 @@ describe("pages", () => {
     expect(screen.getByText("set form")).toBeInTheDocument();
   });
 
+  it("the strats page lists the strats and creates new ones", () => {
+    render(
+      <StratsPage
+        params={Promise.resolve({})}
+        searchParams={Promise.resolve({})}
+      />,
+    );
+
+    expect(screen.getByText("strat list")).toBeInTheDocument();
+    expect(screen.getByText("strat form")).toBeInTheDocument();
+  });
+
   it.each([
     [SetPage, "set details"],
     [EditSetPage, "edit set"],
-  ])("the pages of a set show their content (%#)", (Page, text) => {
+    [StratPage, "strat details"],
+    [EditStratPage, "edit strat"],
+  ])("the pages of a set or a strat show their content (%#)", (Page, text) => {
     render(
       <Page
         params={Promise.resolve({ id: "1" })}

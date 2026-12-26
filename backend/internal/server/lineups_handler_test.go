@@ -20,6 +20,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
 	"github.com/LuftigerLuca/granata/backend/internal/imaging"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
+	"github.com/LuftigerLuca/granata/backend/internal/live"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
 )
 
@@ -137,7 +138,7 @@ func (f *fakeLineups) Delete(_ context.Context, owner, id uuid.UUID) error {
 }
 
 func newLineupServer(f *fakeLineups, a *fakeAuth) http.Handler {
-	return server.New(fakePinger{}, a, &fakeMaps{}, f, &fakeDemos{}, server.Options{})
+	return server.New(fakePinger{}, a, &fakeMaps{}, f, &fakeDemos{}, &fakeStrats{}, live.NewHub(), server.Options{})
 }
 
 type endpoint struct {

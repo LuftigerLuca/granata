@@ -7,6 +7,11 @@ linters:
     - gosec
     - misspell
     - unconvert
+  settings:
+    misspell:
+      # A strat is a plan for a team in Counter-Strike, not a misspelled "start".
+      ignore-rules:
+        - strat
 
 formatters:
   enable:

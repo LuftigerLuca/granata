@@ -691,6 +691,445 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /strats:
+    get:
+      operationId: listStrats
+      summary: The strats of all users
+      description: The newest first, without their plans.
+      tags: [strats]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/MapFilter"
+        - name: side
+          in: query
+          description: Only strats of this side.
+          schema:
+            $ref: "#/components/schemas/TeamSide"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The strats that match the filters.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Strat"
+        "400":
+          description: A filter is not valid (`invalid_input`) or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createStrat
+      summary: Create a strat
+      description: For one map and one side, which cannot change later. It starts with five players and one empty phase.
+      tags: [strats]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewStrat"
+      responses:
+        "201":
+          description: The strat was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Strat"
+        "400":
+          description: The data does not meet the rules (`invalid_input`, the message says which), or an id or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /strats/{id}:
+    get:
+      operationId: getStrat
+      summary: A strat with its plan
+      description: Everybody can read every strat.
+      tags: [strats]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/StratId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The strat.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StratDetails"
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no strat with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      operationId: updateStrat
+      summary: Replace the name, the description and the plan of a strat
+      description: Only the owner can do this. The map and the side stay as they are.
+      tags: [strats]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/StratId"
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StratInput"
+      responses:
+        "200":
+          description: The changed strat. Its plan is as it was stored, so a throw whose lineup is gone has no lineup.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StratDetails"
+        "400":
+          description: The data does not meet the rules (`invalid_input`, the message says which), or an id or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You can see the strat, but not change it (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no strat with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The strat was changed since the version that the request names (`outdated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteStrat
+      summary: Delete a strat
+      description: Only the owner can do this. The lineups in it stay.
+      tags: [strats]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/StratId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "204":
+          description: The strat is deleted.
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You can see the strat, but not change it (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no strat with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /strats/{id}/live:
+    get:
+      operationId: watchStrat
+      summary: Follow the live session of a strat
+      description: >
+        A stream of server-sent events. A `message` event has a `LiveSession` as its data; the first
+        one comes right away, the next ones after every change. An `end` event says that the strat is
+        not live (any more), and the stream ends. Comments keep the connection open in between.
+      tags: [strats]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/StratId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The events.
+          headers:
+            Cache-Control:
+              description: Keeps proxies from storing or compressing the stream, which would hold events back.
+              schema:
+                type: string
+            X-Accel-Buffering:
+              description: Keeps nginx from buffering the stream.
+              schema:
+                type: string
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no strat with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      operationId: presentStrat
+      summary: Start or lead the live session of a strat
+      description: >
+        Starts a live session if there is none, and says what everybody sees. It ends with a delete
+        request, or when the owner has not watched it for 10 minutes. Only the owner can present.
+      tags: [strats]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/StratId"
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveView"
+      responses:
+        "204":
+          description: The session shows this now.
+        "400":
+          description: The request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The strat belongs to somebody else (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no strat with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: endLiveStrat
+      summary: End the live session of a strat
+      description: Its sketches are gone. It is no error when there is no session.
+      tags: [strats]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/StratId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "204":
+          description: The strat is not live.
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The strat belongs to somebody else (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no strat with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /strats/{id}/live/sketches:
+    post:
+      operationId: sketchOnStrat
+      summary: Draw a line in a live session
+      description: Everybody in the session sees it until it is removed or the session ends. The strat itself does not change.
+      tags: [strats]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/StratId"
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewLiveSketch"
+      responses:
+        "204":
+          description: The line is in the session.
+        "400":
+          description: The line is not valid (`invalid_input`), or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The owner does not let guests draw (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no strat with this id (`not_found`), or nobody presents it right now (`not_live`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: clearLiveSketches
+      summary: Remove lines from a live session
+      description: The owner of the strat removes all lines, everybody else only their own.
+      tags: [strats]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/StratId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "204":
+          description: The lines are gone.
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no strat with this id (`not_found`), or nobody presents it right now (`not_live`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /strats/{id}/copy:
+    post:
+      operationId: copyStrat
+      summary: Copy a strat
+      description: Creates an independent copy that belongs to you. It uses the same lineups.
+      tags: [strats]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/StratId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "201":
+          description: The copy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Strat"
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no strat with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /lineups/batch:
     post:
       operationId: createLineups
@@ -772,7 +1211,7 @@ paths:
     put:
       operationId: updateLineup
       summary: Replace a lineup
-      description: Replaces all data of the lineup, including its tags. The map has to stay the same while the lineup is in a set. Only the owner can do this.
+      description: Replaces all data of the lineup, including its tags. The map has to stay the same while the lineup is in a set or a strat. Only the owner can do this.
       tags: [lineups]
       security:
         - sessionCookie: []
@@ -811,7 +1250,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: The lineup is in a set, so its map cannot change (`lineup_in_set`).
+          description: The map of the lineup cannot change while it is in a set (`lineup_in_set`) or in a strat (`lineup_in_strat`).
           content:
             application/json:
               schema:
@@ -1726,6 +2165,14 @@ components:
       schema:
         type: string
         format: uuid
+    StratId:
+      name: id
+      in: path
+      required: true
+      description: The id of the strat.
+      schema:
+        type: string
+        format: uuid
     SetLineupId:
       name: lineupId
       in: path
@@ -1760,7 +2207,7 @@ components:
     MapFilter:
       name: map
       in: query
-      description: Only lineups on the map with this slug. An unknown map has none.
+      description: Only what is on the map with this slug. An unknown map has nothing.
       schema:
         type: string
     SessionCookie:
@@ -2073,6 +2520,294 @@ components:
           description: The lineups in the order of the set.
           items:
             $ref: "#/components/schemas/Lineup"
+    NewStrat:
+      type: object
+      required: [map, side, name]
+      properties:
+        map:
+          type: string
+          description: The slug of the map, e.g. `mirage`. It cannot be changed later.
+          example: mirage
+        side:
+          $ref: "#/components/schemas/TeamSide"
+        name:
+          type: string
+          description: 1 to 120 characters.
+        description:
+          type: string
+          description: At most 4000 characters. Empty if left out.
+    StratInput:
+      type: object
+      required: [version, name, description, plan]
+      properties:
+        version:
+          type: integer
+          description: The version of the strat that the change is based on.
+        name:
+          type: string
+          description: 1 to 120 characters.
+        description:
+          type: string
+          description: At most 4000 characters.
+        plan:
+          $ref: "#/components/schemas/StratPlan"
+    Strat:
+      description: A plan for a team on one side of a map.
+      type: object
+      required: [id, map, side, name, description, version, phaseCount, editable, live, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        map:
+          type: string
+          description: The slug of the map.
+          example: mirage
+        side:
+          $ref: "#/components/schemas/TeamSide"
+        name:
+          type: string
+        description:
+          type: string
+        version:
+          type: integer
+          description: Goes up with every change.
+        phaseCount:
+          type: integer
+        owner:
+          type: string
+          description: The username of the owner. Absent for your own strats.
+        editable:
+          type: boolean
+          description: Whether you can change the strat.
+        live:
+          type: boolean
+          description: Whether the owner presents the strat right now.
+        copiedFrom:
+          type: string
+          description: The username of the user whose strat this is a copy of. Absent when it is not a copy.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    StratDetails:
+      type: object
+      required: [strat, plan]
+      properties:
+        strat:
+          $ref: "#/components/schemas/Strat"
+        plan:
+          $ref: "#/components/schemas/StratPlan"
+    LiveView:
+      description: What the owner of a strat shows in a live session.
+      type: object
+      required: [phase, guestsDraw]
+      properties:
+        phase:
+          type: string
+          format: uuid
+          description: The id of the phase that everybody sees.
+        guestsDraw:
+          type: boolean
+          description: Whether others can draw as well.
+    LiveSession:
+      description: The state of a live session, as sent in the events of a strat.
+      type: object
+      required: [version, phase, guestsDraw, viewers, sketches]
+      properties:
+        version:
+          type: integer
+          description: The version of the strat. A higher one than before means that the strat has to be loaded again.
+        phase:
+          type: string
+          format: uuid
+          description: The id of the phase that the owner shows. The strat may not be saved with this phase yet.
+        guestsDraw:
+          type: boolean
+        viewers:
+          type: array
+          description: The usernames of everybody who watches, without the owner.
+          items:
+            type: string
+        sketches:
+          type: array
+          description: At most 100, the oldest first. A further one replaces the oldest.
+          items:
+            $ref: "#/components/schemas/LiveSketch"
+    LiveSketch:
+      type: object
+      required: [id, phase, author, mine, points]
+      properties:
+        id:
+          type: string
+          format: uuid
+        phase:
+          type: string
+          format: uuid
+        author:
+          type: string
+          description: The username of whoever drew it.
+        mine:
+          type: boolean
+          description: Whether you drew it.
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/StratPoint"
+    NewLiveSketch:
+      type: object
+      required: [phase, points]
+      properties:
+        phase:
+          type: string
+          format: uuid
+        points:
+          type: array
+          description: 2 to 100 points.
+          items:
+            $ref: "#/components/schemas/StratPoint"
+    StratPlan:
+      description: Who does what in a strat, phase by phase.
+      type: object
+      required: [players, phases]
+      properties:
+        players:
+          type: array
+          description: At most 5, each with a slot of its own.
+          items:
+            $ref: "#/components/schemas/StratPlayer"
+        phases:
+          type: array
+          description: 1 to 20 phases in their order.
+          items:
+            $ref: "#/components/schemas/StratPhase"
+    StratPlayer:
+      type: object
+      required: [slot, name]
+      properties:
+        slot:
+          type: integer
+          description: 1 to 5. It decides the color, and the phases refer to it.
+        name:
+          type: string
+          description: At most 40 characters. It can be empty.
+    StratPhase:
+      type: object
+      required: [id, name, note, moves, throws, enemies, bomb]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Chosen by whoever adds the phase.
+        name:
+          type: string
+          description: At most 60 characters. It can be empty.
+        note:
+          type: string
+          description: At most 1000 characters.
+        moves:
+          type: array
+          description: At most one for each player.
+          items:
+            $ref: "#/components/schemas/StratMove"
+        throws:
+          type: array
+          description: At most 10 for each player, in their order.
+          items:
+            $ref: "#/components/schemas/StratThrow"
+        enemies:
+          type: array
+          description: At most 10 places where enemies are expected.
+          items:
+            $ref: "#/components/schemas/StratEnemy"
+        bomb:
+          $ref: "#/components/schemas/StratBomb"
+    StratPoint:
+      description: A place on the radar in game coordinates, each between -100000 and 100000.
+      type: object
+      required: [x, y, layer]
+      properties:
+        x:
+          type: number
+          format: double
+        y:
+          type: number
+          format: double
+        layer:
+          type: string
+          description: The slug of a layer of the map.
+          example: default
+    StratMove:
+      description: What a player does in a phase besides throwing.
+      type: object
+      required: [slot, note, path]
+      properties:
+        slot:
+          type: integer
+          description: The slot of the player.
+        note:
+          type: string
+          description: At most 300 characters.
+        path:
+          type: array
+          description: |
+            At most 100 points. A player starts where the last phase with a path ended, and that
+            place is not repeated here. In the first path of a player, the first point is the start.
+          items:
+            $ref: "#/components/schemas/StratPoint"
+        view:
+          type: number
+          format: double
+          description: Where the player looks at the end, as a yaw in degrees from -180 to 180. Absent when it does not matter.
+    StratThrow:
+      type: object
+      required: [id, slot, grenadeType, from, to]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Chosen by whoever adds the throw.
+        slot:
+          type: integer
+          description: The slot of the player.
+        grenadeType:
+          $ref: "#/components/schemas/GrenadeType"
+        from:
+          $ref: "#/components/schemas/StratPoint"
+        to:
+          $ref: "#/components/schemas/StratPoint"
+        lineupId:
+          type: string
+          format: uuid
+          description: |
+            The lineup of this throw, which has to be on the map of the strat. It decides the type
+            and both places. Absent for a throw without a lineup and when the lineup was deleted.
+        lineupTitle:
+          type: string
+          description: The title of the lineup. It is ignored in a request.
+    StratEnemy:
+      type: object
+      required: [id, position, text]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Chosen by whoever adds the enemy.
+        position:
+          $ref: "#/components/schemas/StratPoint"
+        text:
+          type: string
+          description: At most 100 characters.
+    StratBomb:
+      type: object
+      properties:
+        carrier:
+          type: integer
+          description: The slot of the player who has the bomb.
+        planted:
+          $ref: "#/components/schemas/StratPoint"
     Share:
       type: object
       properties:

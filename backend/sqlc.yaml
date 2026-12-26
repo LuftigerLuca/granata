@@ -17,3 +17,7 @@ sql:
             go_type:
               import: github.com/google/uuid
               type: NullUUID
+          - column: strats.plan
+            go_type:
+              import: github.com/LuftigerLuca/granata/backend/internal/stratplan
+              type: Plan

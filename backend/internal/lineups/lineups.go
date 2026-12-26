@@ -187,8 +187,8 @@ func create(ctx context.Context, q *dbgen.Queries, owner uuid.UUID, in Input) (L
 	return finish(ctx, q, owner, id, in.Tags)
 }
 
-// Update replaces all data of a lineup of the owner. While the lineup is in a set, its map
-// has to stay the same.
+// Update replaces all data of a lineup of the owner. While the lineup is in a set or a
+// strat, its map has to stay the same.
 func (s *Service) Update(ctx context.Context, owner, id uuid.UUID, in Input) (Lineup, error) {
 	in, err := in.normalized()
 	if err != nil {
@@ -213,6 +213,9 @@ func (s *Service) Update(ctx context.Context, owner, id uuid.UUID, in Input) (Li
 		}
 		if violates(err, setItemLineupKey) {
 			return Lineup{}, ErrInSet
+		}
+		if violates(err, stratLineupKey) {
+			return Lineup{}, ErrInStrat
 		}
 		if err != nil {
 			return Lineup{}, fmt.Errorf("update lineup: %w", err)

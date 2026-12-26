@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  clampToView,
   clampView,
   clientToPixel,
   FULL_VIEW,
   IMAGE_SIZE,
   MIN_VIEW_SIZE,
   panBy,
+  reveal,
   screenToImageDelta,
   zoomAt,
   zoomLevel,
@@ -131,5 +133,22 @@ describe("screenToImageDelta", () => {
     expect(
       screenToImageDelta({ x: 0, y: 0, size: 256 }, frame, 256, 128),
     ).toEqual({ x: 128, y: 64 });
+  });
+});
+
+describe("a point and the view", () => {
+  const view = { x: 100, y: 100, size: 200 };
+
+  it("moves the view just far enough to show the point", () => {
+    expect(reveal(view, { x: 150, y: 150 })).toEqual(view);
+    expect(reveal(view, { x: 320, y: 90 })).toEqual({
+      x: 120,
+      y: 90,
+      size: 200,
+    });
+  });
+
+  it("finds the closest point that the view shows", () => {
+    expect(clampToView(view, { x: 320, y: 90 })).toEqual({ x: 300, y: 100 });
   });
 });

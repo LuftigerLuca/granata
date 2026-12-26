@@ -8,6 +8,7 @@ import (
 	"database/sql/driver"
 	"fmt"
 
+	"github.com/LuftigerLuca/granata/backend/internal/stratplan"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -544,6 +545,26 @@ type Session struct {
 	UserID    uuid.UUID
 	CreatedAt pgtype.Timestamptz
 	ExpiresAt pgtype.Timestamptz
+}
+
+type Strat struct {
+	ID              uuid.UUID
+	OwnerID         uuid.UUID
+	MapID           uuid.UUID
+	Side            TeamSide
+	Name            string
+	Description     string
+	Plan            stratplan.Plan
+	Version         int32
+	CopiedFromOwner pgtype.Text
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+}
+
+type StratLineup struct {
+	StratID  uuid.UUID
+	LineupID uuid.UUID
+	MapID    uuid.UUID
 }
 
 type Tag struct {
