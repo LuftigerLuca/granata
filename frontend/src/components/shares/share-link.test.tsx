@@ -49,7 +49,7 @@ describe("ShareLink", () => {
     const user = userEvent.setup(); // brings a clipboard
     render(<ShareLink kind="sets" id="7" token="abc" />);
 
-    await user.click(button("Copy"));
+    await user.click(button("Copy: Link"));
 
     expect(await screen.findByText("The link is copied.")).toBeInTheDocument();
     await expect(navigator.clipboard.readText()).resolves.toBe(
@@ -64,7 +64,7 @@ describe("ShareLink", () => {
     );
     render(<ShareLink kind="sets" id="7" token="abc" />);
 
-    await user.click(button("Copy"));
+    await user.click(button("Copy: Link"));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "copy it yourself",
     );

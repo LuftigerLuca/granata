@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { LineupCommands } from "@/components/lineups/lineup-commands";
 import { LineupDetails } from "@/components/lineups/lineup-details";
 import { LineupForm } from "@/components/lineups/lineup-form";
 import { LineupMedia } from "@/components/lineups/lineup-media";
@@ -99,6 +100,7 @@ export async function EditLineupContent({
         map={map}
         lineup={lineup}
       >
+        <LineupCommands lineup={lineup} />
         <LineupMedia lineupId={lineup.id} media={lineup.media} />
       </LineupForm>
     </>

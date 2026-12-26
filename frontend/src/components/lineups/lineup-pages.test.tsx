@@ -2,6 +2,11 @@ import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("@/components/lineups/lineup-commands", () => ({
+  LineupCommands: ({ lineup }: { lineup: { title: string } }) => (
+    <p>commands for {lineup.title}</p>
+  ),
+}));
 vi.mock("@/lib/lineups/queries", () => ({
   getLineup: async (id: string) => ({
     id,
@@ -140,6 +145,7 @@ describe("EditLineupContent", () => {
       screen.getByText("form for Vent smoke on Map nuke"),
     ).toBeInTheDocument();
     expect(screen.getByText("1 screenshot of 7")).toBeInTheDocument();
+    expect(screen.getByText("commands for Vent smoke")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Back to the lineup" }),
     ).toHaveAttribute("href", "/lineups/7");
