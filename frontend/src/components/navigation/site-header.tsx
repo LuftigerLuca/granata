@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { LogoutButton } from "@/components/auth/logout-button";
-import { GrenadeIcon } from "@/components/lineups/grenade-symbol";
+import { Logo } from "@/components/logo";
 import { NavLinks, NavList } from "@/components/navigation/nav-links";
 import { buttonVariants } from "@/components/ui/button";
 import { findCurrentUser } from "@/lib/auth/session";
@@ -25,7 +25,7 @@ export function SiteHeader() {
           href="/"
           className="flex items-center gap-2 font-heading text-xl font-bold tracking-wider uppercase"
         >
-          <GrenadeIcon type="he" />
+          <Logo />
           Granata
         </Link>
         {/* Below the name and the account on a small screen, between them on a large one. */}

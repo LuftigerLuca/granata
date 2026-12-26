@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { GrenadeIcon } from "@/components/lineups/grenade-symbol";
+import { Logo } from "@/components/logo";
 import {
   Card,
   CardContent,
@@ -23,7 +23,7 @@ export function AuthCard({
         <CardHeader>
           <CardTitle>
             <h1 className="flex items-center gap-2">
-              <GrenadeIcon type="he" />
+              <Logo className="size-10" />
               {title}
             </h1>
           </CardTitle>
