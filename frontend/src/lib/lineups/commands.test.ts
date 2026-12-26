@@ -1,9 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { positionCommand, prepareCommand } from "./commands";
+import {
+  positionCommand,
+  prepareCommand,
+  SETUP_COMMAND,
+  standCommand,
+} from "./commands";
 
 describe("prepareCommand", () => {
   it("loads the map by its name in the game", () => {
     expect(prepareCommand("nuke")).toBe("map de_nuke; sv_cheats 1");
+  });
+});
+
+describe("SETUP_COMMAND", () => {
+  it("fits into one line of the console", () => {
+    expect(SETUP_COMMAND.length).toBeLessThan(500);
+    expect(SETUP_COMMAND).not.toContain("\n");
+  });
+
+  it("restarts the round after everything is set", () => {
+    expect(SETUP_COMMAND).toMatch(/^sv_cheats 1; .*; mp_restartgame 1$/);
+  });
+});
+
+describe("standCommand", () => {
+  it("sets the position without the angles", () => {
+    expect(standCommand({ throw: { x: 618.429, y: -1953.589, z: 0 } })).toBe(
+      "setpos 618.429 -1953.589 0",
+    );
+  });
+
+  it("needs the altitude", () => {
+    expect(standCommand({ throw: { x: 1, y: 2 } })).toBeUndefined();
   });
 });
 

@@ -54,6 +54,48 @@ test("the console commands of a lineup can be copied", async ({
   await expect(page).toHaveURL(/\/edit$/);
 });
 
+test("the commands for practicing are next to the lineup, but not on a shared page", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 375, height: 700 });
+  await register(page, uniqueUsername(), createInvitationCode());
+  const created = await page.request.post("/api/lineups", {
+    data: { ...lineup, throw: { x: -670.5, y: -847, z: -167.97 }, yaw: 120 },
+  });
+  const { id } = await created.json();
+  await page.goto(`/lineups/${id}`);
+  const trigger = page.getByRole("button", { name: "Practice in CS2" });
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+  const copy = page.getByRole("button", {
+    name: "Copy: Go to the throw position and aim yourself",
+  });
+  await copy.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("The command is copied.")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "setpos -670.5 -847 -167.97",
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+
+  const shared = await page.request.put(`/api/lineups/${id}/share`);
+  const { token } = await shared.json();
+  await page.goto(`/shared/lineups/${token}`);
+  await expect(
+    page.getByRole("heading", { name: "Window smoke" }),
+  ).toBeVisible();
+  await expect(trigger).toHaveCount(0);
+});
+
 test("the owner adds and deletes a screenshot, nobody else can see it", async ({
   page,
   playwright,

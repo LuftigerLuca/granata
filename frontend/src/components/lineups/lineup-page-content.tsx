@@ -5,6 +5,7 @@ import { LineupDetails } from "@/components/lineups/lineup-details";
 import { LineupForm } from "@/components/lineups/lineup-form";
 import { LineupMedia } from "@/components/lineups/lineup-media";
 import { LineupFavorite } from "@/components/lineups/lineup-favorite";
+import { LineupPractice } from "@/components/lineups/lineup-practice";
 import { ShareLink } from "@/components/shares/share-link";
 import { buttonVariants } from "@/components/ui/button";
 import { getLineup } from "@/lib/lineups/queries";
@@ -67,6 +68,7 @@ export async function LineupContent({
         </div>
       </div>
       <LineupDetails lineup={lineup} map={map} />
+      <LineupPractice lineup={lineup} />
       {own && (
         <div className="w-full max-w-6xl">
           <ShareLink kind="lineups" id={lineup.id} token={token} />
