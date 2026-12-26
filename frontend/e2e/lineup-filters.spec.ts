@@ -17,12 +17,14 @@ test("the lineups can be filtered, and the filters live in the URL", async ({
     side: "ct",
     tags: ["mid"],
     throw: { x: 200, y: 200 },
+    target: { x: -500, y: -1500 },
   });
   await createLineup(page, {
     title: "Ramp molotov",
     description: "Over the window",
     grenadeType: "molotov",
     throw: { x: 0, y: -1500 },
+    target: { x: 300, y: -800 },
   });
   await page.goto("/maps/mirage");
   const markers = page

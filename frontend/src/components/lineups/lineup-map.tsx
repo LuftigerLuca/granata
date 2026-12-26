@@ -19,6 +19,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { groupLandings } from "@/lib/lineups/landings";
 import { mediaUrl } from "@/lib/lineups/media";
 import { GRENADE_TYPES, SIDES, TECHNIQUES } from "@/lib/lineups/options";
 import type { Lineup } from "@/lib/lineups/schema";
@@ -32,39 +33,59 @@ interface LineupMapProps {
   filtered?: boolean;
 }
 
-/** Lineups from exactly the same spot, whose markers cover each other. */
-const sameSpot = (a: Lineup, b: Lineup) =>
-  a.throwLayer === b.throwLayer &&
-  a.throw.x === b.throw.x &&
-  a.throw.y === b.throw.y;
-
 /**
- * A map with a marker at the throw position of every lineup. A click on a marker
- * shows where the grenade goes and a preview that leads to the lineup.
+ * A map with a marker where the grenades land. A click on one shows where its lineups are
+ * thrown from, with a preview of each; a click on a throw position picks one of them.
  */
 export function LineupMap({ map, lineups, filtered }: LineupMapProps) {
-  const [selectedId, setSelectedId] = useState<string>();
-  const selected = lineups.find((l) => l.id === selectedId);
-  const previewed = selected
-    ? lineups.filter((l) => sameSpot(l, selected))
-    : [];
+  // Lineups and not markers, because a filter can change which lineups share a marker.
+  const [landingOf, setLandingOf] = useState<string>();
+  const [thrownId, setThrownId] = useState<string>();
+  const landings = groupLandings(lineups);
+  const selected = landings.find((landing) =>
+    landing.lineups.some((l) => l.id === landingOf),
+  );
+  const choices = selected?.lineups ?? [];
+  const thrown = choices.find((l) => l.id === thrownId);
+  const previewed = thrown ? [thrown] : choices;
+
+  /** The name of the level a lineup is thrown from, if it lands on another one. */
+  const otherLevel = (lineup: Lineup) =>
+    lineup.throwLayer === lineup.targetLayer
+      ? undefined
+      : map.layers.find((l) => l.slug === lineup.throwLayer)?.name;
 
   const markers: MapMarker[] = [
-    ...lineups.map((lineup) => ({
-      id: lineup.id,
-      label: `${lineup.title} (${GRENADE_TYPES[lineup.grenadeType]})`,
-      grenade: lineup.grenadeType,
-      position: lineup.throw,
-      layer: lineup.throwLayer,
+    ...landings.map((landing) => ({
+      id: `landing ${landing.id}`,
+      label: `${landing.lineups.map((l) => l.title).join(", ")} (${GRENADE_TYPES[landing.type]})`,
+      grenade: landing.type,
+      count: landing.lineups.length,
+      position: landing.position,
+      layer: landing.layer,
+      selected: landing === selected,
+      everyLayer: landing === selected,
     })),
-    ...previewed.map((lineup) => ({
-      id: `target ${lineup.id}`,
-      label: `Target of ${lineup.title}`,
-      kind: "target" as const,
-      position: lineup.target,
-      layer: lineup.targetLayer,
-    })),
+    ...choices.map((lineup) => {
+      const level = otherLevel(lineup);
+      return {
+        id: `throw ${lineup.id}`,
+        label: `Throw position of ${lineup.title}${level ? ` on ${level}` : ""}`,
+        position: lineup.throw,
+        layer: lineup.throwLayer,
+        selected: lineup === thrown,
+        everyLayer: true,
+      };
+    }),
   ];
+
+  function select({ id }: MapMarker) {
+    const lineup = choices.find((l) => id === `throw ${l.id}`);
+    setThrownId(lineup?.id);
+    if (!lineup) {
+      setLandingOf(landings.find((l) => id === `landing ${l.id}`)?.id);
+    }
+  }
 
   return (
     <div className="grid w-full max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
@@ -77,13 +98,11 @@ export function LineupMap({ map, lineups, filtered }: LineupMapProps) {
           from: l.throw,
           to: l.target,
         }))}
-        selectedMarkerId={selected?.id}
-        onMapClick={() => setSelectedId(undefined)}
-        onMarkerClick={({ id }) => {
-          if (lineups.some((l) => l.id === id)) {
-            setSelectedId(id);
-          }
+        onMapClick={() => {
+          setLandingOf(undefined);
+          setThrownId(undefined);
         }}
+        onMarkerClick={select}
       />
       <div className="flex min-w-0 flex-col gap-6">
         <section
@@ -92,11 +111,15 @@ export function LineupMap({ map, lineups, filtered }: LineupMapProps) {
           className="flex flex-col gap-3 empty:hidden"
         >
           {previewed.map((lineup) => (
-            <LineupPreview key={lineup.id} lineup={lineup} />
+            <LineupPreview
+              key={lineup.id}
+              lineup={lineup}
+              level={otherLevel(lineup)}
+            />
           ))}
           {previewed.length === 0 && lineups.length > 0 && (
             <p className="text-sm text-muted-foreground">
-              Select a marker to preview the lineup.
+              Select where a grenade lands to see where it is thrown from.
             </p>
           )}
         </section>
@@ -141,7 +164,7 @@ export function LineupMap({ map, lineups, filtered }: LineupMapProps) {
   );
 }
 
-function LineupPreview({ lineup }: { lineup: Lineup }) {
+function LineupPreview({ lineup, level }: { lineup: Lineup; level?: string }) {
   const [screenshot] = lineup.media;
   return (
     <Card size="sm">
@@ -150,6 +173,7 @@ function LineupPreview({ lineup }: { lineup: Lineup }) {
         <CardDescription>
           {GRENADE_TYPES[lineup.grenadeType]} · {SIDES[lineup.side]} ·{" "}
           {TECHNIQUES[lineup.technique]}
+          {level && ` · thrown from ${level}`}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col items-start gap-3">
