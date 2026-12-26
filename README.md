@@ -66,6 +66,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full rules.
 
 Early development. The repository skeleton (Go backend, Next.js frontend, Postgres, CI) is in place; the product features are tracked as tickets and not built yet.
 
+## Running it
+
+See [docs/deployment.md](docs/deployment.md) for a server and [CONTRIBUTING.md](CONTRIBUTING.md) for development.
+
 ## License
 
 Copyright (C) 2026 Luca Schumacher

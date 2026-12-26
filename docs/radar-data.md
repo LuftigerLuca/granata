@@ -10,7 +10,7 @@ The interactive map shows the radar image of a map layer and places lineups on i
 | The radar images (1024 x 1024 PNG, 54 to 230 KB each) | `frontend/public/radar/` | **no** |
 | Which images, from which commit, with which checksum | `frontend/radars.json` | yes |
 
-The images are Valve's property and the source has no license, while this repository is public, so they are not committed. `pnpm fetch:radars` downloads them from the pinned commit, verifies the SHA-256 of every file and leaves files alone that already match. A download is tried up to four times when the server or the connection fails. The frontend Dockerfile runs it at build time. The CI keeps the images in the GitHub Actions cache, with the content of `radars.json` as the key, because the source was unavailable for some runs. The proxy keeps `/radar/*` behind the login, so the images are not publicly served either.
+The images are Valve's property and the source has no license, while this repository is public, so they are not committed. `pnpm fetch:radars` downloads them from the pinned commit, verifies the SHA-256 of every file and leaves files alone that already match. A download is tried up to four times when the server or the connection fails. The frontend Dockerfile runs it at build time for the local image. The published image has no radar images; its container runs the script at every start and keeps them in a volume (see [deployment.md](deployment.md)). The CI keeps the images in the GitHub Actions cache, with the content of `radars.json` as the key, because the source was unavailable for some runs. The proxy keeps `/radar/*` behind the login, so the images are not publicly served either.
 
 ## Source
 

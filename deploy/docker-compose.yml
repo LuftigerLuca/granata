@@ -1,0 +1,76 @@
+# Runs Granata on a server with the published images, see docs/deployment.md.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: granata
+      POSTGRES_USER: granata
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U granata -d granata"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  backend:
+    image: ghcr.io/luftigerluca/granata-backend:${GRANATA_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://granata:${POSTGRES_PASSWORD}@db:5432/granata?sslmode=disable
+      # Exactly one reverse proxy is in front: Caddy from below or your own.
+      TRUSTED_PROXIES: "1"
+    volumes:
+      - media-data:/var/lib/granata/media
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  frontend:
+    image: ghcr.io/luftigerluca/granata-frontend:${GRANATA_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: http://backend:8080
+    volumes:
+      # Downloaded at the first start.
+      - radar-data:/app/public/radar
+    ports:
+      # Only for a reverse proxy on this server; visitors need HTTPS to log in.
+      - "127.0.0.1:${PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/login"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 60s
+
+  # Gets a certificate and serves HTTPS. Only runs with COMPOSE_PROFILES=https.
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to frontend:3000
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+    depends_on:
+      frontend:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  media-data:
+  radar-data:
+  caddy-data:
