@@ -1,6 +1,7 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Moment } from "@/lib/strats/playback";
 import type { LiveSession, StratPhase, StratPoint } from "@/lib/strats/schema";
 
 const router = { refresh: vi.fn() };
@@ -15,6 +16,7 @@ const live = {
   clear: vi.fn(),
 };
 vi.mock("./use-live", () => ({ useLive: () => live }));
+let shownMoment: Moment | undefined;
 let draw: ((points: StratPoint[]) => void) | undefined;
 vi.mock("./strat-map", () => ({
   StratMap: ({
@@ -22,13 +24,16 @@ vi.mock("./strat-map", () => ({
     highlighted,
     onSelect,
     drawing,
+    moment,
   }: {
     phase: number;
     highlighted?: number;
     onSelect: (slot: number) => void;
     drawing?: { onDraw: typeof draw };
+    moment?: Moment;
   }) => {
     draw = drawing?.onDraw;
+    shownMoment = moment;
     return (
       <button onClick={() => onSelect(2)}>
         map of {phase}, highlights {highlighted ?? "nobody"}
@@ -217,5 +222,130 @@ describe("a live strat", () => {
     render(<StratView {...props} />);
     await userEvent.click(button("Draw for everybody"));
     expect(draw).toBeDefined();
+  });
+});
+
+describe("the playback", () => {
+  const far = { ...place, x: 430 }; // two seconds to run
+  const moving = {
+    ...plan,
+    phases: [
+      {
+        ...plan.phases[0],
+        throws: [],
+        moves: [{ slot: 1, note: "", path: [place, far] }],
+      },
+      { ...empty, moves: [{ slot: 1, note: "", path: [place] }] },
+    ],
+  };
+  const view = { ...props, plan: moving };
+  const press = (name: string) => fireEvent.click(button(name));
+  /** Lets time pass frame by frame, and React render after each of them. */
+  function run(ms: number) {
+    for (let passed = 0; passed < ms; passed += 16) {
+      act(() => vi.advanceTimersToNextFrame());
+    }
+  }
+  const x = () => shownMoment?.players.get(1)?.path.at(-1)?.x;
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("is not offered when nothing moves", () => {
+    const still = { ...plan, phases: [empty] };
+    render(<StratView {...props} plan={still} />);
+    expect(screen.queryByRole("group", { name: "Playback" })).toBeNull();
+  });
+
+  it("runs through all phases and starts over", () => {
+    render(<StratView {...view} />);
+    expect(shownMoment).toBeUndefined();
+    expect(button("Stop")).toBeDisabled();
+
+    press("Play");
+    run(1000);
+    expect(x()).toBeGreaterThan(150);
+    expect(x()).toBeLessThan(280);
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+
+    run(2300); // two seconds on the way and one at the end
+    expect(button(/^map of 1/)).toBeInTheDocument();
+    expect(x()).toBeGreaterThan(300);
+
+    run(4000);
+    expect(button("Play")).toBeInTheDocument();
+    expect(x()).toBe(0);
+    press("Play");
+    expect(button(/^map of 0/)).toBeInTheDocument();
+    expect(x()).toBe(0);
+    run(500);
+    expect(x()).toBeGreaterThan(50);
+  });
+
+  it("can pause, go on, run faster and stop", () => {
+    render(<StratView {...view} />);
+    press("Play");
+    run(500);
+    press("Pause");
+    const paused = x()!;
+    run(500);
+    expect(x()).toBe(paused);
+
+    press("Speed 4x");
+    press("Play");
+    run(300);
+    expect(x()! - paused).toBeGreaterThan(200);
+
+    press("Stop");
+    run(500);
+    expect(shownMoment).toBeUndefined();
+  });
+
+  it("goes on with a phase that the visitor chooses", () => {
+    render(<StratView {...view} />);
+    press("Play");
+    run(500);
+    press("2. Phase 2");
+    expect(shownMoment).toBeDefined();
+    expect(x()).toBe(430);
+    press("Pause");
+    press("1. Take mid");
+    expect(shownMoment).toBeUndefined();
+  });
+
+  it("does not jump after the browser was busy", () => {
+    let frame: FrameRequestCallback = () => {};
+    vi.stubGlobal("requestAnimationFrame", (next: FrameRequestCallback) => {
+      frame = next;
+      return 1;
+    });
+    render(<StratView {...view} />);
+    press("Play");
+    act(() => frame(1000));
+    act(() => frame(61_000));
+    expect(x()).toBeCloseTo(21.5);
+    vi.unstubAllGlobals();
+  });
+
+  it("leaves the owner of a live session, and stops when it is followed again", () => {
+    live.session = {
+      version: 3,
+      phase: "a",
+      guestsDraw: false,
+      viewers: [],
+      sketches: [],
+    };
+    const guest = { ...strat, editable: false, owner: "olga" };
+    render(<StratView {...view} strat={guest} />);
+    press("Play");
+    expect(button("Follow the phases")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    run(3300);
+    expect(button(/^map of 1/)).toBeInTheDocument();
+    press("Follow the phases");
+    expect(button(/^map of 0/)).toBeInTheDocument();
+    expect(shownMoment).toBeUndefined();
   });
 });

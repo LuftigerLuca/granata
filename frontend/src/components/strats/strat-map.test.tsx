@@ -143,6 +143,43 @@ describe("StratMap", () => {
     ).not.toHaveClass("opacity-25");
   });
 
+  it("shows a moment of the phase", () => {
+    const moment = {
+      players: new Map([
+        [1, { path: [at(100, 100), at(150, 100)], arrived: false }],
+      ]),
+      grenades: new Map([["free", at(150, 400)]]),
+      planted: false,
+    };
+    const { container, rerender } = render(
+      <StratMap {...props} moment={moment} />,
+    );
+    const at1 = () =>
+      button("Entry with the bomb").querySelector("[data-badge] circle");
+
+    expect(at1()).toHaveAttribute("cx", "150");
+    expect(container.querySelector('[data-path="route 1"]')).toHaveClass(
+      "opacity-25",
+    );
+    // Where somebody looks counts at the end of the way.
+    expect(container.querySelector('[data-cone="view 1"]')).toBeNull();
+    expect(container.querySelector('[data-path="throw free"]')).not.toBeNull();
+    expect(container.querySelector('[data-path="throw linked"]')).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /bomb is planted/ }),
+    ).toBeNull();
+
+    rerender(
+      <StratMap
+        {...props}
+        moment={{ ...moment, players: new Map(), planted: true }}
+      />,
+    );
+    expect(at1()).toHaveAttribute("cx", "200");
+    expect(container.querySelector('[data-path="route 1"]')).toBeNull();
+    expect(button("The bomb is planted here")).toBeInTheDocument();
+  });
+
   it("draws the lines of a live session over their phase", () => {
     const line = {
       phase: "p1",

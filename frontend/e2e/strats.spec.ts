@@ -313,3 +313,78 @@ test("a live session survives a silence longer than the proxy allows", async ({
   expect(connections).toBe(1);
   await expect(page.getByText("is interrupted")).toHaveCount(0);
 });
+
+test("a strat is played phase by phase", async ({ page }) => {
+  await register(page, uniqueUsername(), createInvitationCode());
+  const created = await page.request.post("/api/strats", {
+    data: { map: "mirage", side: "t", name: "Moving" },
+  });
+  const url = `/api/strats/${(await created.json()).id}`;
+  const { strat, plan } = await (await page.request.get(url)).json();
+  const at = (x: number, y: number) => ({ x, y, layer: "default" });
+  const [phase] = plan.phases;
+  const id = () => crypto.randomUUID();
+  plan.phases = [
+    {
+      ...phase,
+      moves: [{ slot: 1, note: "", path: [at(-400, -800), at(-1000, -800)] }],
+      throws: [
+        {
+          id: id(),
+          slot: 1,
+          grenadeType: "smoke",
+          from: at(-700, -800),
+          to: at(-1200, -600),
+        },
+      ],
+    },
+    {
+      ...phase,
+      id: id(),
+      name: "Execute",
+      moves: [{ slot: 1, note: "", path: [at(-1000, -1400)] }],
+    },
+  ];
+  const saved = await page.request.put(url, {
+    data: { version: strat.version, name: "Moving", description: "", plan },
+  });
+  expect(saved.status()).toBe(200);
+
+  await page.goto(`/strats/${strat.id}`);
+  const grenade = map(page).locator('[data-path^="throw"]');
+  await expect(grenade).toHaveCount(1);
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(grenade).toHaveCount(0);
+  await expect(map(page).locator('[data-path="route 1"]')).toHaveCount(1);
+  await expect(grenade).toHaveCount(1);
+  if (process.env.SHOTS) {
+    await page.waitForTimeout(700);
+    await page.screenshot({
+      path: `${process.env.SHOTS}/play.png`,
+      fullPage: true,
+    });
+  }
+  // The bar keeps up with the time.
+  await page.getByRole("button", { name: "Pause" }).click();
+  const bar = page.getByRole("progressbar");
+  const value = Number(await bar.getAttribute("aria-valuenow"));
+  const drawn = await bar.evaluate((element) => {
+    const [track, indicator] = ["track", "indicator"].map(
+      (part) =>
+        element
+          .querySelector(`[data-slot="progress-${part}"]`)!
+          .getBoundingClientRect().width,
+    );
+    return (indicator / track) * 100;
+  });
+  expect(value).toBeGreaterThan(20);
+  expect(Math.abs(drawn - value)).toBeLessThan(2);
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Speed 4x" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Execute", level: 2 }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Play", exact: true }),
+  ).toBeVisible();
+});
