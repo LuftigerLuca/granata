@@ -4,7 +4,6 @@ import { DeleteSet } from "@/components/sets/delete-set";
 import { SetForm } from "@/components/sets/set-form";
 import { SetLineups } from "@/components/sets/set-lineups";
 import { SetLinks } from "@/components/sets/set-links";
-import { SetTeam } from "@/components/sets/set-team";
 import { CopiedFrom } from "@/components/shares/copied-from";
 import { ShareLink } from "@/components/shares/share-link";
 import { buttonVariants } from "@/components/ui/button";
@@ -12,17 +11,15 @@ import { NO_FILTERS } from "@/lib/lineups/filters";
 import { getLineups } from "@/lib/lineups/queries";
 import { getMaps } from "@/lib/maps";
 import { getSet, getSets } from "@/lib/sets/queries";
-import type { LineupSet } from "@/lib/sets/schema";
 import { getShareToken } from "@/lib/shares/queries";
-import { getTeams } from "@/lib/teams/queries";
 import { cn } from "@/lib/utils";
 
-/** The sets of the visitor and of their teams as links. Reads the session, so it needs a Suspense boundary. */
+/** The sets of all users as links. Reads the session, so it needs a Suspense boundary. */
 export async function SetList() {
   const sets = await getSets();
   if (sets.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">You have no sets yet.</p>
+      <p className="text-sm text-muted-foreground">There are no sets yet.</p>
     );
   }
   return <SetLinks sets={sets} />;
@@ -40,6 +37,8 @@ export async function SetContent({
     getLineups(undefined, NO_FILTERS),
     getMaps(),
   ]);
+  // Only the owner can change and share it.
+  const token = set.editable ? await getShareToken("sets", id) : undefined;
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -63,7 +62,7 @@ export async function SetContent({
       </div>
       {set.owner && (
         <p className="text-sm break-words text-muted-foreground">
-          {`Set of ${set.owner} in “${set.team?.name}”`}
+          {`Set of ${set.owner}`}
         </p>
       )}
       <CopiedFrom owner={set.copiedFrom} />
@@ -77,27 +76,7 @@ export async function SetContent({
         maps={maps}
         editable={set.editable}
       />
-      {!set.owner && <SetSharing set={set} />}
-    </>
-  );
-}
-
-/** Who else can see the set, which only its owner decides. */
-async function SetSharing({ set }: { set: LineupSet }) {
-  const [teams, token] = await Promise.all([
-    getTeams(),
-    getShareToken("sets", set.id),
-  ]);
-  return (
-    <>
-      {/* A set that changed its team starts over. */}
-      <SetTeam key={set.team?.id} set={set} teams={teams} />
-      <ShareLink
-        kind="sets"
-        id={set.id}
-        token={token}
-        inTeam={set.team !== undefined}
-      />
+      {set.editable && <ShareLink kind="sets" id={set.id} token={token} />}
     </>
   );
 }
@@ -121,7 +100,7 @@ export async function EditSetContent({
       </Link>
       {/* A changed set starts a fresh form instead of showing old values. */}
       <SetForm key={`${set.id} ${set.updatedAt}`} set={set} />
-      {!set.owner && <DeleteSet set={set} />}
+      <DeleteSet set={set} />
     </>
   );
 }

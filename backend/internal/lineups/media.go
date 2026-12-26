@@ -68,9 +68,9 @@ func (s *Service) AddMedia(ctx context.Context, owner, lineup uuid.UUID, data []
 	return media, nil
 }
 
-// ReadMedia returns the WebP file of a screenshot of a lineup that the viewer can read.
-func (s *Service) ReadMedia(ctx context.Context, viewer, lineup, media uuid.UUID) ([]byte, error) {
-	name, err := s.q.GetMediaPath(ctx, dbgen.GetMediaPathParams{MediaID: media, LineupID: lineup, ViewerID: viewer})
+// ReadMedia returns the WebP file of a screenshot of a lineup.
+func (s *Service) ReadMedia(ctx context.Context, lineup, media uuid.UUID) ([]byte, error) {
+	name, err := s.q.GetMediaPath(ctx, dbgen.GetMediaPathParams{MediaID: media, LineupID: lineup})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}

@@ -5,7 +5,7 @@ test.use({ viewport: { width: 1280, height: 1000 } });
 
 test("a user creates a lineup on the map and edits it", async ({ page }) => {
   await register(page, uniqueUsername(), createInvitationCode());
-  await page.goto("/maps/mirage");
+  await page.goto("/maps/mirage?mine=1");
   await page.getByRole("link", { name: "New lineup" }).click();
   await expect(
     page.getByRole("heading", { name: "New lineup on Mirage" }),
@@ -49,7 +49,7 @@ test("a user creates a lineup on the map and edits it", async ({ page }) => {
 
   // The lineup continues on its own page, and the map lists it.
   await expect(page).toHaveURL(/\/lineups\/[0-9a-f-]+\/edit$/);
-  await page.goto("/maps/mirage");
+  await page.goto("/maps/mirage?mine=1");
   await page.getByRole("link", { name: "Window smoke" }).click();
   await page.getByRole("link", { name: "Edit" }).click();
   const title = page.getByRole("textbox", { name: "Title" });
@@ -66,6 +66,8 @@ test("a user creates a lineup on the map and edits it", async ({ page }) => {
     page.getByRole("heading", { name: "Window smoke v2" }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Mirage" }).click();
+  await page.getByRole("button", { name: "Only mine" }).click();
+  await expect(page).toHaveURL(/\?mine=1$/);
   await expect(
     page.getByRole("link", { name: "Window smoke v2" }),
   ).toBeVisible();

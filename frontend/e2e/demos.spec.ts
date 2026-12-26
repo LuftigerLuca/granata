@@ -123,7 +123,9 @@ test("throws of a demo become lineups", async ({ page }) => {
   await page.getByRole("button", { name: "Create 2 lineups" }).click();
 
   await expect(page).toHaveURL(/\/maps\/inferno$/);
-  const lineups = page.getByRole("region", { name: "Your lineups" });
+  await page.getByRole("button", { name: "Only mine" }).click();
+  await expect(page).toHaveURL(/\?mine=1$/);
+  const lineups = page.getByRole("region", { name: "Lineups" });
   await expect(lineups.getByRole("listitem")).toHaveCount(2);
   await expect(lineups.getByText(/^Molotov by .+, round 2$/)).toBeVisible();
   await lineups.getByRole("link", { name: "Banana smoke" }).click();

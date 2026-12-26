@@ -18,6 +18,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import { NO_FILTERS } from "./filters";
 import { getDueLineups, getLineup, getLineups, getTags } from "./queries";
 
 const lineup = { id: "1", title: "Window smoke" };
@@ -53,7 +54,7 @@ describe("getLineups", () => {
     );
 
     await expect(
-      getLineups("nuke", { types: [], tags: [], q: "" }, asFetch(fetchMock)),
+      getLineups("nuke", NO_FILTERS, asFetch(fetchMock)),
     ).resolves.toEqual([lineup]);
 
     expect(requestOf(fetchMock).url).toBe(
@@ -74,7 +75,13 @@ describe("getLineups", () => {
     await expect(
       getLineups(
         "mirage",
-        { types: ["smoke", "he"], side: "t", tags: ["a", "b c"], q: "x&y" },
+        {
+          types: ["smoke", "he"],
+          side: "t",
+          tags: ["a", "b c"],
+          q: "x&y",
+          mine: true,
+        },
         asFetch(fetchMock),
       ),
     ).resolves.toEqual([lineup, second]);
@@ -88,6 +95,7 @@ describe("getLineups", () => {
       expect(query.get("side")).toBe("t");
       expect(query.getAll("tag")).toEqual(["a", "b c"]);
       expect(query.get("q")).toBe("x&y");
+      expect(query.get("mine")).toBe("true");
     }
   });
 
@@ -95,7 +103,7 @@ describe("getLineups", () => {
     await expect(
       getLineups(
         "nuke",
-        { types: [], tags: [], q: "" },
+        NO_FILTERS,
         asFetch(vi.fn(async () => unauthenticated())),
       ),
     ).rejects.toThrow("NEXT_REDIRECT /login");

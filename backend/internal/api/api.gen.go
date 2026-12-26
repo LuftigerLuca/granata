@@ -153,27 +153,6 @@ func (e StatusStatus) Valid() bool {
 	}
 }
 
-// Defines values for TeamRole.
-const (
-	Editor TeamRole = "editor"
-	Owner  TeamRole = "owner"
-	Viewer TeamRole = "viewer"
-)
-
-// Valid indicates whether the value is a known member of the TeamRole enum.
-func (e TeamRole) Valid() bool {
-	switch e {
-	case Editor:
-		return true
-	case Owner:
-		return true
-	case Viewer:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for TeamSide.
 const (
 	Ct TeamSide = "ct"
@@ -381,7 +360,7 @@ type Lineup struct {
 	// Media The screenshots in display order.
 	Media []LineupMedia `json:"media"`
 
-	// Owner The username of the owner. Absent for your own lineups and in shared content.
+	// Owner The username of the owner. Absent for your own lineups; in a shared set, for those of its owner.
 	Owner *string `json:"owner,omitempty"`
 	Pitch float64 `json:"pitch"`
 
@@ -511,11 +490,8 @@ type LineupSet struct {
 	Name        string             `json:"name"`
 
 	// Owner The username of the owner. Absent for your own sets and in shared content.
-	Owner *string `json:"owner,omitempty"`
-
-	// Team The team that the set is shared with. Absent for a private set.
-	Team      *LineupSetTeam `json:"team,omitempty"`
-	UpdatedAt time.Time      `json:"updatedAt"`
+	Owner     *string   `json:"owner,omitempty"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // LineupSetDetails defines model for LineupSetDetails.
@@ -541,17 +517,6 @@ type LineupSetInput struct {
 // LineupSetOrder defines model for LineupSetOrder.
 type LineupSetOrder struct {
 	LineupIds []openapi_types.UUID `json:"lineupIds"`
-}
-
-// LineupSetTeam defines model for LineupSetTeam.
-type LineupSetTeam struct {
-	Id   openapi_types.UUID `json:"id"`
-	Name string             `json:"name"`
-}
-
-// LineupSetTeamInput defines model for LineupSetTeamInput.
-type LineupSetTeamInput struct {
-	TeamId openapi_types.UUID `json:"teamId"`
 }
 
 // LoginRequest defines model for LoginRequest.
@@ -691,58 +656,6 @@ type Status struct {
 // StatusStatus defines model for Status.Status.
 type StatusStatus string
 
-// Team defines model for Team.
-type Team struct {
-	CreatedAt time.Time          `json:"createdAt"`
-	Id        openapi_types.UUID `json:"id"`
-
-	// MemberCount The number of members, the owner included.
-	MemberCount int    `json:"memberCount"`
-	Name        string `json:"name"`
-
-	// Role The `owner` manages the team, an `editor` can change its content and a `viewer` can only read it.
-	Role TeamRole `json:"role"`
-}
-
-// TeamDetails defines model for TeamDetails.
-type TeamDetails struct {
-	// Members The owner first, then the others by name.
-	Members []TeamMember `json:"members"`
-	Team    Team         `json:"team"`
-}
-
-// TeamInput defines model for TeamInput.
-type TeamInput struct {
-	// Name 1 to 120 characters after trimming.
-	//
-	// Example: Five Stack
-	Name string `json:"name"`
-}
-
-// TeamMember defines model for TeamMember.
-type TeamMember struct {
-	// Role The `owner` manages the team, an `editor` can change its content and a `viewer` can only read it.
-	Role     TeamRole           `json:"role"`
-	UserId   openapi_types.UUID `json:"userId"`
-	Username string             `json:"username"`
-}
-
-// TeamMemberInput defines model for TeamMemberInput.
-type TeamMemberInput struct {
-	// Role Not `owner`, a team has only one.
-	Role     TeamRole `json:"role"`
-	Username string   `json:"username"`
-}
-
-// TeamRole The `owner` manages the team, an `editor` can change its content and a `viewer` can only read it.
-type TeamRole string
-
-// TeamRoleInput defines model for TeamRoleInput.
-type TeamRoleInput struct {
-	// Role Not `owner`, a team has only one.
-	Role TeamRole `json:"role"`
-}
-
 // TeamSide defines model for TeamSide.
 type TeamSide string
 
@@ -772,9 +685,6 @@ type MapFilter = string
 // MediaId defines model for MediaId.
 type MediaId = openapi_types.UUID
 
-// MemberId defines model for MemberId.
-type MemberId = openapi_types.UUID
-
 // SessionCookie defines model for SessionCookie.
 type SessionCookie = string
 
@@ -786,9 +696,6 @@ type SetLineupId = openapi_types.UUID
 
 // ShareToken defines model for ShareToken.
 type ShareToken = string
-
-// TeamId defines model for TeamId.
-type TeamId = openapi_types.UUID
 
 // LogoutParams defines parameters for Logout.
 type LogoutParams struct {
@@ -872,6 +779,9 @@ type ListLineupsParams struct {
 
 	// Q Only lineups with this text in the title or the description, in upper or lower case. At most 100 characters.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Mine Only your own lineups.
+	Mine *bool `form:"mine,omitempty" json:"mine,omitempty"`
 
 	// Limit The size of the page.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -1086,20 +996,6 @@ type ShareSetParams struct {
 	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
 }
 
-// UnsetSetTeamParams defines parameters for UnsetSetTeam.
-type UnsetSetTeamParams struct {
-	// GranataSession The session token. Optional in the contract so that a missing cookie is
-	// answered with the `unauthenticated` error instead of a request error.
-	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
-}
-
-// SetSetTeamParams defines parameters for SetSetTeam.
-type SetSetTeamParams struct {
-	// GranataSession The session token. Optional in the contract so that a missing cookie is
-	// answered with the `unauthenticated` error instead of a request error.
-	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
-}
-
 // GetSharedLineupParams defines parameters for GetSharedLineup.
 type GetSharedLineupParams struct {
 	// GranataSession The session token. Optional in the contract so that a missing cookie is
@@ -1152,62 +1048,6 @@ type ListTagsParams struct {
 	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
 }
 
-// ListTeamsParams defines parameters for ListTeams.
-type ListTeamsParams struct {
-	// GranataSession The session token. Optional in the contract so that a missing cookie is
-	// answered with the `unauthenticated` error instead of a request error.
-	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
-}
-
-// CreateTeamParams defines parameters for CreateTeam.
-type CreateTeamParams struct {
-	// GranataSession The session token. Optional in the contract so that a missing cookie is
-	// answered with the `unauthenticated` error instead of a request error.
-	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
-}
-
-// DeleteTeamParams defines parameters for DeleteTeam.
-type DeleteTeamParams struct {
-	// GranataSession The session token. Optional in the contract so that a missing cookie is
-	// answered with the `unauthenticated` error instead of a request error.
-	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
-}
-
-// GetTeamParams defines parameters for GetTeam.
-type GetTeamParams struct {
-	// GranataSession The session token. Optional in the contract so that a missing cookie is
-	// answered with the `unauthenticated` error instead of a request error.
-	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
-}
-
-// UpdateTeamParams defines parameters for UpdateTeam.
-type UpdateTeamParams struct {
-	// GranataSession The session token. Optional in the contract so that a missing cookie is
-	// answered with the `unauthenticated` error instead of a request error.
-	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
-}
-
-// AddTeamMemberParams defines parameters for AddTeamMember.
-type AddTeamMemberParams struct {
-	// GranataSession The session token. Optional in the contract so that a missing cookie is
-	// answered with the `unauthenticated` error instead of a request error.
-	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
-}
-
-// RemoveTeamMemberParams defines parameters for RemoveTeamMember.
-type RemoveTeamMemberParams struct {
-	// GranataSession The session token. Optional in the contract so that a missing cookie is
-	// answered with the `unauthenticated` error instead of a request error.
-	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
-}
-
-// UpdateTeamMemberParams defines parameters for UpdateTeamMember.
-type UpdateTeamMemberParams struct {
-	// GranataSession The session token. Optional in the contract so that a missing cookie is
-	// answered with the `unauthenticated` error instead of a request error.
-	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
-}
-
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
@@ -1240,21 +1080,6 @@ type UpdateSetJSONRequestBody = LineupSetInput
 
 // SortSetJSONRequestBody defines body for SortSet for application/json ContentType.
 type SortSetJSONRequestBody = LineupSetOrder
-
-// SetSetTeamJSONRequestBody defines body for SetSetTeam for application/json ContentType.
-type SetSetTeamJSONRequestBody = LineupSetTeamInput
-
-// CreateTeamJSONRequestBody defines body for CreateTeam for application/json ContentType.
-type CreateTeamJSONRequestBody = TeamInput
-
-// UpdateTeamJSONRequestBody defines body for UpdateTeam for application/json ContentType.
-type UpdateTeamJSONRequestBody = TeamInput
-
-// AddTeamMemberJSONRequestBody defines body for AddTeamMember for application/json ContentType.
-type AddTeamMemberJSONRequestBody = TeamMemberInput
-
-// UpdateTeamMemberJSONRequestBody defines body for UpdateTeamMember for application/json ContentType.
-type UpdateTeamMemberJSONRequestBody = TeamRoleInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -1294,7 +1119,7 @@ type ServerInterface interface {
 	// CreateInvitation Create an invitation code
 	// (POST /invitations)
 	CreateInvitation(w http.ResponseWriter, r *http.Request, params CreateInvitationParams)
-	// ListLineups Your lineups
+	// ListLineups The lineups of all users
 	// (GET /lineups)
 	ListLineups(w http.ResponseWriter, r *http.Request, params ListLineupsParams)
 	// CreateLineup Create a lineup
@@ -1306,7 +1131,7 @@ type ServerInterface interface {
 	// DeleteLineup Delete a lineup
 	// (DELETE /lineups/{id})
 	DeleteLineup(w http.ResponseWriter, r *http.Request, id LineupId, params DeleteLineupParams)
-	// GetLineup One of your lineups
+	// GetLineup A lineup
 	// (GET /lineups/{id})
 	GetLineup(w http.ResponseWriter, r *http.Request, id LineupId, params GetLineupParams)
 	// UpdateLineup Replace a lineup
@@ -1351,7 +1176,7 @@ type ServerInterface interface {
 	// ListDueLineups The lineups to review today
 	// (GET /reviews/due)
 	ListDueLineups(w http.ResponseWriter, r *http.Request, params ListDueLineupsParams)
-	// ListSets Your sets
+	// ListSets The sets of all users
 	// (GET /sets)
 	ListSets(w http.ResponseWriter, r *http.Request, params ListSetsParams)
 	// CreateSet Create a set
@@ -1360,7 +1185,7 @@ type ServerInterface interface {
 	// DeleteSet Delete a set
 	// (DELETE /sets/{id})
 	DeleteSet(w http.ResponseWriter, r *http.Request, id SetId, params DeleteSetParams)
-	// GetSet One of your sets with its lineups
+	// GetSet A set with its lineups
 	// (GET /sets/{id})
 	GetSet(w http.ResponseWriter, r *http.Request, id SetId, params GetSetParams)
 	// UpdateSet Change the name and the description of a set
@@ -1384,12 +1209,6 @@ type ServerInterface interface {
 	// ShareSet Share a set by link
 	// (PUT /sets/{id}/share)
 	ShareSet(w http.ResponseWriter, r *http.Request, id SetId, params ShareSetParams)
-	// UnsetSetTeam Take a set back from its team
-	// (DELETE /sets/{id}/team)
-	UnsetSetTeam(w http.ResponseWriter, r *http.Request, id SetId, params UnsetSetTeamParams)
-	// SetSetTeam Share a set with a team
-	// (PUT /sets/{id}/team)
-	SetSetTeam(w http.ResponseWriter, r *http.Request, id SetId, params SetSetTeamParams)
 	// GetSharedLineup A lineup that somebody shared
 	// (GET /shared/lineups/{token})
 	GetSharedLineup(w http.ResponseWriter, r *http.Request, token ShareToken, params GetSharedLineupParams)
@@ -1408,33 +1227,9 @@ type ServerInterface interface {
 	// GetSharedSetMedia The image file of a screenshot in a shared set
 	// (GET /shared/sets/{token}/media/{mediaId})
 	GetSharedSetMedia(w http.ResponseWriter, r *http.Request, token ShareToken, mediaId MediaId, params GetSharedSetMediaParams)
-	// ListTags The tags of your lineups
+	// ListTags The tags of the lineups
 	// (GET /tags)
 	ListTags(w http.ResponseWriter, r *http.Request, params ListTagsParams)
-	// ListTeams Your teams
-	// (GET /teams)
-	ListTeams(w http.ResponseWriter, r *http.Request, params ListTeamsParams)
-	// CreateTeam Create a team
-	// (POST /teams)
-	CreateTeam(w http.ResponseWriter, r *http.Request, params CreateTeamParams)
-	// DeleteTeam Delete a team
-	// (DELETE /teams/{id})
-	DeleteTeam(w http.ResponseWriter, r *http.Request, id TeamId, params DeleteTeamParams)
-	// GetTeam One of your teams with its members
-	// (GET /teams/{id})
-	GetTeam(w http.ResponseWriter, r *http.Request, id TeamId, params GetTeamParams)
-	// UpdateTeam Rename a team
-	// (PUT /teams/{id})
-	UpdateTeam(w http.ResponseWriter, r *http.Request, id TeamId, params UpdateTeamParams)
-	// AddTeamMember Add a user to a team
-	// (POST /teams/{id}/members)
-	AddTeamMember(w http.ResponseWriter, r *http.Request, id TeamId, params AddTeamMemberParams)
-	// RemoveTeamMember Remove a member or leave a team
-	// (DELETE /teams/{id}/members/{userId})
-	RemoveTeamMember(w http.ResponseWriter, r *http.Request, id TeamId, userId MemberId, params RemoveTeamMemberParams)
-	// UpdateTeamMember Change the role of a member
-	// (PUT /teams/{id}/members/{userId})
-	UpdateTeamMember(w http.ResponseWriter, r *http.Request, id TeamId, userId MemberId, params UpdateTeamMemberParams)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -1922,6 +1717,19 @@ func (siw *ServerInterfaceWrapper) ListLineups(w http.ResponseWriter, r *http.Re
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
 		}
 		return
 	}
@@ -3210,94 +3018,6 @@ func (siw *ServerInterfaceWrapper) ShareSet(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
-// UnsetSetTeam operation middleware
-func (siw *ServerInterfaceWrapper) UnsetSetTeam(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id SetId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UnsetSetTeamParams
-
-	{
-		var cookie *http.Cookie
-
-		if cookie, err = r.Cookie("granata_session"); err == nil {
-			var value SessionCookie
-			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
-			if err != nil {
-				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
-				return
-			}
-			params.GranataSession = &value
-
-		}
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UnsetSetTeam(w, r, id, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SetSetTeam operation middleware
-func (siw *ServerInterfaceWrapper) SetSetTeam(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id SetId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params SetSetTeamParams
-
-	{
-		var cookie *http.Cookie
-
-		if cookie, err = r.Cookie("granata_session"); err == nil {
-			var value SessionCookie
-			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
-			if err != nil {
-				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
-				return
-			}
-			params.GranataSession = &value
-
-		}
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SetSetTeam(w, r, id, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // GetSharedLineup operation middleware
 func (siw *ServerInterfaceWrapper) GetSharedLineup(w http.ResponseWriter, r *http.Request) {
 
@@ -3628,358 +3348,6 @@ func (siw *ServerInterfaceWrapper) ListTags(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
-// ListTeams operation middleware
-func (siw *ServerInterfaceWrapper) ListTeams(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListTeamsParams
-
-	{
-		var cookie *http.Cookie
-
-		if cookie, err = r.Cookie("granata_session"); err == nil {
-			var value SessionCookie
-			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
-			if err != nil {
-				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
-				return
-			}
-			params.GranataSession = &value
-
-		}
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListTeams(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateTeam operation middleware
-func (siw *ServerInterfaceWrapper) CreateTeam(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreateTeamParams
-
-	{
-		var cookie *http.Cookie
-
-		if cookie, err = r.Cookie("granata_session"); err == nil {
-			var value SessionCookie
-			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
-			if err != nil {
-				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
-				return
-			}
-			params.GranataSession = &value
-
-		}
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateTeam(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteTeam operation middleware
-func (siw *ServerInterfaceWrapper) DeleteTeam(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id TeamId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeleteTeamParams
-
-	{
-		var cookie *http.Cookie
-
-		if cookie, err = r.Cookie("granata_session"); err == nil {
-			var value SessionCookie
-			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
-			if err != nil {
-				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
-				return
-			}
-			params.GranataSession = &value
-
-		}
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteTeam(w, r, id, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetTeam operation middleware
-func (siw *ServerInterfaceWrapper) GetTeam(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id TeamId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetTeamParams
-
-	{
-		var cookie *http.Cookie
-
-		if cookie, err = r.Cookie("granata_session"); err == nil {
-			var value SessionCookie
-			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
-			if err != nil {
-				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
-				return
-			}
-			params.GranataSession = &value
-
-		}
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetTeam(w, r, id, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateTeam operation middleware
-func (siw *ServerInterfaceWrapper) UpdateTeam(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id TeamId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdateTeamParams
-
-	{
-		var cookie *http.Cookie
-
-		if cookie, err = r.Cookie("granata_session"); err == nil {
-			var value SessionCookie
-			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
-			if err != nil {
-				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
-				return
-			}
-			params.GranataSession = &value
-
-		}
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateTeam(w, r, id, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// AddTeamMember operation middleware
-func (siw *ServerInterfaceWrapper) AddTeamMember(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id TeamId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params AddTeamMemberParams
-
-	{
-		var cookie *http.Cookie
-
-		if cookie, err = r.Cookie("granata_session"); err == nil {
-			var value SessionCookie
-			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
-			if err != nil {
-				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
-				return
-			}
-			params.GranataSession = &value
-
-		}
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AddTeamMember(w, r, id, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RemoveTeamMember operation middleware
-func (siw *ServerInterfaceWrapper) RemoveTeamMember(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id TeamId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "userId" -------------
-	var userId MemberId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params RemoveTeamMemberParams
-
-	{
-		var cookie *http.Cookie
-
-		if cookie, err = r.Cookie("granata_session"); err == nil {
-			var value SessionCookie
-			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
-			if err != nil {
-				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
-				return
-			}
-			params.GranataSession = &value
-
-		}
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RemoveTeamMember(w, r, id, userId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateTeamMember operation middleware
-func (siw *ServerInterfaceWrapper) UpdateTeamMember(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id TeamId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "userId" -------------
-	var userId MemberId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdateTeamMemberParams
-
-	{
-		var cookie *http.Cookie
-
-		if cookie, err = r.Cookie("granata_session"); err == nil {
-			var value SessionCookie
-			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
-			if err != nil {
-				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
-				return
-			}
-			params.GranataSession = &value
-
-		}
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateTeamMember(w, r, id, userId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -4134,8 +3502,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/lineups/{id}/share", wrapper.UnshareLineup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lineups/{id}/share", wrapper.GetLineupShare)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/lineups/{id}/share", wrapper.ShareLineup)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/sets/{id}/team", wrapper.UnsetSetTeam)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/sets/{id}/team", wrapper.SetSetTeam)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/sets/{id}/share", wrapper.UnshareSet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sets/{id}/share", wrapper.GetSetShare)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/sets/{id}/share", wrapper.ShareSet)
@@ -4151,14 +3517,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/demos/{id}", wrapper.GetDemo)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/demos/{id}/parts", wrapper.AddDemoPart)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/demos/{id}/throws", wrapper.ListDemoThrows)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/teams", wrapper.ListTeams)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/teams", wrapper.CreateTeam)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/teams/{id}", wrapper.DeleteTeam)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/teams/{id}", wrapper.GetTeam)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/teams/{id}", wrapper.UpdateTeam)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/teams/{id}/members", wrapper.AddTeamMember)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/teams/{id}/members/{userId}", wrapper.RemoveTeamMember)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/teams/{id}/members/{userId}", wrapper.UpdateTeamMember)
 
 	return m
 }
@@ -6758,153 +6116,6 @@ func (response ShareSet404JSONResponse) VisitShareSetResponse(w http.ResponseWri
 	return err
 }
 
-type UnsetSetTeamRequestObject struct {
-	Id     SetId `json:"id"`
-	Params UnsetSetTeamParams
-}
-
-type UnsetSetTeamResponseObject interface {
-	VisitUnsetSetTeamResponse(w http.ResponseWriter) error
-}
-
-type UnsetSetTeam204Response struct {
-}
-
-func (response UnsetSetTeam204Response) VisitUnsetSetTeamResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type UnsetSetTeam400JSONResponse Error
-
-func (response UnsetSetTeam400JSONResponse) VisitUnsetSetTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UnsetSetTeam401JSONResponse Error
-
-func (response UnsetSetTeam401JSONResponse) VisitUnsetSetTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UnsetSetTeam403JSONResponse Error
-
-func (response UnsetSetTeam403JSONResponse) VisitUnsetSetTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UnsetSetTeam404JSONResponse Error
-
-func (response UnsetSetTeam404JSONResponse) VisitUnsetSetTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SetSetTeamRequestObject struct {
-	Id     SetId `json:"id"`
-	Params SetSetTeamParams
-	Body   *SetSetTeamJSONRequestBody
-}
-
-type SetSetTeamResponseObject interface {
-	VisitSetSetTeamResponse(w http.ResponseWriter) error
-}
-
-type SetSetTeam204Response struct {
-}
-
-func (response SetSetTeam204Response) VisitSetSetTeamResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type SetSetTeam400JSONResponse Error
-
-func (response SetSetTeam400JSONResponse) VisitSetSetTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SetSetTeam401JSONResponse Error
-
-func (response SetSetTeam401JSONResponse) VisitSetSetTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SetSetTeam403JSONResponse Error
-
-func (response SetSetTeam403JSONResponse) VisitSetSetTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SetSetTeam404JSONResponse Error
-
-func (response SetSetTeam404JSONResponse) VisitSetSetTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type GetSharedLineupRequestObject struct {
 	Token  ShareToken `json:"token"`
 	Params GetSharedLineupParams
@@ -7341,576 +6552,6 @@ func (response ListTags401JSONResponse) VisitListTagsResponse(w http.ResponseWri
 	return err
 }
 
-type ListTeamsRequestObject struct {
-	Params ListTeamsParams
-}
-
-type ListTeamsResponseObject interface {
-	VisitListTeamsResponse(w http.ResponseWriter) error
-}
-
-type ListTeams200JSONResponse []Team
-
-func (response ListTeams200JSONResponse) VisitListTeamsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListTeams401JSONResponse Error
-
-func (response ListTeams401JSONResponse) VisitListTeamsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateTeamRequestObject struct {
-	Params CreateTeamParams
-	Body   *CreateTeamJSONRequestBody
-}
-
-type CreateTeamResponseObject interface {
-	VisitCreateTeamResponse(w http.ResponseWriter) error
-}
-
-type CreateTeam201JSONResponse Team
-
-func (response CreateTeam201JSONResponse) VisitCreateTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateTeam400JSONResponse Error
-
-func (response CreateTeam400JSONResponse) VisitCreateTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateTeam401JSONResponse Error
-
-func (response CreateTeam401JSONResponse) VisitCreateTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteTeamRequestObject struct {
-	Id     TeamId `json:"id"`
-	Params DeleteTeamParams
-}
-
-type DeleteTeamResponseObject interface {
-	VisitDeleteTeamResponse(w http.ResponseWriter) error
-}
-
-type DeleteTeam204Response struct {
-}
-
-func (response DeleteTeam204Response) VisitDeleteTeamResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type DeleteTeam400JSONResponse Error
-
-func (response DeleteTeam400JSONResponse) VisitDeleteTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteTeam401JSONResponse Error
-
-func (response DeleteTeam401JSONResponse) VisitDeleteTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteTeam403JSONResponse Error
-
-func (response DeleteTeam403JSONResponse) VisitDeleteTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteTeam404JSONResponse Error
-
-func (response DeleteTeam404JSONResponse) VisitDeleteTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetTeamRequestObject struct {
-	Id     TeamId `json:"id"`
-	Params GetTeamParams
-}
-
-type GetTeamResponseObject interface {
-	VisitGetTeamResponse(w http.ResponseWriter) error
-}
-
-type GetTeam200JSONResponse TeamDetails
-
-func (response GetTeam200JSONResponse) VisitGetTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetTeam400JSONResponse Error
-
-func (response GetTeam400JSONResponse) VisitGetTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetTeam401JSONResponse Error
-
-func (response GetTeam401JSONResponse) VisitGetTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetTeam404JSONResponse Error
-
-func (response GetTeam404JSONResponse) VisitGetTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateTeamRequestObject struct {
-	Id     TeamId `json:"id"`
-	Params UpdateTeamParams
-	Body   *UpdateTeamJSONRequestBody
-}
-
-type UpdateTeamResponseObject interface {
-	VisitUpdateTeamResponse(w http.ResponseWriter) error
-}
-
-type UpdateTeam204Response struct {
-}
-
-func (response UpdateTeam204Response) VisitUpdateTeamResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type UpdateTeam400JSONResponse Error
-
-func (response UpdateTeam400JSONResponse) VisitUpdateTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateTeam401JSONResponse Error
-
-func (response UpdateTeam401JSONResponse) VisitUpdateTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateTeam403JSONResponse Error
-
-func (response UpdateTeam403JSONResponse) VisitUpdateTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateTeam404JSONResponse Error
-
-func (response UpdateTeam404JSONResponse) VisitUpdateTeamResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AddTeamMemberRequestObject struct {
-	Id     TeamId `json:"id"`
-	Params AddTeamMemberParams
-	Body   *AddTeamMemberJSONRequestBody
-}
-
-type AddTeamMemberResponseObject interface {
-	VisitAddTeamMemberResponse(w http.ResponseWriter) error
-}
-
-type AddTeamMember201JSONResponse TeamMember
-
-func (response AddTeamMember201JSONResponse) VisitAddTeamMemberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AddTeamMember400JSONResponse Error
-
-func (response AddTeamMember400JSONResponse) VisitAddTeamMemberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AddTeamMember401JSONResponse Error
-
-func (response AddTeamMember401JSONResponse) VisitAddTeamMemberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AddTeamMember403JSONResponse Error
-
-func (response AddTeamMember403JSONResponse) VisitAddTeamMemberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AddTeamMember404JSONResponse Error
-
-func (response AddTeamMember404JSONResponse) VisitAddTeamMemberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AddTeamMember409JSONResponse Error
-
-func (response AddTeamMember409JSONResponse) VisitAddTeamMemberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RemoveTeamMemberRequestObject struct {
-	Id     TeamId   `json:"id"`
-	UserId MemberId `json:"userId"`
-	Params RemoveTeamMemberParams
-}
-
-type RemoveTeamMemberResponseObject interface {
-	VisitRemoveTeamMemberResponse(w http.ResponseWriter) error
-}
-
-type RemoveTeamMember204Response struct {
-}
-
-func (response RemoveTeamMember204Response) VisitRemoveTeamMemberResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type RemoveTeamMember400JSONResponse Error
-
-func (response RemoveTeamMember400JSONResponse) VisitRemoveTeamMemberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RemoveTeamMember401JSONResponse Error
-
-func (response RemoveTeamMember401JSONResponse) VisitRemoveTeamMemberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RemoveTeamMember403JSONResponse Error
-
-func (response RemoveTeamMember403JSONResponse) VisitRemoveTeamMemberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RemoveTeamMember404JSONResponse Error
-
-func (response RemoveTeamMember404JSONResponse) VisitRemoveTeamMemberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RemoveTeamMember409JSONResponse Error
-
-func (response RemoveTeamMember409JSONResponse) VisitRemoveTeamMemberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateTeamMemberRequestObject struct {
-	Id     TeamId   `json:"id"`
-	UserId MemberId `json:"userId"`
-	Params UpdateTeamMemberParams
-	Body   *UpdateTeamMemberJSONRequestBody
-}
-
-type UpdateTeamMemberResponseObject interface {
-	VisitUpdateTeamMemberResponse(w http.ResponseWriter) error
-}
-
-type UpdateTeamMember204Response struct {
-}
-
-func (response UpdateTeamMember204Response) VisitUpdateTeamMemberResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type UpdateTeamMember400JSONResponse Error
-
-func (response UpdateTeamMember400JSONResponse) VisitUpdateTeamMemberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateTeamMember401JSONResponse Error
-
-func (response UpdateTeamMember401JSONResponse) VisitUpdateTeamMemberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateTeamMember403JSONResponse Error
-
-func (response UpdateTeamMember403JSONResponse) VisitUpdateTeamMemberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateTeamMember404JSONResponse Error
-
-func (response UpdateTeamMember404JSONResponse) VisitUpdateTeamMemberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateTeamMember409JSONResponse Error
-
-func (response UpdateTeamMember409JSONResponse) VisitUpdateTeamMemberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// Login Log in with username and password
@@ -7949,7 +6590,7 @@ type StrictServerInterface interface {
 	// CreateInvitation Create an invitation code
 	// (POST /invitations)
 	CreateInvitation(ctx context.Context, request CreateInvitationRequestObject) (CreateInvitationResponseObject, error)
-	// ListLineups Your lineups
+	// ListLineups The lineups of all users
 	// (GET /lineups)
 	ListLineups(ctx context.Context, request ListLineupsRequestObject) (ListLineupsResponseObject, error)
 	// CreateLineup Create a lineup
@@ -7961,7 +6602,7 @@ type StrictServerInterface interface {
 	// DeleteLineup Delete a lineup
 	// (DELETE /lineups/{id})
 	DeleteLineup(ctx context.Context, request DeleteLineupRequestObject) (DeleteLineupResponseObject, error)
-	// GetLineup One of your lineups
+	// GetLineup A lineup
 	// (GET /lineups/{id})
 	GetLineup(ctx context.Context, request GetLineupRequestObject) (GetLineupResponseObject, error)
 	// UpdateLineup Replace a lineup
@@ -8006,7 +6647,7 @@ type StrictServerInterface interface {
 	// ListDueLineups The lineups to review today
 	// (GET /reviews/due)
 	ListDueLineups(ctx context.Context, request ListDueLineupsRequestObject) (ListDueLineupsResponseObject, error)
-	// ListSets Your sets
+	// ListSets The sets of all users
 	// (GET /sets)
 	ListSets(ctx context.Context, request ListSetsRequestObject) (ListSetsResponseObject, error)
 	// CreateSet Create a set
@@ -8015,7 +6656,7 @@ type StrictServerInterface interface {
 	// DeleteSet Delete a set
 	// (DELETE /sets/{id})
 	DeleteSet(ctx context.Context, request DeleteSetRequestObject) (DeleteSetResponseObject, error)
-	// GetSet One of your sets with its lineups
+	// GetSet A set with its lineups
 	// (GET /sets/{id})
 	GetSet(ctx context.Context, request GetSetRequestObject) (GetSetResponseObject, error)
 	// UpdateSet Change the name and the description of a set
@@ -8039,12 +6680,6 @@ type StrictServerInterface interface {
 	// ShareSet Share a set by link
 	// (PUT /sets/{id}/share)
 	ShareSet(ctx context.Context, request ShareSetRequestObject) (ShareSetResponseObject, error)
-	// UnsetSetTeam Take a set back from its team
-	// (DELETE /sets/{id}/team)
-	UnsetSetTeam(ctx context.Context, request UnsetSetTeamRequestObject) (UnsetSetTeamResponseObject, error)
-	// SetSetTeam Share a set with a team
-	// (PUT /sets/{id}/team)
-	SetSetTeam(ctx context.Context, request SetSetTeamRequestObject) (SetSetTeamResponseObject, error)
 	// GetSharedLineup A lineup that somebody shared
 	// (GET /shared/lineups/{token})
 	GetSharedLineup(ctx context.Context, request GetSharedLineupRequestObject) (GetSharedLineupResponseObject, error)
@@ -8063,33 +6698,9 @@ type StrictServerInterface interface {
 	// GetSharedSetMedia The image file of a screenshot in a shared set
 	// (GET /shared/sets/{token}/media/{mediaId})
 	GetSharedSetMedia(ctx context.Context, request GetSharedSetMediaRequestObject) (GetSharedSetMediaResponseObject, error)
-	// ListTags The tags of your lineups
+	// ListTags The tags of the lineups
 	// (GET /tags)
 	ListTags(ctx context.Context, request ListTagsRequestObject) (ListTagsResponseObject, error)
-	// ListTeams Your teams
-	// (GET /teams)
-	ListTeams(ctx context.Context, request ListTeamsRequestObject) (ListTeamsResponseObject, error)
-	// CreateTeam Create a team
-	// (POST /teams)
-	CreateTeam(ctx context.Context, request CreateTeamRequestObject) (CreateTeamResponseObject, error)
-	// DeleteTeam Delete a team
-	// (DELETE /teams/{id})
-	DeleteTeam(ctx context.Context, request DeleteTeamRequestObject) (DeleteTeamResponseObject, error)
-	// GetTeam One of your teams with its members
-	// (GET /teams/{id})
-	GetTeam(ctx context.Context, request GetTeamRequestObject) (GetTeamResponseObject, error)
-	// UpdateTeam Rename a team
-	// (PUT /teams/{id})
-	UpdateTeam(ctx context.Context, request UpdateTeamRequestObject) (UpdateTeamResponseObject, error)
-	// AddTeamMember Add a user to a team
-	// (POST /teams/{id}/members)
-	AddTeamMember(ctx context.Context, request AddTeamMemberRequestObject) (AddTeamMemberResponseObject, error)
-	// RemoveTeamMember Remove a member or leave a team
-	// (DELETE /teams/{id}/members/{userId})
-	RemoveTeamMember(ctx context.Context, request RemoveTeamMemberRequestObject) (RemoveTeamMemberResponseObject, error)
-	// UpdateTeamMember Change the role of a member
-	// (PUT /teams/{id}/members/{userId})
-	UpdateTeamMember(ctx context.Context, request UpdateTeamMemberRequestObject) (UpdateTeamMemberResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -9329,67 +7940,6 @@ func (sh *strictHandler) ShareSet(w http.ResponseWriter, r *http.Request, id Set
 	}
 }
 
-// UnsetSetTeam operation middleware
-func (sh *strictHandler) UnsetSetTeam(w http.ResponseWriter, r *http.Request, id SetId, params UnsetSetTeamParams) {
-	var request UnsetSetTeamRequestObject
-
-	request.Id = id
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.UnsetSetTeam(ctx, request.(UnsetSetTeamRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UnsetSetTeam")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UnsetSetTeamResponseObject); ok {
-		if err := validResponse.VisitUnsetSetTeamResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// SetSetTeam operation middleware
-func (sh *strictHandler) SetSetTeam(w http.ResponseWriter, r *http.Request, id SetId, params SetSetTeamParams) {
-	var request SetSetTeamRequestObject
-
-	request.Id = id
-	request.Params = params
-
-	var body SetSetTeamJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.SetSetTeam(ctx, request.(SetSetTeamRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "SetSetTeam")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(SetSetTeamResponseObject); ok {
-		if err := validResponse.VisitSetSetTeamResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // GetSharedLineup operation middleware
 func (sh *strictHandler) GetSharedLineup(w http.ResponseWriter, r *http.Request, token ShareToken, params GetSharedLineupParams) {
 	var request GetSharedLineupRequestObject
@@ -9573,250 +8123,6 @@ func (sh *strictHandler) ListTags(w http.ResponseWriter, r *http.Request, params
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListTagsResponseObject); ok {
 		if err := validResponse.VisitListTagsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListTeams operation middleware
-func (sh *strictHandler) ListTeams(w http.ResponseWriter, r *http.Request, params ListTeamsParams) {
-	var request ListTeamsRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListTeams(ctx, request.(ListTeamsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListTeams")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListTeamsResponseObject); ok {
-		if err := validResponse.VisitListTeamsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// CreateTeam operation middleware
-func (sh *strictHandler) CreateTeam(w http.ResponseWriter, r *http.Request, params CreateTeamParams) {
-	var request CreateTeamRequestObject
-
-	request.Params = params
-
-	var body CreateTeamJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.CreateTeam(ctx, request.(CreateTeamRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateTeam")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateTeamResponseObject); ok {
-		if err := validResponse.VisitCreateTeamResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// DeleteTeam operation middleware
-func (sh *strictHandler) DeleteTeam(w http.ResponseWriter, r *http.Request, id TeamId, params DeleteTeamParams) {
-	var request DeleteTeamRequestObject
-
-	request.Id = id
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.DeleteTeam(ctx, request.(DeleteTeamRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DeleteTeam")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DeleteTeamResponseObject); ok {
-		if err := validResponse.VisitDeleteTeamResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// GetTeam operation middleware
-func (sh *strictHandler) GetTeam(w http.ResponseWriter, r *http.Request, id TeamId, params GetTeamParams) {
-	var request GetTeamRequestObject
-
-	request.Id = id
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.GetTeam(ctx, request.(GetTeamRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetTeam")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetTeamResponseObject); ok {
-		if err := validResponse.VisitGetTeamResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// UpdateTeam operation middleware
-func (sh *strictHandler) UpdateTeam(w http.ResponseWriter, r *http.Request, id TeamId, params UpdateTeamParams) {
-	var request UpdateTeamRequestObject
-
-	request.Id = id
-	request.Params = params
-
-	var body UpdateTeamJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.UpdateTeam(ctx, request.(UpdateTeamRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateTeam")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateTeamResponseObject); ok {
-		if err := validResponse.VisitUpdateTeamResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// AddTeamMember operation middleware
-func (sh *strictHandler) AddTeamMember(w http.ResponseWriter, r *http.Request, id TeamId, params AddTeamMemberParams) {
-	var request AddTeamMemberRequestObject
-
-	request.Id = id
-	request.Params = params
-
-	var body AddTeamMemberJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.AddTeamMember(ctx, request.(AddTeamMemberRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "AddTeamMember")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(AddTeamMemberResponseObject); ok {
-		if err := validResponse.VisitAddTeamMemberResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// RemoveTeamMember operation middleware
-func (sh *strictHandler) RemoveTeamMember(w http.ResponseWriter, r *http.Request, id TeamId, userId MemberId, params RemoveTeamMemberParams) {
-	var request RemoveTeamMemberRequestObject
-
-	request.Id = id
-	request.UserId = userId
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.RemoveTeamMember(ctx, request.(RemoveTeamMemberRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RemoveTeamMember")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RemoveTeamMemberResponseObject); ok {
-		if err := validResponse.VisitRemoveTeamMemberResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// UpdateTeamMember operation middleware
-func (sh *strictHandler) UpdateTeamMember(w http.ResponseWriter, r *http.Request, id TeamId, userId MemberId, params UpdateTeamMemberParams) {
-	var request UpdateTeamMemberRequestObject
-
-	request.Id = id
-	request.UserId = userId
-	request.Params = params
-
-	var body UpdateTeamMemberJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.UpdateTeamMember(ctx, request.(UpdateTeamMemberRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateTeamMember")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateTeamMemberResponseObject); ok {
-		if err := validResponse.VisitUpdateTeamMemberResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

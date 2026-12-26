@@ -54,7 +54,8 @@ func checkSetLineups(t *testing.T, svc *lineups.Service, set uuid.UUID, want ...
 func TestSetsAreCreatedChangedListedAndDeleted(t *testing.T) {
 	svc, set, ids := setFixture(t)
 	ctx := context.Background()
-	mustCreateSet(t, svc, bobby, "Bobby's")
+	his := mustCreateSet(t, svc, bobby, "Bobby's")
+	his.Owner, his.Editable = "bobby", false // as Alice sees it
 	newer := mustCreateSet(t, svc, alice, "  Retake ")
 	if newer.Name != "Retake" || newer.LineupCount != 0 || newer.CreatedAt.IsZero() {
 		t.Errorf("CreateSet() = %+v, want a trimmed name and no lineups", newer)
@@ -67,8 +68,8 @@ func TestSetsAreCreatedChangedListedAndDeleted(t *testing.T) {
 	}
 
 	list, err := svc.ListSets(ctx, alice)
-	if err != nil || len(list) != 2 || list[0] != newer || list[1] != changed {
-		t.Errorf("ListSets() = %+v, %v, want the own sets, the newest first", list, err)
+	if err != nil || !slices.Equal(list, []lineups.Set{newer, his, changed}) {
+		t.Errorf("ListSets() = %+v, %v, want the sets of everybody, the newest first", list, err)
 	}
 
 	if err := svc.DeleteSet(ctx, alice, set.ID); err != nil {
@@ -135,12 +136,11 @@ func TestAnOrderHasToNameEveryLineupOnce(t *testing.T) {
 	checkSetLineups(t, svc, set.ID, "A", "B", "C")
 }
 
-func TestOnlyTheOwnerCanUseASet(t *testing.T) {
+func TestOnlyTheOwnerCanChangeASet(t *testing.T) {
 	svc, set, ids := setFixture(t)
 	ctx := context.Background()
 
 	for name, op := range map[string]func(owner, set uuid.UUID) error{
-		"get": func(o, s uuid.UUID) error { _, _, err := svc.GetSet(ctx, o, s); return err },
 		"update": func(o, s uuid.UUID) error {
 			_, err := svc.UpdateSet(ctx, o, s, lineups.SetInput{Name: "X"})
 			return err
@@ -150,8 +150,8 @@ func TestOnlyTheOwnerCanUseASet(t *testing.T) {
 		"remove": func(o, s uuid.UUID) error { return svc.RemoveFromSet(ctx, o, s, ids[0]) },
 		"sort":   func(o, s uuid.UUID) error { return svc.SortSet(ctx, o, s, ids) },
 	} {
-		if err := op(bobby, set.ID); !errors.Is(err, lineups.ErrNotFound) {
-			t.Errorf("%s by somebody else = %v, want ErrNotFound", name, err)
+		if err := op(bobby, set.ID); !errors.Is(err, lineups.ErrForbidden) {
+			t.Errorf("%s by somebody else = %v, want ErrForbidden", name, err)
 		}
 		if err := op(alice, uuid.New()); !errors.Is(err, lineups.ErrNotFound) {
 			t.Errorf("%s of an unknown set = %v, want ErrNotFound", name, err)
@@ -159,11 +159,11 @@ func TestOnlyTheOwnerCanUseASet(t *testing.T) {
 	}
 	checkSetLineups(t, svc, set.ID, "A", "B", "C")
 
-	foreign := mustCreate(t, svc, bobby, valid())
-	for _, lineup := range []uuid.UUID{foreign.ID, uuid.New()} {
-		if err := svc.AddToSet(ctx, alice, set.ID, lineup); !errors.Is(err, lineups.ErrNotFound) {
-			t.Errorf("adding a lineup that is not the owner's = %v, want ErrNotFound", err)
-		}
+	if got, _, err := svc.GetSet(ctx, bobby, set.ID); err != nil || got.Owner != "alice" || got.Editable {
+		t.Errorf("GetSet() by somebody else = %+v, %v, want to read it", got, err)
+	}
+	if err := svc.AddToSet(ctx, alice, set.ID, uuid.New()); !errors.Is(err, lineups.ErrNotFound) {
+		t.Errorf("adding an unknown lineup = %v, want ErrNotFound", err)
 	}
 }
 

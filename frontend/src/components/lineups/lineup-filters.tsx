@@ -106,6 +106,12 @@ export function LineupFilters({
             </NativeSelectOption>
           ))}
         </NativeSelect>
+        <FilterButton
+          pressed={current.mine}
+          onClick={() => apply({ ...current, mine: !current.mine })}
+        >
+          Only mine
+        </FilterButton>
         <form
           role="search"
           className="flex min-w-0 grow gap-2 sm:max-w-xs"

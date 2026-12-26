@@ -11,7 +11,9 @@ async function learn(page: Page, ...titles: string[]) {
   for (const title of titles) {
     await createLineup(page, { title });
   }
-  const { items } = await (await page.request.get("/api/lineups")).json();
+  const { items } = await (
+    await page.request.get("/api/lineups?mine=true")
+  ).json();
   for (const { id } of items) {
     const response = await page.request.patch(`/api/lineups/${id}/progress`, {
       data: { status: "learning" },

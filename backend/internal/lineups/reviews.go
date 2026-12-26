@@ -17,15 +17,14 @@ import (
 // knownInterval is the pause in days from which a lineup counts as known.
 const knownInterval = 21
 
-// Review stores how well the user remembered a lineup that they can read and
-// plans the next review.
+// Review stores how well the user remembered a lineup and plans the next review.
 func (s *Service) Review(ctx context.Context, user, lineup uuid.UUID, grade srs.Grade) (Progress, error) {
 	if !grade.Valid() {
 		return Progress{}, invalid("unknown grade %q", grade)
 	}
 	return inTx(ctx, s, func(q *dbgen.Queries) (Progress, error) {
 		// Two reviews at the same time must not start from the same state.
-		if _, err := q.LockLineupToReview(ctx, dbgen.LockLineupToReviewParams{LineupID: lineup, UserID: user}); err != nil {
+		if _, err := q.LockLineupToReview(ctx, lineup); err != nil {
 			return Progress{}, notFoundOr("lock lineup", err)
 		}
 		stored, err := q.GetSchedule(ctx, dbgen.GetScheduleParams{UserID: user, LineupID: lineup})

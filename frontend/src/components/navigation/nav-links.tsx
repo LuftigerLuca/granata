@@ -12,7 +12,6 @@ const AREAS = [
   { name: "Progress", href: "/progress", paths: ["/progress"] },
   { name: "Maps", href: "/maps", paths: ["/maps", "/lineups"] },
   { name: "Sets", href: "/sets", paths: ["/sets"] },
-  { name: "Teams", href: "/teams", paths: ["/teams"] },
   { name: "Demos", href: "/demos", paths: ["/demos"] },
 ];
 

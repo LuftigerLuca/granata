@@ -14,7 +14,9 @@ test("the overview counts the lineups and follows a review", async ({
   await register(page, uniqueUsername(), createInvitationCode());
   await createLineup(page, { title: "Window smoke" });
   await createLineup(page, { title: "Ramp flash", grenadeType: "flash" });
-  const { items } = await (await page.request.get("/api/lineups")).json();
+  const { items } = await (
+    await page.request.get("/api/lineups?mine=true")
+  ).json();
   const smoke = items.find(
     (lineup: { title: string }) => lineup.title === "Window smoke",
   );

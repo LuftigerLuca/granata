@@ -23,14 +23,14 @@ interface SetLineupsProps {
   setId: string;
   /** The lineups of the set in order. */
   lineups: Lineup[];
-  /** All lineups of the visitor, to add from. */
+  /** The lineups of all users, to add from. */
   library: Lineup[];
   maps: { slug: string; name: string }[];
   /** Whether the visitor can change the set. */
   editable: boolean;
 }
 
-/** The lineups of a set, which those who can edit it sort, take out and add. Changes take effect right away. */
+/** The lineups of a set, which its owner sorts, takes out and adds. Changes take effect right away. */
 export function SetLineups({
   setId,
   lineups,
@@ -193,7 +193,9 @@ export function SetLineups({
                       <NativeSelectOptGroup key={map.slug} label={map.name}>
                         {onMap.map((lineup) => (
                           <NativeSelectOption key={lineup.id} value={lineup.id}>
-                            {lineup.title}
+                            {lineup.owner
+                              ? `${lineup.title} (by ${lineup.owner})`
+                              : lineup.title}
                           </NativeSelectOption>
                         ))}
                       </NativeSelectOptGroup>
@@ -213,8 +215,8 @@ export function SetLineups({
             {!full && available.length === 0 && (
               <FieldDescription>
                 {library.length === 0
-                  ? "You have no lineups yet. Create them on the page of a map."
-                  : "All of your lineups are in this set."}
+                  ? "There are no lineups yet. Create them on the page of a map."
+                  : "All lineups are in this set."}
               </FieldDescription>
             )}
           </Field>

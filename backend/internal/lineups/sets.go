@@ -27,25 +27,16 @@ type SetInput struct {
 	Description string
 }
 
-// ErrForbidden means that the user can see the set, but not change it like this.
+// ErrForbidden means that the set belongs to somebody else, so the user cannot change it.
 var ErrForbidden = errors.New("you are not allowed to change this set")
 
-// SetTeam is the team that a set is shared with.
-type SetTeam struct {
-	ID   uuid.UUID
-	Name string
-}
-
-// Set is a named collection of lineups. They belong to its owner or, in a set of a team,
-// to any of the members.
+// Set is a named collection of lineups, which can belong to other users than the set.
 type Set struct {
 	ID uuid.UUID
 	SetInput
 	LineupCount int
 	// Owner is the name of the owner, empty when it is the one who reads the set.
 	Owner string
-	// Team is empty for a private set.
-	Team SetTeam
 	// Editable says whether the reader can change the set and its lineups.
 	Editable bool
 	// CopiedFrom is the name of the user whose shared set this is a copy of, or empty.
@@ -54,7 +45,7 @@ type Set struct {
 	UpdatedAt  time.Time
 }
 
-// CreateSet stores a new, empty and private set of the owner.
+// CreateSet stores a new, empty set of the owner.
 func (s *Service) CreateSet(ctx context.Context, owner uuid.UUID, in SetInput) (Set, error) {
 	in, err := in.normalized()
 	if err != nil {
@@ -69,27 +60,27 @@ func (s *Service) CreateSet(ctx context.Context, owner uuid.UUID, in SetInput) (
 	})
 }
 
-// UpdateSet changes the name and the description of a set that the user can edit.
-func (s *Service) UpdateSet(ctx context.Context, user, id uuid.UUID, in SetInput) (Set, error) {
+// UpdateSet changes the name and the description of a set of the owner.
+func (s *Service) UpdateSet(ctx context.Context, owner, id uuid.UUID, in SetInput) (Set, error) {
 	in, err := in.normalized()
 	if err != nil {
 		return Set{}, err
 	}
 	return inTx(ctx, s, func(q *dbgen.Queries) (Set, error) {
-		if err := lockSet(ctx, q, user, id, false); err != nil {
+		if err := lockSet(ctx, q, owner, id); err != nil {
 			return Set{}, err
 		}
 		if err := q.UpdateSet(ctx, dbgen.UpdateSetParams{ID: id, Name: in.Name, Description: in.Description}); err != nil {
 			return Set{}, fmt.Errorf("update set: %w", err)
 		}
-		return getSet(ctx, q, user, id)
+		return getSet(ctx, q, owner, id)
 	})
 }
 
 // DeleteSet removes a set of the owner. Its lineups stay.
 func (s *Service) DeleteSet(ctx context.Context, owner, id uuid.UUID) error {
 	_, err := inTx(ctx, s, func(q *dbgen.Queries) (struct{}, error) {
-		if err := lockSet(ctx, q, owner, id, true); err != nil {
+		if err := lockSet(ctx, q, owner, id); err != nil {
 			return struct{}{}, err
 		}
 		if err := q.DeleteSet(ctx, id); err != nil {
@@ -100,36 +91,9 @@ func (s *Service) DeleteSet(ctx context.Context, owner, id uuid.UUID) error {
 	return err
 }
 
-// ShareSetWithTeam gives a set of the owner to one of their teams, or makes it private
-// without one. When the team changes, the lineups of other members leave the set.
-func (s *Service) ShareSetWithTeam(ctx context.Context, owner, id uuid.UUID, team uuid.NullUUID) error {
-	_, err := inTx(ctx, s, func(q *dbgen.Queries) (struct{}, error) {
-		if err := lockSet(ctx, q, owner, id, true); err != nil {
-			return struct{}{}, err
-		}
-		if team.Valid {
-			role, err := q.LockTeamToShare(ctx, dbgen.LockTeamToShareParams{TeamID: team.UUID, UserID: owner})
-			if err != nil {
-				return struct{}{}, notFoundOr("lock team", err)
-			}
-			if role == dbgen.TeamRoleViewer {
-				return struct{}{}, ErrForbidden
-			}
-		}
-		if err := q.DropLineupsOfOthers(ctx, dbgen.DropLineupsOfOthersParams{SetID: id, TeamID: team}); err != nil {
-			return struct{}{}, fmt.Errorf("remove lineups of others: %w", err)
-		}
-		if err := q.SetTeamOfSet(ctx, dbgen.SetTeamOfSetParams{SetID: id, TeamID: team}); err != nil {
-			return struct{}{}, fmt.Errorf("set team: %w", err)
-		}
-		return struct{}{}, nil
-	})
-	return err
-}
-
-// ListSets returns the sets of the viewer and of their teams, the newest first.
+// ListSets returns the sets of all users as the viewer sees them, the newest first.
 func (s *Service) ListSets(ctx context.Context, viewer uuid.UUID) ([]Set, error) {
-	rows, err := s.q.ListSets(ctx, viewer)
+	rows, err := s.q.ListSets(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list sets: %w", err)
 	}
@@ -140,7 +104,7 @@ func (s *Service) ListSets(ctx context.Context, viewer uuid.UUID) ([]Set, error)
 	return sets, nil
 }
 
-// GetSet returns a set of the viewer or of one of their teams and its lineups in order.
+// GetSet returns a set and its lineups in order as the viewer sees them.
 func (s *Service) GetSet(ctx context.Context, viewer, id uuid.UUID) (Set, []Lineup, error) {
 	set, err := getSet(ctx, s.q, viewer, id)
 	if err != nil {
@@ -162,15 +126,15 @@ func (s *Service) GetSet(ctx context.Context, viewer, id uuid.UUID) (Set, []Line
 }
 
 func getSet(ctx context.Context, q *dbgen.Queries, viewer, id uuid.UUID) (Set, error) {
-	row, err := q.GetSet(ctx, dbgen.GetSetParams{ID: id, ViewerID: viewer})
+	row, err := q.GetSet(ctx, id)
 	if err != nil {
 		return Set{}, notFoundOr("get set", err)
 	}
 	return toSet(viewer, row), nil
 }
 
-// AddToSet puts a lineup of the user at the end of a set that they can edit. A lineup that is already
-// in the set stays where it is.
+// AddToSet puts any lineup at the end of a set of the user. A lineup that is already in the
+// set stays where it is.
 func (s *Service) AddToSet(ctx context.Context, user, set, lineup uuid.UUID) error {
 	return s.changeSet(ctx, user, set, func(q *dbgen.Queries, current []uuid.UUID) error {
 		if slices.Contains(current, lineup) {
@@ -179,14 +143,14 @@ func (s *Service) AddToSet(ctx context.Context, user, set, lineup uuid.UUID) err
 		if len(current) >= MaxSetLineups {
 			return ErrSetFull
 		}
-		if _, err := q.AddSetLineup(ctx, dbgen.AddSetLineupParams{SetID: set, LineupID: lineup, OwnerID: user}); err != nil {
+		if _, err := q.AddSetLineup(ctx, dbgen.AddSetLineupParams{SetID: set, LineupID: lineup}); err != nil {
 			return notFoundOr("add lineup to set", err)
 		}
 		return nil
 	})
 }
 
-// RemoveFromSet takes a lineup out of a set that the user can edit. The lineup itself stays.
+// RemoveFromSet takes a lineup out of a set of the user. The lineup itself stays.
 func (s *Service) RemoveFromSet(ctx context.Context, user, set, lineup uuid.UUID) error {
 	return s.changeSet(ctx, user, set, func(q *dbgen.Queries, _ []uuid.UUID) error {
 		removed, err := q.RemoveSetLineup(ctx, dbgen.RemoveSetLineupParams{SetID: set, LineupID: lineup})
@@ -218,7 +182,7 @@ func (s *Service) SortSet(ctx context.Context, user, set uuid.UUID, order []uuid
 // can add or sort lineups.
 func (s *Service) changeSet(ctx context.Context, user, set uuid.UUID, change func(q *dbgen.Queries, current []uuid.UUID) error) error {
 	_, err := inTx(ctx, s, func(q *dbgen.Queries) (struct{}, error) {
-		if err := lockSet(ctx, q, user, set, false); err != nil {
+		if err := lockSet(ctx, q, user, set); err != nil {
 			return struct{}{}, err
 		}
 		current, err := q.ListSetLineupIDs(ctx, set)
@@ -230,26 +194,17 @@ func (s *Service) changeSet(ctx context.Context, user, set uuid.UUID, change fun
 	return err
 }
 
-// lockSet makes sure that the user can edit the set, or owns it, and that nobody changes
-// it or the members of its team until the end of the transaction.
-func lockSet(ctx context.Context, q *dbgen.Queries, user, set uuid.UUID, asOwner bool) error {
-	// In its own statement, so that the next one sees the members as they are then.
-	if err := q.LockTeamOfSet(ctx, set); err != nil {
-		return fmt.Errorf("lock team of set: %w", err)
-	}
-	row, err := q.LockSet(ctx, dbgen.LockSetParams{ID: set, UserID: user})
+// lockSet makes sure that the user owns the set and that nobody else changes it until the
+// end of the transaction.
+func lockSet(ctx context.Context, q *dbgen.Queries, user, set uuid.UUID) error {
+	owner, err := q.LockSet(ctx, set)
 	if err != nil {
 		return notFoundOr("lock set", err)
 	}
-	if row.OwnerID != user && (asOwner || !canEdit(row.Role)) {
+	if owner != user {
 		return ErrForbidden
 	}
 	return nil
-}
-
-// canEdit reports whether a member with this role can change the sets of the team.
-func canEdit(role dbgen.NullTeamRole) bool {
-	return role.TeamRole == dbgen.TeamRoleOwner || role.TeamRole == dbgen.TeamRoleEditor
 }
 
 // sameIDs reports whether a and b have the same ids in any order.
@@ -273,8 +228,7 @@ func toSet(viewer uuid.UUID, row dbgen.GetSetRow) Set {
 		ID:          row.ID,
 		SetInput:    SetInput{Name: row.Name, Description: row.Description},
 		LineupCount: int(row.LineupCount),
-		Team:        SetTeam{ID: row.TeamID.UUID, Name: row.TeamName.String},
-		Editable:    row.OwnerID == viewer || canEdit(row.TeamRole),
+		Editable:    row.OwnerID == viewer,
 		CopiedFrom:  row.CopiedFromOwner.String,
 		CreatedAt:   row.CreatedAt.Time,
 		UpdatedAt:   row.UpdatedAt.Time,

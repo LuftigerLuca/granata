@@ -10,7 +10,7 @@ import {
 import { getLineups, getTags } from "@/lib/lineups/queries";
 import { getMap, getMaps } from "@/lib/maps";
 
-/** The choice of maps and one map with the visitor's lineups, filtered by the query of the URL. Reads the session, so it needs a Suspense boundary. */
+/** The choice of maps and one map with its lineups, filtered by the query of the URL. Reads the session, so it needs a Suspense boundary. */
 export async function MapPageContent({
   params,
   searchParams,

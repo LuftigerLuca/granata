@@ -16,6 +16,7 @@ const filters: Filters = {
   side: "t",
   tags: ["mid"],
   q: "pipe",
+  mine: true,
 };
 const ui = (current: Filters, count = 2) => (
   <LineupFilters
@@ -65,6 +66,19 @@ describe("LineupFilters", () => {
     await userEvent.selectOptions(side, "CT");
     expectUrl("/maps/nuke?side=ct");
     await userEvent.selectOptions(side, "Both sides");
+    expectUrl("/maps/nuke");
+  });
+
+  it("shows only the own lineups and all again", async () => {
+    const { rerender } = render(ui(NO_FILTERS));
+    expect(button("Only mine")).toHaveAttribute("aria-pressed", "false");
+
+    await userEvent.click(button("Only mine"));
+    expectUrl("/maps/nuke?mine=1");
+
+    rerender(ui({ ...NO_FILTERS, mine: true }));
+    expect(button("Only mine")).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(button("Only mine"));
     expectUrl("/maps/nuke");
   });
 

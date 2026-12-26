@@ -24,7 +24,10 @@ var (
 )
 
 // everything is the filter that matches all lineups.
-var everything = lineups.Filter{Limit: 200}
+var (
+	everything = lineups.Filter{Limit: 200}
+	mine       = lineups.Filter{Limit: 200, Mine: true}
+)
 
 // fixture is a seeded database with two users.
 func fixture(t *testing.T) (*lineups.Service, *pgxpool.Pool) {
@@ -187,13 +190,13 @@ func TestGet(t *testing.T) {
 	}
 }
 
-func TestAnotherUsersLineupDoesNotExist(t *testing.T) {
+func TestAnotherUsersLineupCanOnlyBeRead(t *testing.T) {
 	svc, _ := fixture(t)
 	ctx := context.Background()
 	created := mustCreate(t, svc, alice, valid())
 
-	if _, err := svc.Get(ctx, bobby, created.ID); !errors.Is(err, lineups.ErrNotFound) {
-		t.Errorf("Get() = %v, want ErrNotFound", err)
+	if got, err := svc.Get(ctx, bobby, created.ID); err != nil || got.Owner != "alice" || got.Title != created.Title {
+		t.Errorf("Get() = %+v, %v, want the lineup of alice", got, err)
 	}
 	if _, err := svc.Update(ctx, bobby, created.ID, valid()); !errors.Is(err, lineups.ErrNotFound) {
 		t.Errorf("Update() = %v, want ErrNotFound", err)
@@ -244,7 +247,11 @@ func TestList(t *testing.T) {
 	mustCreate(t, svc, alice, second)
 	mustCreate(t, svc, bobby, valid())
 
-	page, err := svc.List(ctx, alice, everything)
+	all, err := svc.List(ctx, alice, everything)
+	if err != nil || len(all.Lineups) != 3 || all.Lineups[0].Owner != "bobby" || all.Lineups[1].Owner != "" {
+		t.Errorf("List() = %+v, %v, want the lineups of everybody with the names of the others", all.Lineups, err)
+	}
+	page, err := svc.List(ctx, alice, mine)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +314,7 @@ func TestListFilters(t *testing.T) {
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			tt.filter.Limit = 200
+			tt.filter.Limit, tt.filter.Mine = 200, true
 			page, err := svc.List(context.Background(), alice, tt.filter)
 			if err != nil {
 				t.Fatal(err)
@@ -333,6 +340,7 @@ func TestListPages(t *testing.T) {
 		"of the filtered ones": {lineups.Filter{Limit: 1, Offset: 1, Map: "mirage"}, []string{"Short"}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
+			tt.filter.Mine = true
 			page, err := svc.List(context.Background(), alice, tt.filter)
 			if err != nil {
 				t.Fatal(err)
@@ -373,12 +381,12 @@ func TestTags(t *testing.T) {
 	svc := filterFixture(t)
 
 	for mapSlug, want := range map[string][]string{
-		"":         {"exec", "mid", "outside"},
-		"mirage":   {"exec", "mid"},
+		"":         {"exec", "mid", "outside", "secret"},
+		"mirage":   {"exec", "mid", "secret"},
 		"atlantis": {},
 		"\xff":     {},
 	} {
-		got, err := svc.Tags(context.Background(), alice, mapSlug)
+		got, err := svc.Tags(context.Background(), mapSlug)
 		if err != nil || !slices.Equal(got, want) {
 			t.Errorf("Tags(%q) = %v, %v, want %v", mapSlug, got, err, want)
 		}
@@ -574,7 +582,7 @@ func TestADatabaseFailureIsReported(t *testing.T) {
 	sweep("update", func(s *lineups.Service) error { _, err := s.Update(ctx, alice, existing.ID, in); return err })
 	sweep("get", func(s *lineups.Service) error { _, err := s.Get(ctx, alice, existing.ID); return err })
 	sweep("list", func(s *lineups.Service) error { _, err := s.List(ctx, alice, everything); return err })
-	sweep("tags", func(s *lineups.Service) error { _, err := s.Tags(ctx, alice, ""); return err })
+	sweep("tags", func(s *lineups.Service) error { _, err := s.Tags(ctx, ""); return err })
 	sweep("add media", func(s *lineups.Service) error { _, err := s.AddMedia(ctx, alice, existing.ID, picture); return err })
 	media, err := seed.AddMedia(ctx, alice, existing.ID, picture)
 	if err != nil {
@@ -582,7 +590,7 @@ func TestADatabaseFailureIsReported(t *testing.T) {
 	}
 	sweep("read media", func(s *lineups.Service) error {
 		// The services of the sweep start without files, so finding the row is the end.
-		_, err := s.ReadMedia(ctx, alice, existing.ID, media.ID)
+		_, err := s.ReadMedia(ctx, existing.ID, media.ID)
 		if errors.Is(err, errNoFile) {
 			return nil
 		}

@@ -4,11 +4,23 @@ import { NO_FILTERS, parseFilters, toQuery } from "./filters";
 describe("parseFilters", () => {
   it("reads single and repeated values", () => {
     expect(
-      parseFilters({ type: "flash", side: "ct", tag: "Mid ", q: " pipe " }),
-    ).toEqual({ types: ["flash"], side: "ct", tags: ["mid"], q: "pipe" });
+      parseFilters({
+        type: "flash",
+        side: "ct",
+        tag: "Mid ",
+        q: " pipe ",
+        mine: "1",
+      }),
+    ).toEqual({
+      types: ["flash"],
+      side: "ct",
+      tags: ["mid"],
+      q: "pipe",
+      mine: true,
+    });
     expect(
       parseFilters({ type: ["he", "smoke"], tag: ["b", "a", "b"] }),
-    ).toEqual({ types: ["smoke", "he"], tags: ["b", "a"], q: "" });
+    ).toEqual({ types: ["smoke", "he"], tags: ["b", "a"], q: "", mine: false });
   });
 
   it("has no filters without a query", () => {
@@ -22,6 +34,7 @@ describe("parseFilters", () => {
         side: ["t", "ct"],
         tag: ["-", ""],
         q: "\0",
+        mine: "yes",
       }),
     ).toEqual(NO_FILTERS);
     const { tags, q } = parseFilters({
@@ -44,8 +57,11 @@ describe("toQuery", () => {
       side: "t",
       tags: ["a site", "b"],
       q: "x&y",
+      mine: true,
     });
 
-    expect(query).toBe("?type=smoke&type=he&side=t&tag=a+site&tag=b&q=x%26y");
+    expect(query).toBe(
+      "?type=smoke&type=he&side=t&tag=a+site&tag=b&q=x%26y&mine=1",
+    );
   });
 });

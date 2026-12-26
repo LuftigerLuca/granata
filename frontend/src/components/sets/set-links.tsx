@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { LineupSet } from "@/lib/sets/schema";
 
-/** Sets as links, with their size, team and owner. */
+/** Sets as links, with their size and owner. */
 export function SetLinks({ sets }: { sets: LineupSet[] }) {
   return (
     <ul className="grid gap-2">
@@ -17,7 +17,6 @@ export function SetLinks({ sets }: { sets: LineupSet[] }) {
                 set.lineupCount === 1
                   ? "1 lineup"
                   : `${set.lineupCount} lineups`,
-                set.team?.name,
                 set.owner && `by ${set.owner}`,
               ]
                 .filter(Boolean)

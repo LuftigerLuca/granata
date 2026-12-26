@@ -205,11 +205,22 @@ describe("LineupMap", () => {
     expect(screen.getByText(/match the filters/)).toBeInTheDocument();
   });
 
+  it("names the owner of a lineup of somebody else", async () => {
+    render(<LineupMap map={map} lineups={[{ ...window, owner: "bobby" }]} />);
+    expect(screen.getByText("by bobby")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /Smoke/ }));
+
+    expect(screen.getByRole("region", { name: "Preview" })).toHaveTextContent(
+      "· by bobby",
+    );
+  });
+
   it("shows the progress of the listed lineups", () => {
     render(<LineupMap map={map} lineups={[window, short]} />);
 
     const items = within(
-      screen.getByRole("region", { name: "Your lineups" }),
+      screen.getByRole("region", { name: "Lineups" }),
     ).getAllByRole("listitem");
     expect(items[0]).toHaveTextContent("progress of Window");
     expect(items[1]).toHaveTextContent("progress of Short");

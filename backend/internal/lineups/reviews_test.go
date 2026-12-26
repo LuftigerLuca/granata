@@ -141,10 +141,8 @@ func TestReviewFailures(t *testing.T) {
 	if _, err := svc.Review(ctx, alice, id, "perfect"); !errors.Is(err, lineups.ErrInvalidInput) {
 		t.Errorf("an unknown grade = %v, want ErrInvalidInput", err)
 	}
-	for name, target := range map[string][2]uuid.UUID{"somebody else": {bobby, id}, "an unknown lineup": {alice, uuid.New()}} {
-		if _, err := svc.Review(ctx, target[0], target[1], srs.Good); !errors.Is(err, lineups.ErrNotFound) {
-			t.Errorf("%s: Review() = %v, want ErrNotFound", name, err)
-		}
+	if _, err := svc.Review(ctx, alice, uuid.New(), srs.Good); !errors.Is(err, lineups.ErrNotFound) {
+		t.Errorf("an unknown lineup: Review() = %v, want ErrNotFound", err)
 	}
 	for _, limit := range []int{0, 201} {
 		if _, err := svc.Due(ctx, alice, limit); !errors.Is(err, lineups.ErrInvalidInput) {

@@ -23,7 +23,6 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
 	"github.com/LuftigerLuca/granata/backend/internal/srs"
-	"github.com/LuftigerLuca/granata/backend/internal/teams"
 )
 
 const (
@@ -60,15 +59,14 @@ type Lineups interface {
 	Create(ctx context.Context, owner uuid.UUID, in lineups.Input) (lineups.Lineup, error)
 	CreateAll(ctx context.Context, owner uuid.UUID, inputs []lineups.Input) ([]lineups.Lineup, error)
 	Update(ctx context.Context, owner, id uuid.UUID, in lineups.Input) (lineups.Lineup, error)
-	Get(ctx context.Context, owner, id uuid.UUID) (lineups.Lineup, error)
-	List(ctx context.Context, owner uuid.UUID, filter lineups.Filter) (lineups.Page, error)
-	Tags(ctx context.Context, owner uuid.UUID, mapSlug string) ([]string, error)
+	Get(ctx context.Context, viewer, id uuid.UUID) (lineups.Lineup, error)
+	List(ctx context.Context, viewer uuid.UUID, filter lineups.Filter) (lineups.Page, error)
+	Tags(ctx context.Context, mapSlug string) ([]string, error)
 	CreateSet(ctx context.Context, owner uuid.UUID, in lineups.SetInput) (lineups.Set, error)
 	UpdateSet(ctx context.Context, owner, id uuid.UUID, in lineups.SetInput) (lineups.Set, error)
 	DeleteSet(ctx context.Context, owner, id uuid.UUID) error
-	ShareSetWithTeam(ctx context.Context, owner, id uuid.UUID, team uuid.NullUUID) error
-	ListSets(ctx context.Context, owner uuid.UUID) ([]lineups.Set, error)
-	GetSet(ctx context.Context, owner, id uuid.UUID) (lineups.Set, []lineups.Lineup, error)
+	ListSets(ctx context.Context, viewer uuid.UUID) ([]lineups.Set, error)
+	GetSet(ctx context.Context, viewer, id uuid.UUID) (lineups.Set, []lineups.Lineup, error)
 	AddToSet(ctx context.Context, owner, set, lineup uuid.UUID) error
 	RemoveFromSet(ctx context.Context, owner, set, lineup uuid.UUID) error
 	SortSet(ctx context.Context, owner, set uuid.UUID, order []uuid.UUID) error
@@ -90,7 +88,7 @@ type Lineups interface {
 	SharedSetMedia(ctx context.Context, token string, media uuid.UUID) ([]byte, error)
 	Delete(ctx context.Context, owner, id uuid.UUID) error
 	AddMedia(ctx context.Context, owner, lineup uuid.UUID, data []byte) (lineups.Media, error)
-	ReadMedia(ctx context.Context, owner, lineup, media uuid.UUID) ([]byte, error)
+	ReadMedia(ctx context.Context, lineup, media uuid.UUID) ([]byte, error)
 	DeleteMedia(ctx context.Context, owner, lineup, media uuid.UUID) error
 }
 
@@ -104,18 +102,6 @@ type Demos interface {
 	Delete(ctx context.Context, owner, id uuid.UUID) error
 }
 
-// Teams is what the handlers need from the team service.
-type Teams interface {
-	Create(ctx context.Context, user uuid.UUID, name string) (teams.Team, error)
-	List(ctx context.Context, user uuid.UUID) ([]teams.Team, error)
-	Get(ctx context.Context, user, id uuid.UUID) (teams.Team, []teams.Member, error)
-	Rename(ctx context.Context, user, id uuid.UUID, name string) error
-	Delete(ctx context.Context, user, id uuid.UUID) error
-	AddMember(ctx context.Context, user, id uuid.UUID, username string, role dbgen.TeamRole) (teams.Member, error)
-	SetRole(ctx context.Context, user, id, member uuid.UUID, role dbgen.TeamRole) error
-	RemoveMember(ctx context.Context, user, id, member uuid.UUID) error
-}
-
 // Options configures the handler.
 type Options struct {
 	// CookieSecure marks the session cookie as Secure.
@@ -127,8 +113,8 @@ type Options struct {
 
 // New returns the HTTP handler of the backend. The routes and the shape of
 // every response are defined by api/openapi.yaml.
-func New(db Pinger, authSvc Auth, mapsSvc Maps, lineupsSvc Lineups, demosSvc Demos, teamsSvc Teams, opts Options) http.Handler {
-	handler := newHandler(service{db: db, auth: authSvc, maps: mapsSvc, lineups: lineupsSvc, demos: demosSvc, teams: teamsSvc, cookieSecure: opts.CookieSecure})
+func New(db Pinger, authSvc Auth, mapsSvc Maps, lineupsSvc Lineups, demosSvc Demos, opts Options) http.Handler {
+	handler := newHandler(service{db: db, auth: authSvc, maps: mapsSvc, lineups: lineupsSvc, demos: demosSvc, cookieSecure: opts.CookieSecure})
 	return withClient(handler, opts.TrustedProxies)
 }
 
@@ -152,7 +138,6 @@ type service struct {
 	maps         Maps
 	lineups      Lineups
 	demos        Demos
-	teams        Teams
 	cookieSecure bool
 }
 
@@ -303,14 +288,14 @@ func (s service) ListLineups(ctx context.Context, request api.ListLineupsRequest
 }
 
 func (s service) ListTags(ctx context.Context, request api.ListTagsRequestObject) (api.ListTagsResponseObject, error) {
-	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	_, err := s.authenticate(ctx, request.Params.GranataSession)
 	switch {
 	case errors.Is(err, auth.ErrUnauthenticated):
 		return api.ListTags401JSONResponse(unauthenticated()), nil
 	case err != nil:
 		return nil, err
 	}
-	tags, err := s.lineups.Tags(ctx, user.ID, valueOr(request.Params.Map, ""))
+	tags, err := s.lineups.Tags(ctx, valueOr(request.Params.Map, ""))
 	if err != nil {
 		return nil, err
 	}
@@ -323,6 +308,7 @@ func toLineupFilter(p api.ListLineupsParams) lineups.Filter {
 		Side:   dbgen.TeamSide(valueOr(p.Side, "")),
 		Tags:   valueOr(p.Tag, nil),
 		Search: valueOr(p.Q, ""),
+		Mine:   valueOr(p.Mine, false),
 		Limit:  valueOr(p.Limit, lineups.DefaultPageSize),
 		Offset: valueOr(p.Offset, 0),
 	}
@@ -487,14 +473,14 @@ func (s service) AddLineupMedia(ctx context.Context, request api.AddLineupMediaR
 }
 
 func (s service) GetLineupMedia(ctx context.Context, request api.GetLineupMediaRequestObject) (api.GetLineupMediaResponseObject, error) {
-	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	_, err := s.authenticate(ctx, request.Params.GranataSession)
 	switch {
 	case errors.Is(err, auth.ErrUnauthenticated):
 		return api.GetLineupMedia401JSONResponse(unauthenticated()), nil
 	case err != nil:
 		return nil, err
 	}
-	data, err := s.lineups.ReadMedia(ctx, user.ID, request.Id, request.MediaId)
+	data, err := s.lineups.ReadMedia(ctx, request.Id, request.MediaId)
 	switch {
 	case errors.Is(err, lineups.ErrNotFound):
 		return api.GetLineupMedia404JSONResponse(mediaNotFound()), nil

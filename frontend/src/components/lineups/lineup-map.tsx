@@ -30,7 +30,7 @@ interface LineupMapProps {
   map: { slug: string; name: string; layers: MapLayer[] };
   /** The lineups to show on this map. */
   lineups: Lineup[];
-  /** Whether the visitor may have more lineups that a filter hides. */
+  /** Whether there may be more lineups that a filter hides. */
   filtered?: boolean;
 }
 
@@ -124,9 +124,9 @@ export function LineupMap({ map, lineups, filtered }: LineupMapProps) {
             </p>
           )}
         </section>
-        <section aria-label="Your lineups" className="flex flex-col gap-3">
+        <section aria-label="Lineups" className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-4">
-            <h2>Your lineups</h2>
+            <h2>Lineups</h2>
             <Link
               href={`/maps/${map.slug}/lineups/new`}
               className={buttonVariants()}
@@ -137,8 +137,8 @@ export function LineupMap({ map, lineups, filtered }: LineupMapProps) {
           {lineups.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {filtered
-                ? "None of your lineups on this map match the filters."
-                : "You have no lineups on this map yet."}
+                ? "None of the lineups on this map match the filters."
+                : "There are no lineups on this map yet."}
             </p>
           ) : (
             <ul className="grid gap-2">
@@ -152,7 +152,14 @@ export function LineupMap({ map, lineups, filtered }: LineupMapProps) {
                     className="flex min-w-0 grow items-center gap-3 rounded-lg px-4 py-3 font-medium hover:bg-muted"
                   >
                     <GrenadeIcon type={lineup.grenadeType} />
-                    <span className="min-w-0 break-words">{lineup.title}</span>
+                    <span className="min-w-0">
+                      <span className="block break-words">{lineup.title}</span>
+                      {lineup.owner && (
+                        <span className="block text-sm font-normal break-words text-muted-foreground">
+                          by {lineup.owner}
+                        </span>
+                      )}
+                    </span>
                   </Link>
                   <LineupProgress lineup={lineup} />
                 </li>
@@ -175,6 +182,7 @@ function LineupPreview({ lineup, level }: { lineup: Lineup; level?: string }) {
           {GRENADE_TYPES[lineup.grenadeType]} · <SideName side={lineup.side} />{" "}
           · {TECHNIQUES[lineup.technique]}
           {level && ` · thrown from ${level}`}
+          {lineup.owner && ` · by ${lineup.owner}`}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col items-start gap-3">

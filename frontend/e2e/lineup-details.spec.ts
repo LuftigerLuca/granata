@@ -26,7 +26,7 @@ test("a lineup is shown with its throw, and with a screenshot once it has one", 
   expect(created.status()).toBe(201);
   const { id } = await created.json();
 
-  await page.goto("/maps/nuke");
+  await page.goto("/maps/nuke?mine=1");
   await page.getByRole("link", { name: "Vent smoke" }).click();
 
   await expect(page.getByRole("heading", { name: "Vent smoke" })).toBeVisible();

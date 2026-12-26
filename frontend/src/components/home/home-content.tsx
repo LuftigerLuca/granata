@@ -39,7 +39,7 @@ export async function HomeContent() {
         </div>
         {sets.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Sets group your lineups, for example for an execute.
+            Sets group lineups, for example for an execute.
           </p>
         ) : (
           <SetLinks sets={sets.slice(0, LATEST_SETS)} />

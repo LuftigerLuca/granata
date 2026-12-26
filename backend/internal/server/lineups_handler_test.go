@@ -90,8 +90,8 @@ func (f *fakeLineups) AddMedia(_ context.Context, owner, lineup uuid.UUID, data 
 	return testLineup.Media[0], f.err
 }
 
-func (f *fakeLineups) ReadMedia(_ context.Context, owner, lineup, media uuid.UUID) ([]byte, error) {
-	f.owner, f.id, f.media = owner, lineup, media
+func (f *fakeLineups) ReadMedia(_ context.Context, lineup, media uuid.UUID) ([]byte, error) {
+	f.id, f.media = lineup, media
 	return []byte("webp data"), f.err
 }
 
@@ -128,8 +128,8 @@ func (f *fakeLineups) List(_ context.Context, owner uuid.UUID, filter lineups.Fi
 	return f.page, f.err
 }
 
-func (f *fakeLineups) Tags(_ context.Context, owner uuid.UUID, mapSlug string) ([]string, error) {
-	f.owner, f.mapSlug = owner, mapSlug
+func (f *fakeLineups) Tags(_ context.Context, mapSlug string) ([]string, error) {
+	f.mapSlug = mapSlug
 	return f.tags, f.err
 }
 
@@ -139,7 +139,7 @@ func (f *fakeLineups) Delete(_ context.Context, owner, id uuid.UUID) error {
 }
 
 func newLineupServer(f *fakeLineups, a *fakeAuth) http.Handler {
-	return server.New(fakePinger{}, a, &fakeMaps{}, f, &fakeDemos{}, &fakeTeams{}, server.Options{})
+	return server.New(fakePinger{}, a, &fakeMaps{}, f, &fakeDemos{}, server.Options{})
 }
 
 type endpoint struct {
@@ -156,8 +156,6 @@ var lineupEndpoints = []endpoint{
 	{"delete set", http.MethodDelete, setPath, ""},
 	{"sort set", http.MethodPut, setPath + "/lineups", orderBody},
 	{"add to set", http.MethodPut, setLineupPath, ""},
-	{"share set with team", http.MethodPut, setPath + "/team", setTeamBody},
-	{"take set back", http.MethodDelete, setPath + "/team", ""},
 	{"remove from set", http.MethodDelete, setLineupPath, ""},
 	{"create", http.MethodPost, "/lineups", lineupBody},
 	{"create several", http.MethodPost, "/lineups/batch", "[" + lineupBody + "]"},
@@ -283,7 +281,7 @@ func TestListLineups(t *testing.T) {
 			t.Errorf("filter = %+v, want %+v", f.filter, want)
 		}
 		if f.owner != testUser.ID {
-			t.Errorf("listed the lineups of %v, want the logged-in user", f.owner)
+			t.Errorf("listed the lineups as %v, want the logged-in user", f.owner)
 		}
 	})
 
@@ -296,12 +294,12 @@ func TestListLineups(t *testing.T) {
 
 	t.Run("passes the filters on", func(t *testing.T) {
 		f := &fakeLineups{}
-		path := "/lineups?map=nuke&grenadeType=smoke&grenadeType=he&side=ct&tag=a-site&tag=retake&q=vent%20x&limit=7&offset=14"
+		path := "/lineups?map=nuke&grenadeType=smoke&grenadeType=he&side=ct&tag=a-site&tag=retake&q=vent%20x&mine=true&limit=7&offset=14"
 		rec := send(newLineupServer(f, &fakeAuth{}), http.MethodGet, path, "", true)
 
 		want := lineups.Filter{
 			Map: "nuke", GrenadeTypes: []dbgen.GrenadeType{dbgen.GrenadeTypeSmoke, dbgen.GrenadeTypeHe}, Side: dbgen.TeamSideCt,
-			Tags: []string{"a-site", "retake"}, Search: "vent x", Limit: 7, Offset: 14,
+			Tags: []string{"a-site", "retake"}, Search: "vent x", Mine: true, Limit: 7, Offset: 14,
 		}
 		if rec.Code != http.StatusOK || !reflect.DeepEqual(f.filter, want) {
 			t.Errorf("status = %d, filter = %+v, want %+v", rec.Code, f.filter, want)
@@ -341,8 +339,8 @@ func TestListTags(t *testing.T) {
 			if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != tc.want {
 				t.Errorf("answer = %d %s, want 200 %s", rec.Code, rec.Body, tc.want)
 			}
-			if f.owner != testUser.ID || f.mapSlug != tc.mapSlug {
-				t.Errorf("asked for %q of %v, want %q of the logged-in user", f.mapSlug, f.owner, tc.mapSlug)
+			if f.mapSlug != tc.mapSlug {
+				t.Errorf("asked for %q, want %q", f.mapSlug, tc.mapSlug)
 			}
 		})
 	}
@@ -576,8 +574,8 @@ func TestReadAndDeleteLineupMedia(t *testing.T) {
 		rec.Header().Get("Cache-Control") != "private, max-age=3600" {
 		t.Errorf("answer = %d %v %q", rec.Code, rec.Header(), rec.Body)
 	}
-	if f.owner != testUser.ID || f.id != lineupID || f.media != mediaID {
-		t.Errorf("read %v, %v, %v", f.owner, f.id, f.media)
+	if f.id != lineupID || f.media != mediaID {
+		t.Errorf("read %v, %v", f.id, f.media)
 	}
 
 	f = &fakeLineups{}

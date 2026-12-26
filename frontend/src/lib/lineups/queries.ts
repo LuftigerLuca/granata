@@ -9,12 +9,12 @@ const PAGE_SIZE = 200;
 const SESSION_SIZE = 20;
 
 /**
- * All lineups of the visitor on a map, or on every map, that match the filters, the
+ * The lineups of all users on a map, or on every map, that match the filters, the
  * newest first. The callers show every one of them, so this reads all pages.
  */
 export async function getLineups(
   map: string | undefined,
-  { types, side, tags, q }: LineupFilters,
+  { types, side, tags, q, mine }: LineupFilters,
   fetchImpl?: typeof fetch,
 ) {
   const { client, headers } = await authenticatedClient(fetchImpl);
@@ -28,6 +28,7 @@ export async function getLineups(
           side,
           tag: tags,
           q: q || undefined,
+          mine: mine || undefined,
           limit: PAGE_SIZE,
           offset: lineups.length,
         },
@@ -56,7 +57,7 @@ export async function getDueLineups(fetchImpl?: typeof fetch) {
   return data;
 }
 
-/** The tags of the visitor's lineups on a map in alphabetical order. */
+/** The tags of the lineups on a map in alphabetical order. */
 export async function getTags(map: string, fetchImpl?: typeof fetch) {
   const { client, headers } = await authenticatedClient(fetchImpl);
   const { data } = await client.GET("/tags", {
@@ -70,8 +71,8 @@ export async function getTags(map: string, fetchImpl?: typeof fetch) {
 }
 
 /**
- * One lineup of the visitor. An unknown id, a malformed one (400) and another
- * user's lineup are a 404, a missing session sends the visitor to the login.
+ * One lineup. An unknown id and a malformed one (400) are a 404, a missing session
+ * sends the visitor to the login.
  */
 export async function getLineup(id: string, fetchImpl?: typeof fetch) {
   const { client, headers } = await authenticatedClient(fetchImpl);

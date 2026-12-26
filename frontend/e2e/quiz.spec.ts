@@ -44,7 +44,9 @@ test("a round of the quiz on a phone, counted as a review", async ({
   await expect(
     page.getByText("The round counts for your learning status."),
   ).toBeVisible();
-  const { items } = await (await page.request.get("/api/lineups")).json();
+  const { items } = await (
+    await page.request.get("/api/lineups?mine=true")
+  ).json();
   expect(items[0].progress.status).toBe("learning");
   expect(items[0].progress.dueOn).toBeDefined();
 });

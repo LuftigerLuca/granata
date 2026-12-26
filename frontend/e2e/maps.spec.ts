@@ -59,7 +59,7 @@ test.describe("when logged in", () => {
     });
     await createLineup(page, { title: "Vent smoke", map: "nuke" });
 
-    await page.goto("/maps/mirage");
+    await page.goto("/maps/mirage?mine=1");
     const svg = page.getByRole("application", { name: "Mirage radar" });
     await expect(svg.locator("[data-marker]")).toHaveCount(2);
     const smoke = page.getByRole("button", {
@@ -98,21 +98,21 @@ test.describe("when logged in", () => {
 
   test("another map can be chosen on the page of a map", async ({ page }) => {
     await createLineup(page, { title: "Vent smoke", map: "nuke" });
-    await page.goto("/maps/mirage");
+    await page.goto("/maps/mirage?mine=1");
 
     await page
       .getByRole("navigation", { name: "Maps" })
       .getByRole("link", { name: "Nuke" })
       .click();
 
-    await expect(page).toHaveURL(/\/maps\/nuke$/);
+    await expect(page).toHaveURL(/\/maps\/nuke\?mine=1$/);
     await expect(
       page.getByRole("button", { name: "Vent smoke (Smoke)" }),
     ).toBeVisible();
   });
 
   test("zooming with the buttons and the wheel", async ({ page }) => {
-    await page.goto("/maps/mirage");
+    await page.goto("/maps/mirage?mine=1");
     const svg = page.getByRole("application", { name: "Mirage radar" });
     expect(await viewSize(svg)).toBe(1024);
 
@@ -130,7 +130,7 @@ test.describe("when logged in", () => {
 
   test("dragging moves the view and keeps the selection", async ({ page }) => {
     await createLineup(page, { title: "Window smoke" });
-    await page.goto("/maps/mirage");
+    await page.goto("/maps/mirage?mine=1");
     const svg = page.getByRole("application", { name: "Mirage radar" });
     const marker = page.getByRole("button", { name: "Window smoke (Smoke)" });
     await marker.click();
@@ -157,7 +157,7 @@ test.describe("when logged in", () => {
       map: "nuke",
       targetLayer: "lower",
     });
-    await page.goto("/maps/nuke");
+    await page.goto("/maps/nuke?mine=1");
     const marker = page.getByRole("button", { name: "Vent smoke (Smoke)" });
     const svg = page.getByRole("application", { name: "Nuke radar" });
     await expect(svg.locator("image")).toHaveAttribute(
@@ -187,7 +187,7 @@ test.describe("on a phone", () => {
   }) => {
     await register(page, uniqueUsername(), createInvitationCode());
     await createLineup(page, { title: "Window smoke" });
-    await page.goto("/maps/mirage");
+    await page.goto("/maps/mirage?mine=1");
     const svg = page.getByRole("application", { name: "Mirage radar" });
 
     const box = (await svg.boundingBox())!;

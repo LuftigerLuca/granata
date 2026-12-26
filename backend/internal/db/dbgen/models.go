@@ -283,59 +283,6 @@ func (e MediaKind) Valid() bool {
 	return false
 }
 
-type TeamRole string
-
-const (
-	TeamRoleOwner  TeamRole = "owner"
-	TeamRoleEditor TeamRole = "editor"
-	TeamRoleViewer TeamRole = "viewer"
-)
-
-func (e *TeamRole) Scan(src any) error {
-	switch s := src.(type) {
-	case []byte:
-		*e = TeamRole(s)
-	case string:
-		*e = TeamRole(s)
-	default:
-		return fmt.Errorf("unsupported scan type for TeamRole: %T", src)
-	}
-	return nil
-}
-
-type NullTeamRole struct {
-	TeamRole TeamRole
-	Valid    bool // Valid is true if TeamRole is not NULL
-}
-
-// Scan implements the Scanner interface.
-func (ns *NullTeamRole) Scan(value any) error {
-	if value == nil {
-		ns.TeamRole, ns.Valid = "", false
-		return nil
-	}
-	ns.Valid = true
-	return ns.TeamRole.Scan(value)
-}
-
-// Value implements the driver Valuer interface.
-func (ns NullTeamRole) Value() (driver.Value, error) {
-	if !ns.Valid {
-		return nil, nil
-	}
-	return string(ns.TeamRole), nil
-}
-
-func (e TeamRole) Valid() bool {
-	switch e {
-	case TeamRoleOwner,
-		TeamRoleEditor,
-		TeamRoleViewer:
-		return true
-	}
-	return false
-}
-
 type TeamSide string
 
 const (
@@ -611,7 +558,6 @@ type LineupSet struct {
 	ShareToken      pgtype.Text
 	CopiedFromID    uuid.NullUUID
 	CopiedFromOwner pgtype.Text
-	TeamID          uuid.NullUUID
 }
 
 type LineupSetItem struct {
@@ -660,24 +606,6 @@ type Session struct {
 type Tag struct {
 	ID   uuid.UUID
 	Name string
-}
-
-type Team struct {
-	ID        uuid.UUID
-	Name      string
-	CreatedAt pgtype.Timestamptz
-}
-
-type TeamLineup struct {
-	UserID   uuid.UUID
-	LineupID uuid.UUID
-}
-
-type TeamMember struct {
-	TeamID   uuid.UUID
-	UserID   uuid.UUID
-	Role     TeamRole
-	JoinedAt pgtype.Timestamptz
 }
 
 type User struct {

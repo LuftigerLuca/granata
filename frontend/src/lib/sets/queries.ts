@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { authenticatedClient } from "@/lib/auth/session";
 
-/** The sets of the visitor, the newest first. */
+/** The sets of all users, the newest first. */
 export async function getSets(fetchImpl?: typeof fetch) {
   const { client, headers } = await authenticatedClient(fetchImpl);
   const { data } = await client.GET("/sets", { headers });
@@ -12,9 +12,8 @@ export async function getSets(fetchImpl?: typeof fetch) {
 }
 
 /**
- * One set of the visitor with its lineups in order. An unknown id, a malformed one
- * (400) and another user's set are a 404, a missing session sends the visitor to
- * the login.
+ * One set with its lineups in order. An unknown id and a malformed one (400) are a
+ * 404, a missing session sends the visitor to the login.
  */
 export async function getSet(id: string, fetchImpl?: typeof fetch) {
   const { client, headers } = await authenticatedClient(fetchImpl);

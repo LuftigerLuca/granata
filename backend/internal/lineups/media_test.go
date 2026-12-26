@@ -102,7 +102,7 @@ func TestMediaAreStoredNormalizedAndListedInOrder(t *testing.T) {
 	second := mustAdd(t, svc, lineup.ID, "two")
 	want := []lineups.Media{first, second}
 
-	if data, err := svc.ReadMedia(ctx, alice, lineup.ID, second.ID); err != nil || string(data) != "normalized two" {
+	if data, err := svc.ReadMedia(ctx, lineup.ID, second.ID); err != nil || string(data) != "normalized two" {
 		t.Errorf("ReadMedia() = %q, %v", data, err)
 	}
 	if got, err := svc.Get(ctx, alice, lineup.ID); err != nil || !slices.Equal(got.Media, want) {
@@ -135,7 +135,7 @@ func TestDeletingMediaRemovesTheFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := svc.ReadMedia(ctx, alice, lineup.ID, first.ID); !errors.Is(err, lineups.ErrNotFound) {
+	if _, err := svc.ReadMedia(ctx, lineup.ID, first.ID); !errors.Is(err, lineups.ErrNotFound) {
 		t.Errorf("ReadMedia() = %v, want ErrNotFound", err)
 	}
 	third := mustAdd(t, svc, lineup.ID, "three")
@@ -160,12 +160,14 @@ func TestMediaBelongToTheOwnerOfTheLineup(t *testing.T) {
 	if _, err := svc.AddMedia(ctx, bobby, lineup.ID, picture); !errors.Is(err, lineups.ErrNotFound) {
 		t.Errorf("AddMedia() to a foreign lineup = %v, want ErrNotFound", err)
 	}
+	if err := svc.DeleteMedia(ctx, bobby, lineup.ID, media.ID); !errors.Is(err, lineups.ErrNotFound) {
+		t.Errorf("DeleteMedia() by another user = %v, want ErrNotFound", err)
+	}
 	for name, tc := range map[string]struct{ owner, lineup, media uuid.UUID }{
-		"another user":        {bobby, lineup.ID, media.ID},
 		"another lineup":      {alice, another.ID, media.ID},
 		"an unknown image id": {alice, lineup.ID, uuid.New()},
 	} {
-		if _, err := svc.ReadMedia(ctx, tc.owner, tc.lineup, tc.media); !errors.Is(err, lineups.ErrNotFound) {
+		if _, err := svc.ReadMedia(ctx, tc.lineup, tc.media); !errors.Is(err, lineups.ErrNotFound) {
 			t.Errorf("%s: ReadMedia() = %v, want ErrNotFound", name, err)
 		}
 		if err := svc.DeleteMedia(ctx, tc.owner, tc.lineup, tc.media); !errors.Is(err, lineups.ErrNotFound) {
@@ -231,7 +233,7 @@ func TestFileProblemsAfterTheUpload(t *testing.T) {
 
 	media = mustAdd(t, svc, lineup.ID, "two")
 	clear(files.files)
-	if _, err := svc.ReadMedia(ctx, alice, lineup.ID, media.ID); !errors.Is(err, errNoFile) {
+	if _, err := svc.ReadMedia(ctx, lineup.ID, media.ID); !errors.Is(err, errNoFile) {
 		t.Errorf("ReadMedia() of a lost file = %v, want the error of the storage", err)
 	}
 }

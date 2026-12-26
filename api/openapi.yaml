@@ -253,10 +253,9 @@ paths:
   /lineups:
     get:
       operationId: listLineups
-      summary: Your lineups
+      summary: The lineups of all users
       description: |
-        The lineups of the logged-in user that match every given filter, the newest
-        first, one page at a time.
+        The lineups that match every given filter, the newest first, one page at a time.
       tags: [lineups]
       security:
         - sessionCookie: []
@@ -287,6 +286,12 @@ paths:
           description: Only lineups with this text in the title or the description, in upper or lower case. At most 100 characters.
           schema:
             type: string
+        - name: mine
+          in: query
+          description: Only your own lineups.
+          schema:
+            type: boolean
+            default: false
         - name: limit
           in: query
           description: The size of the page.
@@ -357,8 +362,8 @@ paths:
   /tags:
     get:
       operationId: listTags
-      summary: The tags of your lineups
-      description: The tags that the lineups of the logged-in user have, in alphabetical order.
+      summary: The tags of the lineups
+      description: The tags that the lineups of all users have, in alphabetical order.
       tags: [lineups]
       security:
         - sessionCookie: []
@@ -383,8 +388,8 @@ paths:
   /sets:
     get:
       operationId: listSets
-      summary: Your sets
-      description: The sets of the logged-in user and of their teams, the newest first.
+      summary: The sets of all users
+      description: The newest first.
       tags: [sets]
       security:
         - sessionCookie: []
@@ -441,8 +446,8 @@ paths:
   /sets/{id}:
     get:
       operationId: getSet
-      summary: One of your sets with its lineups
-      description: Your own or one of your teams. Any other set is answered like one that does not exist.
+      summary: A set with its lineups
+      description: Everybody can read every set.
       tags: [sets]
       security:
         - sessionCookie: []
@@ -469,7 +474,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "404":
-          description: There is no set with this id among yours (`not_found`).
+          description: There is no set with this id (`not_found`).
           content:
             application/json:
               schema:
@@ -477,7 +482,7 @@ paths:
     put:
       operationId: updateSet
       summary: Change the name and the description of a set
-      description: The owner and the members of its team who can edit can do this. The lineups of the set stay as they are.
+      description: Only the owner can do this. The lineups of the set stay as they are.
       tags: [sets]
       security:
         - sessionCookie: []
@@ -516,7 +521,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "404":
-          description: There is no set with this id among yours (`not_found`).
+          description: There is no set with this id (`not_found`).
           content:
             application/json:
               schema:
@@ -553,7 +558,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "404":
-          description: There is no set with this id among yours (`not_found`).
+          description: There is no set with this id (`not_found`).
           content:
             application/json:
               schema:
@@ -562,7 +567,7 @@ paths:
     put:
       operationId: sortSet
       summary: Sort the lineups of a set
-      description: The owner and the members of its team who can edit can do this. The order has to name every lineup of the set once.
+      description: Only the owner can do this. The order has to name every lineup of the set once.
       tags: [sets]
       security:
         - sessionCookie: []
@@ -597,7 +602,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "404":
-          description: There is no set with this id among yours (`not_found`).
+          description: There is no set with this id (`not_found`).
           content:
             application/json:
               schema:
@@ -606,7 +611,7 @@ paths:
     put:
       operationId: addSetLineup
       summary: Add a lineup to a set
-      description: Adds one of your lineups at the end. A lineup that is already in the set stays where it is.
+      description: Only the owner can do this. Adds any lineup at the end. A lineup that is already in the set stays where it is.
       tags: [sets]
       security:
         - sessionCookie: []
@@ -636,7 +641,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "404":
-          description: There is no set or no lineup with this id among yours (`not_found`).
+          description: There is no set or no lineup with this id (`not_found`).
           content:
             application/json:
               schema:
@@ -650,7 +655,7 @@ paths:
     delete:
       operationId: removeSetLineup
       summary: Take a lineup out of a set
-      description: The owner and the members of its team who can edit can do this. The lineup itself stays.
+      description: Only the owner can do this. The lineup itself stays.
       tags: [sets]
       security:
         - sessionCookie: []
@@ -680,7 +685,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "404":
-          description: There is no set with this id among yours, or the lineup is not in it (`not_found`).
+          description: There is no set with this id, or the lineup is not in it (`not_found`).
           content:
             application/json:
               schema:
@@ -730,8 +735,8 @@ paths:
   /lineups/{id}:
     get:
       operationId: getLineup
-      summary: One of your lineups
-      description: Your own or one in a set of your teams. Any other lineup is answered like one that does not exist.
+      summary: A lineup
+      description: Everybody can read every lineup.
       tags: [lineups]
       security:
         - sessionCookie: []
@@ -758,7 +763,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "404":
-          description: There is no lineup with this id among yours (`not_found`).
+          description: There is no lineup with this id (`not_found`).
           content:
             application/json:
               schema:
@@ -935,7 +940,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "404":
-          description: There is no such screenshot among yours (`not_found`).
+          description: There is no such screenshot (`not_found`).
           content:
             application/json:
               schema:
@@ -975,7 +980,7 @@ paths:
     patch:
       operationId: updateLineupProgress
       summary: Change how far you are with a lineup
-      description: For every lineup that you can read; the progress is your own. A value that is left out stays as it is.
+      description: For every lineup; the progress is your own. A value that is left out stays as it is.
       tags: [learning]
       security:
         - sessionCookie: []
@@ -1008,7 +1013,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "404":
-          description: There is no lineup with this id among yours (`not_found`).
+          description: There is no lineup with this id (`not_found`).
           content:
             application/json:
               schema:
@@ -1052,7 +1057,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "404":
-          description: There is no lineup with this id among yours (`not_found`).
+          description: There is no lineup with this id (`not_found`).
           content:
             application/json:
               schema:
@@ -1089,7 +1094,7 @@ paths:
       operationId: listDueLineups
       summary: The lineups to review today
       description: |
-        Your lineups and those of your teams whose day has come, the longest overdue
+        Your lineups and those of others whose day has come, the longest overdue
         first, and then those
         with the status `learning` that were never reviewed. Lineups on maps that are
         not active are left out.
@@ -1221,87 +1226,6 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: There is no lineup with this id among yours (`not_found`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-  /sets/{id}/team:
-    put:
-      operationId: setSetTeam
-      summary: Share a set with a team
-      description: Only the owner can do this. The members see the set and its lineups, and those who can edit change it. When the set was in another team, the lineups of other members leave it.
-      tags: [sets]
-      security:
-        - sessionCookie: []
-      parameters:
-        - $ref: "#/components/parameters/SetId"
-        - $ref: "#/components/parameters/SessionCookie"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/LineupSetTeamInput"
-      responses:
-        "204":
-          description: Done.
-        "400":
-          description: An id or the request is malformed (`invalid_request`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: There is no valid session (`unauthenticated`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "403":
-          description: You do not own the set, or you can only view the content of the team (`forbidden`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: You have no set or no team with this id (`not_found`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    delete:
-      operationId: unsetSetTeam
-      summary: Take a set back from its team
-      description: Only the owner can do this. The lineups of other members leave the set.
-      tags: [sets]
-      security:
-        - sessionCookie: []
-      parameters:
-        - $ref: "#/components/parameters/SetId"
-        - $ref: "#/components/parameters/SessionCookie"
-      responses:
-        "204":
-          description: Done.
-        "400":
-          description: An id or the request is malformed (`invalid_request`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: There is no valid session (`unauthenticated`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "403":
-          description: You do not own the set (`forbidden`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: You have no set with this id (`not_found`).
           content:
             application/json:
               schema:
@@ -1886,323 +1810,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-  /teams:
-    get:
-      operationId: listTeams
-      summary: Your teams
-      tags: [teams]
-      security:
-        - sessionCookie: []
-      parameters:
-        - $ref: "#/components/parameters/SessionCookie"
-      responses:
-        "200":
-          description: The teams sorted by name.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Team"
-        "401":
-          description: There is no valid session (`unauthenticated`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    post:
-      operationId: createTeam
-      summary: Create a team
-      tags: [teams]
-      security:
-        - sessionCookie: []
-      parameters:
-        - $ref: "#/components/parameters/SessionCookie"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/TeamInput"
-      responses:
-        "201":
-          description: The team was created. You are its owner.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Team"
-        "400":
-          description: The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: There is no valid session (`unauthenticated`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-  /teams/{id}:
-    get:
-      operationId: getTeam
-      summary: One of your teams with its members
-      tags: [teams]
-      security:
-        - sessionCookie: []
-      parameters:
-        - $ref: "#/components/parameters/TeamId"
-        - $ref: "#/components/parameters/SessionCookie"
-      responses:
-        "200":
-          description: The team.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TeamDetails"
-        "400":
-          description: The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: There is no valid session (`unauthenticated`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: You are in no team with this id (`not_found`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    put:
-      operationId: updateTeam
-      summary: Rename a team
-      tags: [teams]
-      security:
-        - sessionCookie: []
-      parameters:
-        - $ref: "#/components/parameters/TeamId"
-        - $ref: "#/components/parameters/SessionCookie"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/TeamInput"
-      responses:
-        "204":
-          description: The team was renamed.
-        "400":
-          description: The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: There is no valid session (`unauthenticated`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "403":
-          description: Only the owner of the team can do this (`forbidden`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: You are in no team with this id (`not_found`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    delete:
-      operationId: deleteTeam
-      summary: Delete a team
-      tags: [teams]
-      security:
-        - sessionCookie: []
-      parameters:
-        - $ref: "#/components/parameters/TeamId"
-        - $ref: "#/components/parameters/SessionCookie"
-      responses:
-        "204":
-          description: The team is gone.
-        "400":
-          description: The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: There is no valid session (`unauthenticated`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "403":
-          description: Only the owner of the team can do this (`forbidden`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: You are in no team with this id (`not_found`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-  /teams/{id}/members:
-    post:
-      operationId: addTeamMember
-      summary: Add a user to a team
-      tags: [teams]
-      security:
-        - sessionCookie: []
-      parameters:
-        - $ref: "#/components/parameters/TeamId"
-        - $ref: "#/components/parameters/SessionCookie"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/TeamMemberInput"
-      responses:
-        "201":
-          description: The user is a member now.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TeamMember"
-        "400":
-          description: The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: There is no valid session (`unauthenticated`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "403":
-          description: Only the owner of the team can do this (`forbidden`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: You are in no team with this id (`not_found`), or there is no user with this name (`unknown_user`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "409":
-          description: The user is a member already (`already_member`), or the team has 50 members (`too_many_members`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-  /teams/{id}/members/{userId}:
-    put:
-      operationId: updateTeamMember
-      summary: Change the role of a member
-      tags: [teams]
-      security:
-        - sessionCookie: []
-      parameters:
-        - $ref: "#/components/parameters/TeamId"
-        - $ref: "#/components/parameters/MemberId"
-        - $ref: "#/components/parameters/SessionCookie"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/TeamRoleInput"
-      responses:
-        "204":
-          description: The member has the role now.
-        "400":
-          description: The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: There is no valid session (`unauthenticated`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "403":
-          description: Only the owner of the team can do this (`forbidden`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: You are in no team with this id, or it has no such member (`not_found`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "409":
-          description: The owner cannot leave the team or get another role (`team_owner`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    delete:
-      operationId: removeTeamMember
-      summary: Remove a member or leave a team
-      description: The owner can remove everybody else, the other members only themselves.
-      tags: [teams]
-      security:
-        - sessionCookie: []
-      parameters:
-        - $ref: "#/components/parameters/TeamId"
-        - $ref: "#/components/parameters/MemberId"
-        - $ref: "#/components/parameters/SessionCookie"
-      responses:
-        "204":
-          description: The user is not a member anymore.
-        "400":
-          description: The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: There is no valid session (`unauthenticated`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "403":
-          description: Only the owner can remove other members (`forbidden`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: You are in no team with this id, or it has no such member (`not_found`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "409":
-          description: The owner cannot leave the team or get another role (`team_owner`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     sessionCookie:
@@ -2247,22 +1854,6 @@ components:
       in: path
       required: true
       description: The id of the demo.
-      schema:
-        type: string
-        format: uuid
-    TeamId:
-      name: id
-      in: path
-      required: true
-      description: The id of the team.
-      schema:
-        type: string
-        format: uuid
-    MemberId:
-      name: userId
-      in: path
-      required: true
-      description: The id of the user who is a member.
       schema:
         type: string
         format: uuid
@@ -2512,7 +2103,7 @@ components:
           description: The username of the user whose shared lineup this is a copy of. Absent when it is not a copy.
         owner:
           type: string
-          description: The username of the owner. Absent for your own lineups and in shared content.
+          description: The username of the owner. Absent for your own lineups; in a shared set, for those of its owner.
         progress:
           description: How far you are with the lineup. Absent in shared content.
           allOf:
@@ -2552,10 +2143,6 @@ components:
         owner:
           type: string
           description: The username of the owner. Absent for your own sets and in shared content.
-        team:
-          description: The team that the set is shared with. Absent for a private set.
-          allOf:
-            - $ref: "#/components/schemas/LineupSetTeam"
         editable:
           type: boolean
           description: Whether you can change the set and its lineups.
@@ -2568,22 +2155,6 @@ components:
         updatedAt:
           type: string
           format: date-time
-    LineupSetTeam:
-      type: object
-      required: [id, name]
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-    LineupSetTeamInput:
-      type: object
-      required: [teamId]
-      properties:
-        teamId:
-          type: string
-          format: uuid
     LineupSetDetails:
       type: object
       required: [set, lineups]
@@ -2847,75 +2418,6 @@ components:
         yaw:
           type: number
           format: double
-    TeamRole:
-      description: The `owner` manages the team, an `editor` can change its content and a `viewer` can only read it.
-      type: string
-      enum: [owner, editor, viewer]
-    TeamInput:
-      type: object
-      required: [name]
-      properties:
-        name:
-          type: string
-          description: 1 to 120 characters after trimming.
-          example: Five Stack
-    Team:
-      type: object
-      required: [id, name, role, memberCount, createdAt]
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        role:
-          $ref: "#/components/schemas/TeamRole"
-        memberCount:
-          type: integer
-          description: The number of members, the owner included.
-        createdAt:
-          type: string
-          format: date-time
-    TeamMember:
-      type: object
-      required: [userId, username, role]
-      properties:
-        userId:
-          type: string
-          format: uuid
-        username:
-          type: string
-        role:
-          $ref: "#/components/schemas/TeamRole"
-    TeamDetails:
-      type: object
-      required: [team, members]
-      properties:
-        team:
-          $ref: "#/components/schemas/Team"
-        members:
-          type: array
-          description: The owner first, then the others by name.
-          items:
-            $ref: "#/components/schemas/TeamMember"
-    TeamMemberInput:
-      type: object
-      required: [username, role]
-      properties:
-        username:
-          type: string
-        role:
-          description: Not `owner`, a team has only one.
-          allOf:
-            - $ref: "#/components/schemas/TeamRole"
-    TeamRoleInput:
-      type: object
-      required: [role]
-      properties:
-        role:
-          description: Not `owner`, a team has only one.
-          allOf:
-            - $ref: "#/components/schemas/TeamRole"
     Status:
       type: object
       required: [status]
