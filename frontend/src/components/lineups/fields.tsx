@@ -57,24 +57,30 @@ export function TextareaField({
 
 export function SelectField({
   label,
+  error,
   options,
   ...select
-}: {
-  label: string;
+}: Omit<FormFieldProps, "description"> & {
   /** The label of each value, in display order. */
   options: Record<string, string>;
 } & ComponentProps<typeof NativeSelect>) {
   const id = useId();
   return (
-    <Field>
+    <Field data-invalid={!!error}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <NativeSelect id={id} className="w-full" {...select}>
+      <NativeSelect
+        id={id}
+        className="w-full"
+        aria-invalid={!!error}
+        {...select}
+      >
         {valuesOf(options).map((value) => (
           <NativeSelectOption key={value} value={value}>
             {options[value]}
           </NativeSelectOption>
         ))}
       </NativeSelect>
+      <FieldError errors={[error]} />
     </Field>
   );
 }

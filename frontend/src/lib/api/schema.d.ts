@@ -231,7 +231,10 @@ export interface paths {
          */
         get: operations["listSets"];
         put?: never;
-        /** Create a set */
+        /**
+         * Create a set
+         * @description For one map, which cannot change later.
+         */
         post: operations["createSet"];
         delete?: never;
         options?: never;
@@ -253,7 +256,7 @@ export interface paths {
         get: operations["getSet"];
         /**
          * Change the name and the description of a set
-         * @description Only the owner can do this. The lineups of the set stay as they are.
+         * @description Only the owner can do this. The map and the lineups of the set stay as they are.
          */
         put: operations["updateSet"];
         post?: never;
@@ -297,7 +300,7 @@ export interface paths {
         get?: never;
         /**
          * Add a lineup to a set
-         * @description Only the owner can do this. Adds any lineup at the end. A lineup that is already in the set stays where it is.
+         * @description Only the owner can do this. Adds any lineup of the map of the set at the end. A lineup that is already in the set stays where it is.
          */
         put: operations["addSetLineup"];
         post?: never;
@@ -345,7 +348,7 @@ export interface paths {
         get: operations["getLineup"];
         /**
          * Replace a lineup
-         * @description Replaces all data of the lineup, including its tags. Only the owner can do this.
+         * @description Replaces all data of the lineup, including its tags. The map has to stay the same while the lineup is in a set. Only the owner can do this.
          */
         put: operations["updateLineup"];
         post?: never;
@@ -925,7 +928,15 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
-        /** @description The data of a set, as sent to create or change one. */
+        /** @description The data of a new set. */
+        NewLineupSet: components["schemas"]["LineupSetInput"] & {
+            /**
+             * @description The slug of the map that the set is for.
+             * @example mirage
+             */
+            map: string;
+        };
+        /** @description The data of a set that its owner can change. */
         LineupSetInput: {
             /**
              * @description 1 to 120 characters after trimming.
@@ -935,10 +946,15 @@ export interface components {
             /** @description At most 4000 characters. */
             description?: string;
         };
-        /** @description A named collection of lineups. */
+        /** @description A named collection of lineups of one map. */
         LineupSet: {
             /** Format: uuid */
             id: string;
+            /**
+             * @description The slug of the map that the set and all of its lineups belong to.
+             * @example mirage
+             */
+            map: string;
             name: string;
             description: string;
             lineupCount: number;
@@ -1717,7 +1733,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LineupSetInput"];
+                "application/json": components["schemas"]["NewLineupSet"];
             };
         };
         responses: {
@@ -2068,7 +2084,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The set already has 100 lineups (`too_many_lineups`). */
+            /** @description The set already has 100 lineups (`too_many_lineups`), or the lineup is on another map than the set (`other_map`). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2299,6 +2315,15 @@ export interface operations {
             };
             /** @description There is no lineup with this id among yours (`not_found`). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The lineup is in a set, so its map cannot change (`lineup_in_set`). */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

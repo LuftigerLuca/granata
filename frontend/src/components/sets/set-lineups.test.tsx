@@ -18,21 +18,21 @@ vi.mock("@/components/lineups/lineup-progress", () => ({
 
 import { SetLineups } from "./set-lineups";
 
-const lineup = (id: string, map = "mirage") =>
-  ({ id, map, title: `Lineup ${id}`, grenadeType: "smoke" }) as Lineup;
-const [a, b, c] = [lineup("a"), lineup("b"), lineup("c", "nuke")];
-const maps = [
-  { slug: "ancient", name: "Ancient" },
-  { slug: "mirage", name: "Mirage" },
-  { slug: "nuke", name: "Nuke" },
-];
+const lineup = (id: string) =>
+  ({
+    id,
+    map: "mirage",
+    title: `Lineup ${id}`,
+    grenadeType: "smoke",
+  }) as Lineup;
+const [a, b, c] = [lineup("a"), lineup("b"), lineup("c")];
 
 const ui = (lineups: Lineup[], library: Lineup[], editable = true) => (
   <SetLineups
     setId="7"
     lineups={lineups}
     library={library}
-    maps={maps}
+    map={{ slug: "mirage", name: "Mirage" }}
     editable={editable}
   />
 );
@@ -46,12 +46,12 @@ beforeEach(() => {
 });
 
 describe("the lineups of a set", () => {
-  it("are listed in order with their map", () => {
+  it("are listed in order", () => {
     render(ui([c, a], [a, b, c]));
 
     const items = within(screen.getByRole("list")).getAllByRole("listitem");
-    expect(items[0]).toHaveTextContent("Lineup cNukeprogress of Lineup c");
-    expect(items[1]).toHaveTextContent("Lineup aMirage");
+    expect(items[0]).toHaveTextContent("Lineup cprogress of Lineup c");
+    expect(items[1]).toHaveTextContent("Lineup aprogress of Lineup a");
     expect(screen.getByRole("link", { name: "Lineup c" })).toHaveAttribute(
       "href",
       "/lineups/c",
@@ -62,7 +62,7 @@ describe("the lineups of a set", () => {
     render(ui([{ ...a, owner: "bobby" }], [b], false));
 
     expect(screen.getByRole("listitem")).toHaveTextContent(
-      "Lineup aMirage · by bobbyprogress of Lineup a",
+      "Lineup aby bobbyprogress of Lineup a",
     );
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
@@ -129,14 +129,9 @@ describe("the lineups of a set", () => {
 });
 
 describe("adding a lineup", () => {
-  it("offers the lineups that are not in the set by map", async () => {
+  it("offers the lineups that are not in the set", async () => {
     const { rerender } = render(ui([a], [a, b, { ...c, owner: "bobby" }]));
     expect(button("Add")).toBeDisabled();
-    expect(
-      within(select())
-        .getAllByRole("group")
-        .map((group) => group.getAttribute("label")),
-    ).toEqual(["Mirage", "Nuke"]);
     expect(
       within(select())
         .getAllByRole("option")
@@ -157,14 +152,20 @@ describe("adding a lineup", () => {
     expect(button("Add")).toBeDisabled();
   });
 
-  it("says when there is nothing to add", () => {
+  it("leads to the map when there is nothing to add", () => {
+    const toMap = () =>
+      screen.getByRole("link", { name: "Create one on Mirage" });
     const { rerender } = render(ui([], []));
     expect(screen.getByText(/no lineups in this set/)).toBeInTheDocument();
-    expect(screen.getByText(/There are no lineups yet/)).toBeInTheDocument();
+    expect(screen.getByText(/no lineups on this map yet/)).toBeInTheDocument();
+    expect(toMap()).toHaveAttribute("href", "/maps/mirage");
     expect(select()).toBeDisabled();
 
     rerender(ui([a], [a]));
-    expect(screen.getByText(/All lineups are in this set/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/All lineups of this map are in the set/),
+    ).toBeInTheDocument();
+    expect(toMap()).toBeInTheDocument();
   });
 
   it("stops at 100 lineups", () => {

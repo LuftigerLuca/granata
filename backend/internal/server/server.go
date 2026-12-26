@@ -62,7 +62,7 @@ type Lineups interface {
 	Get(ctx context.Context, viewer, id uuid.UUID) (lineups.Lineup, error)
 	List(ctx context.Context, viewer uuid.UUID, filter lineups.Filter) (lineups.Page, error)
 	Tags(ctx context.Context, mapSlug string) ([]string, error)
-	CreateSet(ctx context.Context, owner uuid.UUID, in lineups.SetInput) (lineups.Set, error)
+	CreateSet(ctx context.Context, owner uuid.UUID, mapSlug string, in lineups.SetInput) (lineups.Set, error)
 	UpdateSet(ctx context.Context, owner, id uuid.UUID, in lineups.SetInput) (lineups.Set, error)
 	DeleteSet(ctx context.Context, owner, id uuid.UUID) error
 	ListSets(ctx context.Context, viewer uuid.UUID) ([]lineups.Set, error)
@@ -410,6 +410,8 @@ func (s service) UpdateLineup(ctx context.Context, request api.UpdateLineupReque
 		return api.UpdateLineup400JSONResponse{Code: "invalid_input", Message: err.Error()}, nil
 	case errors.Is(err, lineups.ErrNotFound):
 		return api.UpdateLineup404JSONResponse(lineupNotFound()), nil
+	case errors.Is(err, lineups.ErrInSet):
+		return api.UpdateLineup409JSONResponse{Code: "lineup_in_set", Message: "The map of a lineup cannot change while it is in a set."}, nil
 	case err != nil:
 		return nil, err
 	}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
 )
@@ -18,10 +19,22 @@ import (
 // MaxSetLineups is the number of lineups a set can have.
 const MaxSetLineups = 100
 
-// ErrSetFull means the set already has MaxSetLineups lineups.
-var ErrSetFull = fmt.Errorf("a set can have at most %d lineups", MaxSetLineups)
+var (
+	// ErrSetFull means the set already has MaxSetLineups lineups.
+	ErrSetFull = fmt.Errorf("a set can have at most %d lineups", MaxSetLineups)
+	// ErrOtherMap means that the lineup is not on the map of the set.
+	ErrOtherMap = errors.New("the lineup is on another map than the set")
+	// ErrInSet means that the map of a lineup cannot change, because it has to match its sets.
+	ErrInSet = errors.New("the map of a lineup cannot change while it is in a set")
+)
 
-// SetInput is what a caller provides to create or change a set.
+// The foreign keys that keep the lineups of a set on its map.
+const (
+	setItemSetKey    = "lineup_set_items_set_fkey"
+	setItemLineupKey = "lineup_set_items_lineup_fkey"
+)
+
+// SetInput is what the owner of a set can change.
 type SetInput struct {
 	Name        string
 	Description string
@@ -30,9 +43,11 @@ type SetInput struct {
 // ErrForbidden means that the set belongs to somebody else, so the user cannot change it.
 var ErrForbidden = errors.New("you are not allowed to change this set")
 
-// Set is a named collection of lineups, which can belong to other users than the set.
+// Set is a named collection of lineups of one map, which can belong to other users than the set.
 type Set struct {
 	ID uuid.UUID
+	// Map is the slug of the map that all of the lineups are on. It never changes.
+	Map string
 	SetInput
 	LineupCount int
 	// Owner is the name of the owner, empty when it is the one who reads the set.
@@ -45,14 +60,18 @@ type Set struct {
 	UpdatedAt  time.Time
 }
 
-// CreateSet stores a new, empty set of the owner.
-func (s *Service) CreateSet(ctx context.Context, owner uuid.UUID, in SetInput) (Set, error) {
+// CreateSet stores a new, empty set of the owner for the map with the slug.
+func (s *Service) CreateSet(ctx context.Context, owner uuid.UUID, mapSlug string, in SetInput) (Set, error) {
 	in, err := in.normalized()
 	if err != nil {
 		return Set{}, err
 	}
 	return inTx(ctx, s, func(q *dbgen.Queries) (Set, error) {
-		id, err := q.CreateSet(ctx, dbgen.CreateSetParams{OwnerID: owner, Name: in.Name, Description: in.Description})
+		m, err := findMap(ctx, q, mapSlug)
+		if err != nil {
+			return Set{}, err
+		}
+		id, err := q.CreateSet(ctx, dbgen.CreateSetParams{OwnerID: owner, MapID: m.ID, Name: in.Name, Description: in.Description})
 		if err != nil {
 			return Set{}, fmt.Errorf("create set: %w", err)
 		}
@@ -133,8 +152,8 @@ func getSet(ctx context.Context, q *dbgen.Queries, viewer, id uuid.UUID) (Set, e
 	return toSet(viewer, row), nil
 }
 
-// AddToSet puts any lineup at the end of a set of the user. A lineup that is already in the
-// set stays where it is.
+// AddToSet puts any lineup of the map of the set at the end of a set of the user. A lineup
+// that is already in the set stays where it is.
 func (s *Service) AddToSet(ctx context.Context, user, set, lineup uuid.UUID) error {
 	return s.changeSet(ctx, user, set, func(q *dbgen.Queries, current []uuid.UUID) error {
 		if slices.Contains(current, lineup) {
@@ -143,7 +162,11 @@ func (s *Service) AddToSet(ctx context.Context, user, set, lineup uuid.UUID) err
 		if len(current) >= MaxSetLineups {
 			return ErrSetFull
 		}
-		if _, err := q.AddSetLineup(ctx, dbgen.AddSetLineupParams{SetID: set, LineupID: lineup}); err != nil {
+		_, err := q.AddSetLineup(ctx, dbgen.AddSetLineupParams{SetID: set, LineupID: lineup})
+		if violates(err, setItemSetKey) {
+			return ErrOtherMap
+		}
+		if err != nil {
 			return notFoundOr("add lineup to set", err)
 		}
 		return nil
@@ -223,9 +246,16 @@ func notFoundOr(action string, err error) error {
 	return fmt.Errorf("%s: %w", action, err)
 }
 
+// violates reports whether err says that a change breaks the constraint.
+func violates(err error, constraint string) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.ConstraintName == constraint
+}
+
 func toSet(viewer uuid.UUID, row dbgen.GetSetRow) Set {
 	set := Set{
 		ID:          row.ID,
+		Map:         row.MapSlug,
 		SetInput:    SetInput{Name: row.Name, Description: row.Description},
 		LineupCount: int(row.LineupCount),
 		Editable:    row.OwnerID == viewer,

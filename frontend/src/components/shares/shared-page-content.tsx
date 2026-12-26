@@ -5,7 +5,7 @@ import { CopiedFrom } from "@/components/shares/copied-from";
 import { GrenadeIcon } from "@/components/lineups/grenade-symbol";
 import { LineupDetails } from "@/components/lineups/lineup-details";
 import { CopyToLibrary } from "@/components/shares/copy-to-library";
-import { getMap, getMaps } from "@/lib/maps";
+import { getMap, getMaps, mapName } from "@/lib/maps";
 import type { Lineup } from "@/lib/lineups/schema";
 import {
   getSharedLineup,
@@ -97,7 +97,7 @@ export async function SharedSetContent({
           <CopyToLibrary kind="sets" token={token} libraryId={libraryId} />
         }
       >
-        Shared by {owner}
+        {mapName(maps, set.map)} · Shared by {owner}
       </SharedHeading>
       <CopiedFrom owner={set.copiedFrom} />
       {set.description && (
@@ -116,13 +116,8 @@ export async function SharedSetContent({
                 className="flex items-center gap-3 rounded-lg border bg-card px-4 py-3 transition-colors hover:border-primary/60 hover:bg-muted"
               >
                 <GrenadeIcon type={lineup.grenadeType} />
-                <span className="min-w-0">
-                  <span className="block font-medium break-words">
-                    {lineup.title}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {maps.find((map) => map.slug === lineup.map)?.name}
-                  </span>
+                <span className="min-w-0 font-medium break-words">
+                  {lineup.title}
                 </span>
               </Link>
             </li>

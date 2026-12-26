@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import {
   NativeSelect,
-  NativeSelectOptGroup,
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { callApi, type Outcome } from "@/lib/api/call";
@@ -23,9 +22,9 @@ interface SetLineupsProps {
   setId: string;
   /** The lineups of the set in order. */
   lineups: Lineup[];
-  /** The lineups of all users, to add from. */
+  /** The lineups of all users on the map of the set, to add from. */
   library: Lineup[];
-  maps: { slug: string; name: string }[];
+  map: { slug: string; name: string };
   /** Whether the visitor can change the set. */
   editable: boolean;
 }
@@ -35,7 +34,7 @@ export function SetLineups({
   setId,
   lineups,
   library,
-  maps,
+  map,
   editable,
 }: SetLineupsProps) {
   const router = useRouter();
@@ -124,10 +123,11 @@ export function SetLineups({
                 >
                   {lineup.title}
                 </Link>
-                <p className="text-sm text-muted-foreground">
-                  {maps.find((map) => map.slug === lineup.map)?.name}
-                  {lineup.owner && ` · by ${lineup.owner}`}
-                </p>
+                {lineup.owner && (
+                  <p className="text-sm text-muted-foreground">
+                    {`by ${lineup.owner}`}
+                  </p>
+                )}
                 <LineupProgress lineup={lineup} />
               </div>
               {editable && (
@@ -186,22 +186,13 @@ export function SetLineups({
                 <NativeSelectOption value="">
                   Choose a lineup
                 </NativeSelectOption>
-                {maps.map((map) => {
-                  const onMap = available.filter((l) => l.map === map.slug);
-                  return (
-                    onMap.length > 0 && (
-                      <NativeSelectOptGroup key={map.slug} label={map.name}>
-                        {onMap.map((lineup) => (
-                          <NativeSelectOption key={lineup.id} value={lineup.id}>
-                            {lineup.owner
-                              ? `${lineup.title} (by ${lineup.owner})`
-                              : lineup.title}
-                          </NativeSelectOption>
-                        ))}
-                      </NativeSelectOptGroup>
-                    )
-                  );
-                })}
+                {available.map((lineup) => (
+                  <NativeSelectOption key={lineup.id} value={lineup.id}>
+                    {lineup.owner
+                      ? `${lineup.title} (by ${lineup.owner})`
+                      : lineup.title}
+                  </NativeSelectOption>
+                ))}
               </NativeSelect>
               <Button type="submit" disabled={full || next === ""}>
                 Add
@@ -215,8 +206,11 @@ export function SetLineups({
             {!full && available.length === 0 && (
               <FieldDescription>
                 {library.length === 0
-                  ? "There are no lineups yet. Create them on the page of a map."
-                  : "All lineups are in this set."}
+                  ? "There are no lineups on this map yet. "
+                  : "All lineups of this map are in the set. "}
+                <Link href={`/maps/${map.slug}`}>
+                  {`Create one on ${map.name}`}
+                </Link>
               </FieldDescription>
             )}
           </Field>

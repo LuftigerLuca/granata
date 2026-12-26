@@ -26,3 +26,8 @@ export async function getMap(slug: string, fetchImpl?: typeof fetch) {
   }
   return data;
 }
+
+/** The name of a map, or its slug when the map is no longer active. */
+export function mapName(maps: { slug: string; name: string }[], slug: string) {
+  return maps.find((map) => map.slug === slug)?.name ?? slug;
+}

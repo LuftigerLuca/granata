@@ -7,6 +7,10 @@ vi.mock("@/lib/progress/queries", () => ({
   getProgressSummary: () => getProgressSummary(),
 }));
 vi.mock("@/lib/sets/queries", () => ({ getSets: () => getSets() }));
+vi.mock("@/lib/maps", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/maps")>()),
+  getMaps: async () => [{ slug: "nuke", name: "Nuke" }],
+}));
 vi.mock("@/components/auth/invite-button", () => ({
   InviteButton: () => <button>invite</button>,
 }));
@@ -69,10 +73,11 @@ describe("HomeContent", () => {
     expect(screen.queryByRole("progressbar")).toBeNull();
   });
 
-  it("links to the latest five sets", async () => {
+  it("links to the latest five sets and names their maps", async () => {
     getSets.mockResolvedValue(
       [6, 5, 4, 3, 2, 1].map((id) => ({
         id,
+        map: "nuke",
         name: `Set ${id}`,
         lineupCount: 0,
       })),
@@ -82,7 +87,7 @@ describe("HomeContent", () => {
     const sets = within(screen.getByRole("region", { name: "Latest sets" }));
     expect(
       sets.getAllByRole("listitem").map((item) => item.textContent),
-    ).toEqual([6, 5, 4, 3, 2].map((id) => `Set ${id}0 lineups`));
+    ).toEqual([6, 5, 4, 3, 2].map((id) => `Set ${id}Nuke · 0 lineups`));
     expect(sets.getByRole("link", { name: "All sets" })).toHaveAttribute(
       "href",
       "/sets",

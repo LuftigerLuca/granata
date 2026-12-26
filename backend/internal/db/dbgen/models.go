@@ -558,12 +558,14 @@ type LineupSet struct {
 	ShareToken      pgtype.Text
 	CopiedFromID    uuid.NullUUID
 	CopiedFromOwner pgtype.Text
+	MapID           uuid.UUID
 }
 
 type LineupSetItem struct {
 	SetID    uuid.UUID
 	LineupID uuid.UUID
 	Position int32
+	MapID    uuid.UUID
 }
 
 type LineupTag struct {

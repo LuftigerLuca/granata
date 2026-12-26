@@ -5,15 +5,25 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { FormError } from "@/components/auth/form-error";
-import { TextareaField, TextField } from "@/components/lineups/fields";
+import {
+  SelectField,
+  TextareaField,
+  TextField,
+} from "@/components/lineups/fields";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
 import { callApi } from "@/lib/api/call";
 import { createApiClient } from "@/lib/api/client";
 import { setSchema, type LineupSet, type SetValues } from "@/lib/sets/schema";
 
-/** Creates a set or, with one given, changes its name and description. */
-export function SetForm({ set }: { set?: LineupSet }) {
+/**
+ * Creates a set for one of the maps or, with a set given, changes its name and
+ * description. The map of a set never changes.
+ */
+export function SetForm(
+  props: { set: LineupSet } | { maps: { slug: string; name: string }[] },
+) {
+  const set = "set" in props ? props.set : undefined;
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const {
@@ -24,12 +34,13 @@ export function SetForm({ set }: { set?: LineupSet }) {
   } = useForm<SetValues>({
     resolver: zodResolver(setSchema),
     defaultValues: {
+      map: set?.map ?? "",
       name: set?.name ?? "",
       description: set?.description ?? "",
     },
   });
 
-  async function onSubmit(body: SetValues) {
+  async function onSubmit({ map, ...body }: SetValues) {
     setError(null);
     const outcome = await callApi(() =>
       set
@@ -37,7 +48,7 @@ export function SetForm({ set }: { set?: LineupSet }) {
             params: { path: { id: set.id } },
             body,
           })
-        : createApiClient().POST("/sets", { body }),
+        : createApiClient().POST("/sets", { body: { map, ...body } }),
     );
     if (!outcome.ok) {
       setError(outcome.message);
@@ -55,6 +66,17 @@ export function SetForm({ set }: { set?: LineupSet }) {
     <form onSubmit={handleSubmit(onSubmit)} noValidate>
       <FieldGroup>
         <FormError message={error} />
+        {"maps" in props && (
+          <SelectField
+            label="Map"
+            error={errors.map}
+            options={{
+              "": "Choose a map",
+              ...Object.fromEntries(props.maps.map((m) => [m.slug, m.name])),
+            }}
+            {...register("map")}
+          />
+        )}
         <TextField label="Name" error={errors.name} {...register("name")} />
         <TextareaField
           label="Description"

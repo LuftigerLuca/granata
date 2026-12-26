@@ -13,6 +13,7 @@ import { DeleteSet } from "./delete-set";
 
 const set = {
   id: "7",
+  map: "mirage",
   name: "A execute",
   description: "",
   lineupCount: 0,

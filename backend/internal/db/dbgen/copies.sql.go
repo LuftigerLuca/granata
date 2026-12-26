@@ -69,8 +69,8 @@ func (q *Queries) CopyMedia(ctx context.Context, arg CopyMediaParams) error {
 }
 
 const copySet = `-- name: CopySet :one
-INSERT INTO lineup_sets (owner_id, copied_from_id, copied_from_owner, name, description)
-SELECT $1, s.id, u.username, s.name, s.description
+INSERT INTO lineup_sets (owner_id, copied_from_id, copied_from_owner, map_id, name, description)
+SELECT $1, s.id, u.username, s.map_id, s.name, s.description
 FROM lineup_sets s JOIN users u ON u.id = s.owner_id
 WHERE s.id = $2
 RETURNING id
@@ -86,6 +86,25 @@ func (q *Queries) CopySet(ctx context.Context, arg CopySetParams) (uuid.UUID, er
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const detachMovedCopies = `-- name: DetachMovedCopies :exec
+UPDATE lineups mine SET copied_from_id = NULL, copied_from_owner = NULL
+FROM lineup_set_items i
+WHERE i.set_id = $1 AND mine.owner_id = $2
+  AND mine.copied_from_id = i.lineup_id AND mine.map_id <> i.map_id
+`
+
+type DetachMovedCopiesParams struct {
+	SetID   uuid.UUID
+	OwnerID uuid.UUID
+}
+
+// A copy that is on another map than its original by now does not fit into a copy of the set.
+// It becomes a lineup of its own, so that the user can get a new copy.
+func (q *Queries) DetachMovedCopies(ctx context.Context, arg DetachMovedCopiesParams) error {
+	_, err := q.db.Exec(ctx, detachMovedCopies, arg.SetID, arg.OwnerID)
+	return err
 }
 
 const lockCopies = `-- name: LockCopies :exec

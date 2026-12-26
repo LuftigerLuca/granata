@@ -29,11 +29,11 @@ test("the start page shows what is due and the latest set", async ({
   });
   // Unique, because the page shows the sets of all users.
   const set = `Set of ${uniqueUsername()}`;
-  await page.request.post("/api/sets", { data: { name: set } });
+  await page.request.post("/api/sets", { data: { map: "mirage", name: set } });
 
   await page.goto("/");
   await expect(page.getByText("0 of 1 lineup known")).toBeVisible();
-  await expect(page.getByRole("link", { name: set })).toBeVisible();
+  await expect(page.getByRole("link", { name: set })).toContainText("Mirage");
   await page.getByRole("link", { name: "Practice 1 due lineup" }).click();
   await page.getByRole("button", { name: "Show solution" }).click();
   await page.getByRole("button", { name: "Good" }).click();

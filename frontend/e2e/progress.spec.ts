@@ -40,7 +40,7 @@ test("the learning status is changed in the lists and on the page of a lineup", 
   ).json();
   expect(items[0].progress).toEqual({ status: "learning", favorite: true });
   const created = await page.request.post("/api/sets", {
-    data: { name: "A execute" },
+    data: { map: "mirage", name: "A execute" },
   });
   const { id } = await created.json();
   await page.request.put(`/api/sets/${id}/lineups/${items[0].id}`);

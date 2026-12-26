@@ -13,8 +13,8 @@ import (
 )
 
 const addSetLineup = `-- name: AddSetLineup :one
-INSERT INTO lineup_set_items (set_id, lineup_id, position)
-SELECT $1::uuid, l.id,
+INSERT INTO lineup_set_items (set_id, lineup_id, map_id, position)
+SELECT $1::uuid, l.id, l.map_id,
     (SELECT coalesce(max(i.position), 0) + 1 FROM lineup_set_items i WHERE i.set_id = $1::uuid)
 FROM lineups l WHERE l.id = $2
 RETURNING lineup_id
@@ -25,7 +25,8 @@ type AddSetLineupParams struct {
 	LineupID uuid.UUID
 }
 
-// The lineup comes after the existing ones. No row is added for an unknown lineup.
+// The lineup comes after the existing ones. No row is added for an unknown lineup; one of
+// another map than the set violates lineup_set_items_set_fkey.
 func (q *Queries) AddSetLineup(ctx context.Context, arg AddSetLineupParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, addSetLineup, arg.SetID, arg.LineupID)
 	var lineup_id uuid.UUID
@@ -34,18 +35,24 @@ func (q *Queries) AddSetLineup(ctx context.Context, arg AddSetLineupParams) (uui
 }
 
 const createSet = `-- name: CreateSet :one
-INSERT INTO lineup_sets (owner_id, name, description) VALUES ($1, $2, $3)
+INSERT INTO lineup_sets (owner_id, map_id, name, description) VALUES ($1, $2, $3, $4)
 RETURNING id
 `
 
 type CreateSetParams struct {
 	OwnerID     uuid.UUID
+	MapID       uuid.UUID
 	Name        string
 	Description string
 }
 
 func (q *Queries) CreateSet(ctx context.Context, arg CreateSetParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, createSet, arg.OwnerID, arg.Name, arg.Description)
+	row := q.db.QueryRow(ctx, createSet,
+		arg.OwnerID,
+		arg.MapID,
+		arg.Name,
+		arg.Description,
+	)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -62,9 +69,10 @@ func (q *Queries) DeleteSet(ctx context.Context, id uuid.UUID) error {
 
 const getSet = `-- name: GetSet :one
 SELECT s.id, s.owner_id, s.name, s.description, s.copied_from_owner, s.created_at, s.updated_at,
-    u.username AS owner_name,
+    m.slug AS map_slug, u.username AS owner_name,
     (SELECT count(*) FROM lineup_set_items i WHERE i.set_id = s.id) AS lineup_count
 FROM lineup_sets s
+JOIN maps m ON m.id = s.map_id
 JOIN users u ON u.id = s.owner_id
 WHERE s.id = $1
 `
@@ -77,6 +85,7 @@ type GetSetRow struct {
 	CopiedFromOwner pgtype.Text
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
+	MapSlug         string
 	OwnerName       string
 	LineupCount     int64
 }
@@ -93,6 +102,7 @@ func (q *Queries) GetSet(ctx context.Context, id uuid.UUID) (GetSetRow, error) {
 		&i.CopiedFromOwner,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MapSlug,
 		&i.OwnerName,
 		&i.LineupCount,
 	)
@@ -194,9 +204,10 @@ func (q *Queries) ListSetLineupIDs(ctx context.Context, setID uuid.UUID) ([]uuid
 
 const listSets = `-- name: ListSets :many
 SELECT s.id, s.owner_id, s.name, s.description, s.copied_from_owner, s.created_at, s.updated_at,
-    u.username AS owner_name,
+    m.slug AS map_slug, u.username AS owner_name,
     (SELECT count(*) FROM lineup_set_items i WHERE i.set_id = s.id) AS lineup_count
 FROM lineup_sets s
+JOIN maps m ON m.id = s.map_id
 JOIN users u ON u.id = s.owner_id
 ORDER BY s.created_at DESC, s.id
 `
@@ -209,6 +220,7 @@ type ListSetsRow struct {
 	CopiedFromOwner pgtype.Text
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
+	MapSlug         string
 	OwnerName       string
 	LineupCount     int64
 }
@@ -230,6 +242,7 @@ func (q *Queries) ListSets(ctx context.Context) ([]ListSetsRow, error) {
 			&i.CopiedFromOwner,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.MapSlug,
 			&i.OwnerName,
 			&i.LineupCount,
 		); err != nil {

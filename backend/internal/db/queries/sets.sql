@@ -1,5 +1,5 @@
 -- name: CreateSet :one
-INSERT INTO lineup_sets (owner_id, name, description) VALUES (@owner_id, @name, @description)
+INSERT INTO lineup_sets (owner_id, map_id, name, description) VALUES (@owner_id, @map_id, @name, @description)
 RETURNING id;
 
 -- name: UpdateSet :exec
@@ -11,17 +11,19 @@ DELETE FROM lineup_sets WHERE id = @id;
 -- ListSets has the same columns, so that both share one conversion.
 -- name: GetSet :one
 SELECT s.id, s.owner_id, s.name, s.description, s.copied_from_owner, s.created_at, s.updated_at,
-    u.username AS owner_name,
+    m.slug AS map_slug, u.username AS owner_name,
     (SELECT count(*) FROM lineup_set_items i WHERE i.set_id = s.id) AS lineup_count
 FROM lineup_sets s
+JOIN maps m ON m.id = s.map_id
 JOIN users u ON u.id = s.owner_id
 WHERE s.id = @id;
 
 -- name: ListSets :many
 SELECT s.id, s.owner_id, s.name, s.description, s.copied_from_owner, s.created_at, s.updated_at,
-    u.username AS owner_name,
+    m.slug AS map_slug, u.username AS owner_name,
     (SELECT count(*) FROM lineup_set_items i WHERE i.set_id = s.id) AS lineup_count
 FROM lineup_sets s
+JOIN maps m ON m.id = s.map_id
 JOIN users u ON u.id = s.owner_id
 ORDER BY s.created_at DESC, s.id;
 
@@ -43,10 +45,11 @@ SELECT owner_id FROM lineup_sets WHERE id = @id FOR UPDATE;
 -- name: ListSetLineupIDs :many
 SELECT lineup_id FROM lineup_set_items WHERE set_id = @set_id ORDER BY position;
 
--- The lineup comes after the existing ones. No row is added for an unknown lineup.
+-- The lineup comes after the existing ones. No row is added for an unknown lineup; one of
+-- another map than the set violates lineup_set_items_set_fkey.
 -- name: AddSetLineup :one
-INSERT INTO lineup_set_items (set_id, lineup_id, position)
-SELECT @set_id::uuid, l.id,
+INSERT INTO lineup_set_items (set_id, lineup_id, map_id, position)
+SELECT @set_id::uuid, l.id, l.map_id,
     (SELECT coalesce(max(i.position), 0) + 1 FROM lineup_set_items i WHERE i.set_id = @set_id::uuid)
 FROM lineups l WHERE l.id = @lineup_id
 RETURNING lineup_id;

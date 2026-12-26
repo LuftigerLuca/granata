@@ -74,6 +74,7 @@ type fakeLineups struct {
 	progress lineups.ProgressChange
 	grade    srs.Grade
 	limit    int
+	setMap   string
 	setInput lineups.SetInput
 	set      *lineups.Set // GetSet answers with these if they are set
 	lineup   *lineups.Lineup

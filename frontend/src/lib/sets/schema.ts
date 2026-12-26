@@ -8,6 +8,7 @@ export type LineupSet = components["schemas"]["LineupSet"];
 export const MAX_SET_LINEUPS = 100;
 
 export const setSchema = z.object({
+  map: z.string().min(1, "Choose a map."),
   name: z
     .string()
     .trim()
