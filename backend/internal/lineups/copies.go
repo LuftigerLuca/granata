@@ -41,6 +41,9 @@ func (s *Service) CopySharedSet(ctx context.Context, user uuid.UUID, token strin
 		if err != nil {
 			return uuid.Nil, false, notFoundOr("copy set", err)
 		}
+		if err := q.DetachMovedCopies(ctx, dbgen.DetachMovedCopiesParams{SetID: found.ID, OwnerID: user}); err != nil {
+			return uuid.Nil, false, fmt.Errorf("detach moved copies: %w", err)
+		}
 		lineups, err := q.LockSetLineupsToCopy(ctx, dbgen.LockSetLineupsToCopyParams{SetID: found.ID, OwnerID: user})
 		if err != nil {
 			return uuid.Nil, false, fmt.Errorf("list lineups to copy: %w", err)

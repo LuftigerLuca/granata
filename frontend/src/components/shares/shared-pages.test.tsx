@@ -29,7 +29,8 @@ vi.mock("./copy-to-library", () => ({
     </p>
   ),
 }));
-vi.mock("@/lib/maps", () => ({
+vi.mock("@/lib/maps", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/maps")>()),
   getMap: async (slug: string) => ({ slug, name: `Map ${slug}`, layers: [] }),
   getMaps: async () => [{ slug: "nuke", name: "Map nuke" }],
 }));
@@ -53,7 +54,7 @@ const lineup = {
   map: "nuke",
   grenadeType: "smoke",
 };
-const set = { id: "1", name: "A execute", description: "Fast." };
+const set = { id: "1", map: "nuke", name: "A execute", description: "Fast." };
 const params = Promise.resolve({ token: "abc", lineupId: "7" });
 
 /** Renders async server components. */
@@ -89,18 +90,17 @@ describe("SharedLineupContent", () => {
 });
 
 describe("SharedSetContent", () => {
-  it("shows the set and links to its lineups", async () => {
+  it("shows the set with its map and links to its lineups", async () => {
     await show(await SharedSetContent({ params }));
 
     expect(
       screen.getByRole("heading", { level: 1, name: "A execute" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Shared by alice")).toBeInTheDocument();
+    expect(screen.getByText("Map nuke · Shared by alice")).toBeInTheDocument();
     expect(screen.getByText("Fast.")).toBeInTheDocument();
     expect(screen.getByText("copy sets abc, have s9")).toBeInTheDocument();
     const link = screen.getByRole("link", { name: /Vent smoke/ });
     expect(link).toHaveAttribute("href", "/shared/sets/abc/lineups/7");
-    expect(link).toHaveTextContent("Map nuke");
     expect(getSharedSet).toHaveBeenCalledWith("abc");
   });
 

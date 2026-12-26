@@ -9,20 +9,41 @@ import { ShareLink } from "@/components/shares/share-link";
 import { buttonVariants } from "@/components/ui/button";
 import { NO_FILTERS } from "@/lib/lineups/filters";
 import { getLineups } from "@/lib/lineups/queries";
-import { getMaps } from "@/lib/maps";
+import { getMaps, mapName } from "@/lib/maps";
 import { getSet, getSets } from "@/lib/sets/queries";
 import { getShareToken } from "@/lib/shares/queries";
 import { cn } from "@/lib/utils";
 
-/** The sets of all users as links. Reads the session, so it needs a Suspense boundary. */
+/** The form for a new set. Reads the session, so it needs a Suspense boundary. */
+export async function NewSet() {
+  return <SetForm maps={await getMaps()} />;
+}
+
+/** The sets of all users as links, grouped by map. Reads the session, so it needs a Suspense boundary. */
 export async function SetList() {
-  const sets = await getSets();
+  const [sets, maps] = await Promise.all([getSets(), getMaps()]);
   if (sets.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">There are no sets yet.</p>
     );
   }
-  return <SetLinks sets={sets} />;
+  // In the order of the maps; sets of maps that are no longer active come last.
+  const slugs = new Set(
+    [...maps, ...sets.map((s) => ({ slug: s.map }))].map((m) => m.slug),
+  );
+  return [...slugs]
+    .map((slug) => ({ slug, onMap: sets.filter((s) => s.map === slug) }))
+    .filter(({ onMap }) => onMap.length > 0)
+    .map(({ slug, onMap }) => (
+      <section
+        key={slug}
+        aria-labelledby={`sets-${slug}`}
+        className="flex flex-col gap-3"
+      >
+        <h2 id={`sets-${slug}`}>{mapName(maps, slug)}</h2>
+        <SetLinks sets={onMap} />
+      </section>
+    ));
 }
 
 /** One set with its lineups. Reads the session, so it needs a Suspense boundary. */
@@ -32,13 +53,15 @@ export async function SetContent({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [{ set, lineups }, library, maps] = await Promise.all([
-    getSet(id),
-    getLineups(undefined, NO_FILTERS),
-    getMaps(),
-  ]);
+  const [{ set, lineups }, maps] = await Promise.all([getSet(id), getMaps()]);
   // Only the owner can change and share it.
-  const token = set.editable ? await getShareToken("sets", id) : undefined;
+  const [library, token] = set.editable
+    ? await Promise.all([
+        getLineups(set.map, NO_FILTERS),
+        getShareToken("sets", id),
+      ])
+    : [[]];
+  const map = { slug: set.map, name: mapName(maps, set.map) };
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -50,6 +73,11 @@ export async function SetContent({
             Sets
           </Link>
           <h1 className="normal-case break-words">{set.name}</h1>
+          <p className="text-sm text-muted-foreground">
+            <Link href={`/maps/${map.slug}`} className="underline">
+              {map.name}
+            </Link>
+          </p>
         </div>
         {set.editable && (
           <Link
@@ -73,7 +101,7 @@ export async function SetContent({
         setId={set.id}
         lineups={lineups}
         library={library}
-        maps={maps}
+        map={map}
         editable={set.editable}
       />
       {set.editable && <ShareLink kind="sets" id={set.id} token={token} />}
@@ -88,7 +116,7 @@ export async function EditSetContent({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { set } = await getSet(id);
+  const [{ set }, maps] = await Promise.all([getSet(id), getMaps()]);
   if (!set.editable) {
     notFound();
   }
@@ -98,6 +126,9 @@ export async function EditSetContent({
       <Link href={`/sets/${set.id}`} className="text-sm underline">
         Back to the set
       </Link>
+      <p className="text-sm text-muted-foreground">
+        {`Map: ${mapName(maps, set.map)}. The map of a set cannot be changed.`}
+      </p>
       {/* A changed set starts a fresh form instead of showing old values. */}
       <SetForm key={`${set.id} ${set.updatedAt}`} set={set} />
       <DeleteSet set={set} />

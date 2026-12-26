@@ -22,7 +22,7 @@ The app is private for now: access is invitation-only.
 - Filters by grenade type, side, tags and free text
 
 ### Sets and sharing
-- Sets group lineups, e.g. "Mirage A execute, T side"
+- Sets group lineups of one map, e.g. "Mirage A execute, T side"
 - Everybody with an account can read and practice all sets and lineups; only the owner can change them
 - Share a set or lineup with a link, revoke it at any time
 - Copy shared lineups into your own library

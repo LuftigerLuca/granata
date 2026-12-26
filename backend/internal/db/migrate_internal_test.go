@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"slices"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -161,5 +163,93 @@ func TestRenamingTheUpperLayerOfNuke(t *testing.T) {
 	}
 	if got := layerSlugs(t, pool); len(got) != 2 || got[0] != "upper" || got[1] != "lower" {
 		t.Errorf("layers after reverting = %v, want [upper lower]", got)
+	}
+}
+
+// TestGivingSetsAMap checks the data migration with sets from before sets had a map.
+func TestGivingSetsAMap(t *testing.T) {
+	ctx := context.Background()
+	pool, err := Connect(ctx, testutil.StartPostgres(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if err := migrate(ctx, pool, migrationsUpTo(t, 16)); err != nil {
+		t.Fatal(err)
+	}
+
+	// The ids end in the title of the lineup or the number of the set. The items are not in
+	// the order of their positions.
+	const setup = `
+		INSERT INTO users (id, username, password_hash) VALUES ('00000000-0000-0000-0000-000000000001', 'alice', 'hash');
+		INSERT INTO maps (id, slug, name) VALUES
+			('00000000-0000-0000-0000-0000000000f1', 'mirage', 'Mirage'),
+			('00000000-0000-0000-0000-0000000000f2', 'nuke', 'Nuke');
+		INSERT INTO map_layers (map_id, slug, name, position) SELECT id, 'default', 'Default', 1 FROM maps;
+		INSERT INTO lineups (id, owner_id, map_id, throw_layer_id, target_layer_id, title, grenade_type, side, technique, strength,
+			throw_x, throw_y, target_x, target_y, pitch, yaw)
+		SELECT ('00000000-0000-0000-0000-0000000000' || v.title)::uuid, '00000000-0000-0000-0000-000000000001', m.id, l.id, l.id,
+			v.title, 'smoke', 't', 'standing', 'left_click', 0, 0, 0, 0, 0, 0
+		FROM (VALUES ('a1', 'mirage'), ('a2', 'mirage'), ('b1', 'nuke'), ('b2', 'nuke')) v (title, map)
+		JOIN maps m ON m.slug = v.map JOIN map_layers l ON l.map_id = m.id;
+		INSERT INTO lineup_sets (id, owner_id, name, description, share_token, copied_from_id, copied_from_owner) VALUES
+			('00000000-0000-0000-0000-000000000011', '00000000-0000-0000-0000-000000000001', 'One map', '', NULL, NULL, NULL),
+			('00000000-0000-0000-0000-000000000012', '00000000-0000-0000-0000-000000000001', 'Mixed', 'Fast.', repeat('x', 26), gen_random_uuid(), 'bobby'),
+			('00000000-0000-0000-0000-000000000013', '00000000-0000-0000-0000-000000000001', 'Empty', '', NULL, NULL, NULL),
+			('00000000-0000-0000-0000-000000000014', '00000000-0000-0000-0000-000000000001', repeat('n', 120), '', NULL, NULL, NULL);
+		INSERT INTO lineup_set_items (set_id, lineup_id, position)
+		SELECT ('00000000-0000-0000-0000-0000000000' || v.set)::uuid, ('00000000-0000-0000-0000-0000000000' || v.lineup)::uuid, v.position
+		FROM (VALUES
+			('11', 'a1', 2), ('11', 'a2', 1),
+			('12', 'a1', 4), ('12', 'b1', 3), ('12', 'a2', 2), ('12', 'b2', 1),
+			('14', 'a1', 1), ('14', 'b1', 2)) v (set, lineup, position)`
+	if _, err := pool.Exec(ctx, setup); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+
+	rows, err := pool.Query(ctx, `
+		SELECT concat_ws('|',
+			CASE WHEN s.id::text LIKE '00000000-%' THEN right(s.id::text, 2) ELSE 'new' END,
+			m.slug, s.name, s.description, s.share_token, s.copied_from_owner,
+			(SELECT string_agg(l.title, ',' ORDER BY i.position) FROM lineup_set_items i JOIN lineups l ON l.id = i.lineup_id WHERE i.set_id = s.id))
+		FROM lineup_sets s JOIN maps m ON m.id = s.map_id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(got)
+	want := []string{
+		"11|mirage|One map||a2,a1",
+		"12|nuke|Mixed (Nuke)|Fast.|xxxxxxxxxxxxxxxxxxxxxxxxxx|bobby|b2,b1",
+		"14|mirage|" + strings.Repeat("n", 111) + " (Mirage)||a1",
+		"new|mirage|Mixed (Mirage)|Fast.|a2,a1",
+		"new|nuke|" + strings.Repeat("n", 113) + " (Nuke)||b1",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("sets after the migration\n got: %q\nwant: %q", got, want)
+	}
+	var lineups int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM lineups`).Scan(&lineups); err != nil || lineups != 4 {
+		t.Errorf("lineups after the migration = %d, %v, want all 4", lineups, err)
+	}
+
+	// And back: the sets stay, without a map.
+	err = withProvider(pool, migrations.FS, func(p *goose.Provider) error {
+		_, err := p.DownTo(ctx, 16)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sets, items int
+	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM lineup_sets), (SELECT count(*) FROM lineup_set_items)`).Scan(&sets, &items); err != nil || sets != 5 || items != 8 {
+		t.Errorf("after reverting: %d sets with %d lineups, %v, want 5 with 8", sets, items, err)
 	}
 }

@@ -7,21 +7,29 @@ import {
   uniqueUsername,
 } from "./support";
 
-test("a user collects lineups in a set, sorts them and deletes the set", async ({
+test("a user collects lineups of a map in a set, sorts them and deletes the set", async ({
   page,
 }) => {
   await register(page, uniqueUsername(), createInvitationCode());
   await createLineup(page, { title: "Window smoke" });
-  await createLineup(page, { title: "Vent smoke", map: "nuke" });
+  await createLineup(page, { title: "Vent smoke" });
+  // Unique, because the lineups of all users are offered.
+  const elsewhere = `Smoke of ${uniqueUsername()}`;
+  await createLineup(page, { title: elsewhere, map: "nuke" });
 
   await page.getByRole("link", { name: "Sets", exact: true }).click();
+  await page.getByRole("combobox", { name: "Map" }).selectOption("Mirage");
   await page.getByRole("textbox", { name: "Name" }).fill("A execute");
   await page.getByRole("button", { name: "Create set" }).click();
 
   await expect(page).toHaveURL(/\/sets\/[0-9a-f-]+$/);
   await expect(page.getByRole("heading", { name: "A execute" })).toBeVisible();
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Mirage" }),
+  ).toHaveAttribute("href", "/maps/mirage");
   const items = page.getByRole("main").getByRole("listitem");
   const picker = page.getByRole("combobox", { name: "Add a lineup" });
+  await expect(picker.getByRole("option", { name: elsewhere })).toHaveCount(0);
   for (const [index, title] of ["Window smoke", "Vent smoke"].entries()) {
     await picker.selectOption(title);
     await page.getByRole("button", { name: "Add", exact: true }).click();
@@ -40,12 +48,15 @@ test("a user collects lineups in a set, sorts them and deletes the set", async (
   await expect(items).toHaveText([/Window smoke/]);
 
   await page.getByRole("link", { name: "Edit" }).click();
+  await expect(page.getByRole("combobox", { name: "Map" })).toHaveCount(0);
   await page.getByRole("textbox", { name: "Name" }).fill("B execute");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("heading", { name: "B execute" })).toBeVisible();
 
   await page.getByRole("main").getByRole("link", { name: "Sets" }).click();
-  const link = page.getByRole("link", { name: /B execute/ });
+  const link = page
+    .getByRole("region", { name: "Mirage" })
+    .getByRole("link", { name: /B execute/ });
   await expect(link).toContainText("1 lineup");
   await link.click();
   await page.getByRole("link", { name: "Edit" }).click();
@@ -58,13 +69,42 @@ test("a user collects lineups in a set, sorts them and deletes the set", async (
   await expect(link).toHaveCount(0);
 });
 
+test("a set and its lineups stay on one map", async ({ page }) => {
+  await register(page, uniqueUsername(), createInvitationCode());
+  const api = page.request;
+  await createLineup(page, { title: "Vent smoke", map: "nuke" });
+  const [lineup] = (await (await api.get("/api/lineups?mine=true")).json())
+    .items;
+  const create = async (map: string) =>
+    api.post("/api/sets", { data: { map, name: "Execute" } });
+  expect((await create("atlantis")).status()).toBe(400);
+  const [mirage, nuke] = [
+    await (await create("mirage")).json(),
+    await (await create("nuke")).json(),
+  ];
+
+  const add = (set: { id: string }) =>
+    api.put(`/api/sets/${set.id}/lineups/${lineup.id}`);
+  const refused = await add(mirage);
+  expect(refused.status()).toBe(409);
+  expect((await refused.json()).code).toBe("other_map");
+  expect((await add(nuke)).status()).toBe(204);
+
+  const change = (data: object) =>
+    api.put(`/api/lineups/${lineup.id}`, { data: { ...lineup, ...data } });
+  expect((await change({ map: "mirage" })).status()).toBe(409);
+  expect((await change({ title: "Ramp smoke" })).status()).toBe(200);
+});
+
 test("nobody else can change a set", async ({
   request,
   playwright,
   baseURL,
 }) => {
   await registerViaApi(request);
-  const created = await request.post("/api/sets", { data: { name: "Mine" } });
+  const created = await request.post("/api/sets", {
+    data: { map: "mirage", name: "Mine" },
+  });
   expect(created.status()).toBe(201);
   const { id } = await created.json();
 
@@ -92,7 +132,9 @@ test("everybody sees the sets and lineups of the others", async ({
     await page.request.get("/api/lineups?mine=true")
   ).json();
   const name = `Set of ${owner}`;
-  const created = await page.request.post("/api/sets", { data: { name } });
+  const created = await page.request.post("/api/sets", {
+    data: { map: "mirage", name },
+  });
   const { id } = await created.json();
   await page.request.put(`/api/sets/${id}/lineups/${items[0].id}`);
 
@@ -110,7 +152,9 @@ test("everybody sees the sets and lineups of the others", async ({
   });
   const due = await (await other.request.get("/api/reviews/due")).json();
   expect(due.items).toHaveLength(1);
-  const own = await other.request.post("/api/sets", { data: { name: "Mine" } });
+  const own = await other.request.post("/api/sets", {
+    data: { map: "mirage", name: "Mine" },
+  });
   await other.goto(`/sets/${(await own.json()).id}`);
   await other
     .getByRole("combobox", { name: "Add a lineup" })

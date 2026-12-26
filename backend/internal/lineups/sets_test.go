@@ -15,7 +15,7 @@ import (
 
 func mustCreateSet(t *testing.T, svc *lineups.Service, owner uuid.UUID, name string) lineups.Set {
 	t.Helper()
-	set, err := svc.CreateSet(context.Background(), owner, lineups.SetInput{Name: name})
+	set, err := svc.CreateSet(context.Background(), owner, "nuke", lineups.SetInput{Name: name})
 	if err != nil {
 		t.Fatalf("CreateSet() = %v", err)
 	}
@@ -57,12 +57,12 @@ func TestSetsAreCreatedChangedListedAndDeleted(t *testing.T) {
 	his := mustCreateSet(t, svc, bobby, "Bobby's")
 	his.Owner, his.Editable = "bobby", false // as Alice sees it
 	newer := mustCreateSet(t, svc, alice, "  Retake ")
-	if newer.Name != "Retake" || newer.LineupCount != 0 || newer.CreatedAt.IsZero() {
+	if newer.Map != "nuke" || newer.Name != "Retake" || newer.LineupCount != 0 || newer.CreatedAt.IsZero() {
 		t.Errorf("CreateSet() = %+v, want a trimmed name and no lineups", newer)
 	}
 
 	changed, err := svc.UpdateSet(ctx, alice, set.ID, lineups.SetInput{Name: " A execute ", Description: "Fast."})
-	if err != nil || changed.ID != set.ID || changed.Name != "A execute" || changed.Description != "Fast." ||
+	if err != nil || changed.ID != set.ID || changed.Map != "nuke" || changed.Name != "A execute" || changed.Description != "Fast." ||
 		changed.LineupCount != 3 || !changed.UpdatedAt.After(set.UpdatedAt) || !changed.CreatedAt.Equal(set.CreatedAt) {
 		t.Errorf("UpdateSet() = %+v, %v", changed, err)
 	}
@@ -180,9 +180,9 @@ func TestTheNumberOfLineupsInASetIsLimited(t *testing.T) {
 			SELECT owner_id, map_id, throw_layer_id, target_layer_id, title, grenade_type, side, technique, strength,
 				throw_x, throw_y, target_x, target_y, pitch, yaw
 			FROM lineups, generate_series(1, $2) WHERE id = $3
-			RETURNING id
+			RETURNING id, map_id
 		)
-		INSERT INTO lineup_set_items (set_id, lineup_id, position) SELECT $1, id, row_number() OVER () FROM copies`,
+		INSERT INTO lineup_set_items (set_id, lineup_id, map_id, position) SELECT $1, id, map_id, row_number() OVER () FROM copies`,
 		set.ID, lineups.MaxSetLineups, first.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -204,12 +204,64 @@ func TestSetValidation(t *testing.T) {
 		"NUL in the name":      {Name: "a\x00b"},
 		"NUL in the text":      {Name: "X", Description: "\x00"},
 	} {
-		if _, err := svc.CreateSet(ctx, alice, in); !errors.Is(err, lineups.ErrInvalidInput) {
+		if _, err := svc.CreateSet(ctx, alice, "nuke", in); !errors.Is(err, lineups.ErrInvalidInput) {
 			t.Errorf("%s: CreateSet() = %v, want ErrInvalidInput", name, err)
 		}
 		if _, err := svc.UpdateSet(ctx, alice, set.ID, in); !errors.Is(err, lineups.ErrInvalidInput) {
 			t.Errorf("%s: UpdateSet() = %v, want ErrInvalidInput", name, err)
 		}
+	}
+}
+
+func TestASetNeedsAKnownMap(t *testing.T) {
+	svc, pool := fixture(t)
+	if _, err := pool.Exec(context.Background(), `UPDATE maps SET active = false WHERE slug = 'train'`); err != nil {
+		t.Fatal(err)
+	}
+	for slug, want := range map[string]string{
+		"":         `unknown map ""`,
+		"atlantis": `unknown map "atlantis"`,
+		"train":    `unknown map "train"`,
+		"a\x00b":   "the map is not valid text",
+	} {
+		_, err := svc.CreateSet(context.Background(), alice, slug, lineups.SetInput{Name: "X"})
+		if !errors.Is(err, lineups.ErrInvalidInput) || !strings.Contains(err.Error(), want) {
+			t.Errorf("CreateSet() for the map %q = %v, want ErrInvalidInput containing %q", slug, err, want)
+		}
+	}
+}
+
+func onMirage() lineups.Input {
+	in := valid()
+	in.Map, in.TargetLayer, in.Title = "mirage", "default", "Window"
+	return in
+}
+
+func TestASetOnlyHasLineupsOfItsMap(t *testing.T) {
+	svc, set, ids := setFixture(t)
+	ctx := context.Background()
+	other := mustCreate(t, svc, alice, onMirage())
+
+	if err := svc.AddToSet(ctx, alice, set.ID, other.ID); !errors.Is(err, lineups.ErrOtherMap) {
+		t.Errorf("AddToSet() of a lineup on another map = %v, want ErrOtherMap", err)
+	}
+	if _, err := svc.Update(ctx, alice, ids[0], onMirage()); !errors.Is(err, lineups.ErrInSet) {
+		t.Errorf("Update() with another map = %v, want ErrInSet", err)
+	}
+	checkSetLineups(t, svc, set.ID, "A", "B", "C")
+
+	in := valid()
+	in.Title = "A2"
+	if _, err := svc.Update(ctx, alice, ids[0], in); err != nil {
+		t.Errorf("Update() on the same map = %v, want no error", err)
+	}
+	checkSetLineups(t, svc, set.ID, "A2", "B", "C")
+
+	if err := svc.RemoveFromSet(ctx, alice, set.ID, ids[0]); err != nil {
+		t.Fatal(err)
+	}
+	if moved, err := svc.Update(ctx, alice, ids[0], onMirage()); err != nil || moved.Map != "mirage" {
+		t.Errorf("Update() outside of sets = %+v, %v, want it on the other map", moved, err)
 	}
 }
 
@@ -226,7 +278,7 @@ func TestADatabaseFailureOfASetIsReported(t *testing.T) {
 		name string
 		op   func(*lineups.Service) error
 	}{
-		{"create", func(s *lineups.Service) error { _, err := s.CreateSet(ctx, alice, in); return err }},
+		{"create", func(s *lineups.Service) error { _, err := s.CreateSet(ctx, alice, "nuke", in); return err }},
 		{"update", func(s *lineups.Service) error { _, err := s.UpdateSet(ctx, alice, set.ID, in); return err }},
 		{"list", func(s *lineups.Service) error { _, err := s.ListSets(ctx, alice); return err }},
 		{"add", func(s *lineups.Service) error { return s.AddToSet(ctx, alice, set.ID, lineup.ID) }},

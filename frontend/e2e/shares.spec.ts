@@ -30,7 +30,7 @@ test("a set is shared by link until its owner revokes it", async ({
   );
   expect(uploaded.status()).toBe(201);
   const created = await page.request.post("/api/sets", {
-    data: { name: "A execute" },
+    data: { map: "mirage", name: "A execute" },
   });
   const { id } = await created.json();
   await page.request.put(`/api/sets/${id}/lineups/${items[0].id}`);

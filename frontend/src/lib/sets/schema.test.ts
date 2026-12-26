@@ -3,18 +3,25 @@ import { setSchema } from "./schema";
 
 describe("setSchema", () => {
   it("trims the name", () => {
-    expect(setSchema.parse({ name: " A execute ", description: "" })).toEqual({
+    expect(
+      setSchema.parse({ map: "mirage", name: " A execute ", description: "" }),
+    ).toEqual({
+      map: "mirage",
       name: "A execute",
       description: "",
     });
   });
 
   it.each([
-    ["a blank name", { name: "  ", description: "" }],
-    ["a name that is too long", { name: "😀".repeat(121), description: "" }],
+    ["a missing map", { map: "", name: "A", description: "" }],
+    ["a blank name", { map: "mirage", name: "  ", description: "" }],
+    [
+      "a name that is too long",
+      { map: "mirage", name: "😀".repeat(121), description: "" },
+    ],
     [
       "a description that is too long",
-      { name: "A", description: "x".repeat(4001) },
+      { map: "mirage", name: "A", description: "x".repeat(4001) },
     ],
   ])("refuses %s", (_, values) => {
     expect(setSchema.safeParse(values).success).toBe(false);
@@ -22,7 +29,11 @@ describe("setSchema", () => {
 
   it("counts an emoji as one character", () => {
     expect(
-      setSchema.safeParse({ name: "😀".repeat(120), description: "" }).success,
+      setSchema.safeParse({
+        map: "mirage",
+        name: "😀".repeat(120),
+        description: "",
+      }).success,
     ).toBe(true);
   });
 });

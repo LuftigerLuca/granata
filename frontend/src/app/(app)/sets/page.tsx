@@ -1,6 +1,5 @@
 import { Suspense } from "react";
-import { SetForm } from "@/components/sets/set-form";
-import { SetList } from "@/components/sets/set-page-content";
+import { NewSet, SetList } from "@/components/sets/set-page-content";
 
 export default function SetsPage() {
   return (
@@ -11,7 +10,9 @@ export default function SetsPage() {
       </Suspense>
       <section aria-label="New set" className="flex flex-col gap-4">
         <h2>New set</h2>
-        <SetForm />
+        <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+          <NewSet />
+        </Suspense>
       </section>
     </main>
   );

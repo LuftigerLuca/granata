@@ -476,7 +476,7 @@ type LineupReview struct {
 	Grade ReviewGrade `json:"grade"`
 }
 
-// LineupSet A named collection of lineups.
+// LineupSet A named collection of lineups of one map.
 type LineupSet struct {
 	// CopiedFrom The username of the user whose shared set this is a copy of. Absent when it is not a copy.
 	CopiedFrom  *string   `json:"copiedFrom,omitempty"`
@@ -487,7 +487,12 @@ type LineupSet struct {
 	Editable    bool               `json:"editable"`
 	Id          openapi_types.UUID `json:"id"`
 	LineupCount int                `json:"lineupCount"`
-	Name        string             `json:"name"`
+
+	// Map The slug of the map that the set and all of its lineups belong to.
+	//
+	// Example: mirage
+	Map  string `json:"map"`
+	Name string `json:"name"`
 
 	// Owner The username of the owner. Absent for your own sets and in shared content.
 	Owner     *string   `json:"owner,omitempty"`
@@ -499,11 +504,11 @@ type LineupSetDetails struct {
 	// Lineups The lineups in the order of the set.
 	Lineups []Lineup `json:"lineups"`
 
-	// Set A named collection of lineups.
+	// Set A named collection of lineups of one map.
 	Set LineupSet `json:"set"`
 }
 
-// LineupSetInput The data of a set, as sent to create or change one.
+// LineupSetInput The data of a set that its owner can change.
 type LineupSetInput struct {
 	// Description At most 4000 characters.
 	Description *string `json:"description,omitempty"`
@@ -561,6 +566,22 @@ type MapLayer struct {
 
 	// Slug Example: default
 	Slug string `json:"slug"`
+}
+
+// NewLineupSet The data of a new set.
+type NewLineupSet struct {
+	// Description At most 4000 characters.
+	Description *string `json:"description,omitempty"`
+
+	// Map The slug of the map that the set is for.
+	//
+	// Example: mirage
+	Map string `json:"map"`
+
+	// Name 1 to 120 characters after trimming.
+	//
+	// Example: Mirage A execute
+	Name string `json:"name"`
 }
 
 // ProgressCount defines model for ProgressCount.
@@ -644,7 +665,7 @@ type SharedLineupSet struct {
 	// Owner The username of the owner.
 	Owner string `json:"owner"`
 
-	// Set A named collection of lineups.
+	// Set A named collection of lineups of one map.
 	Set LineupSet `json:"set"`
 }
 
@@ -1073,7 +1094,7 @@ type UpdateLineupProgressJSONRequestBody = LineupProgressChange
 type ReviewLineupJSONRequestBody = LineupReview
 
 // CreateSetJSONRequestBody defines body for CreateSet for application/json ContentType.
-type CreateSetJSONRequestBody = LineupSetInput
+type CreateSetJSONRequestBody = NewLineupSet
 
 // UpdateSetJSONRequestBody defines body for UpdateSet for application/json ContentType.
 type UpdateSetJSONRequestBody = LineupSetInput
@@ -4600,6 +4621,20 @@ func (response UpdateLineup404JSONResponse) VisitUpdateLineupResponse(w http.Res
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLineup409JSONResponse Error
+
+func (response UpdateLineup409JSONResponse) VisitUpdateLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }

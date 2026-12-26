@@ -29,11 +29,19 @@ INSERT INTO lineup_media (lineup_id, kind, storage_path, caption, position)
 SELECT @copy_id, m.kind, @storage_path, m.caption, m.position FROM lineup_media m WHERE m.id = @source_id;
 
 -- name: CopySet :one
-INSERT INTO lineup_sets (owner_id, copied_from_id, copied_from_owner, name, description)
-SELECT @owner_id, s.id, u.username, s.name, s.description
+INSERT INTO lineup_sets (owner_id, copied_from_id, copied_from_owner, map_id, name, description)
+SELECT @owner_id, s.id, u.username, s.map_id, s.name, s.description
 FROM lineup_sets s JOIN users u ON u.id = s.owner_id
 WHERE s.id = @source_id
 RETURNING id;
+
+-- A copy that is on another map than its original by now does not fit into a copy of the set.
+-- It becomes a lineup of its own, so that the user can get a new copy.
+-- name: DetachMovedCopies :exec
+UPDATE lineups mine SET copied_from_id = NULL, copied_from_owner = NULL
+FROM lineup_set_items i
+WHERE i.set_id = @set_id AND mine.owner_id = @owner_id
+  AND mine.copied_from_id = i.lineup_id AND mine.map_id <> i.map_id;
 
 -- The lineups of a set in order, each with what the user already has of it: a copy, or the
 -- original as its owner. The lock keeps them from being deleted until the end of the transaction.

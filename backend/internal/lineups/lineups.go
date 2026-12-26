@@ -187,7 +187,8 @@ func create(ctx context.Context, q *dbgen.Queries, owner uuid.UUID, in Input) (L
 	return finish(ctx, q, owner, id, in.Tags)
 }
 
-// Update replaces all data of a lineup of the owner.
+// Update replaces all data of a lineup of the owner. While the lineup is in a set, its map
+// has to stay the same.
 func (s *Service) Update(ctx context.Context, owner, id uuid.UUID, in Input) (Lineup, error) {
 	in, err := in.normalized()
 	if err != nil {
@@ -209,6 +210,9 @@ func (s *Service) Update(ctx context.Context, owner, id uuid.UUID, in Input) (Li
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Lineup{}, ErrNotFound
+		}
+		if violates(err, setItemLineupKey) {
+			return Lineup{}, ErrInSet
 		}
 		if err != nil {
 			return Lineup{}, fmt.Errorf("update lineup: %w", err)
@@ -365,15 +369,27 @@ type resolved struct {
 	mapID, throwLayerID, targetLayerID uuid.UUID
 }
 
+// findMap returns the active map with the slug. An unknown one is invalid input.
+func findMap(ctx context.Context, q *dbgen.Queries, slug string) (dbgen.Map, error) {
+	if !isText(slug) {
+		return dbgen.Map{}, invalid("the map is not valid text")
+	}
+	m, err := q.GetActiveMapBySlug(ctx, slug)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return dbgen.Map{}, invalid("unknown map %q", slug)
+	}
+	if err != nil {
+		return dbgen.Map{}, fmt.Errorf("find map: %w", err)
+	}
+	return m, nil
+}
+
 // resolve turns the slugs of the input into ids. An unknown map or a layer that
 // the map does not have is invalid input.
 func resolve(ctx context.Context, q *dbgen.Queries, in Input) (resolved, error) {
-	m, err := q.GetActiveMapBySlug(ctx, in.Map)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return resolved{}, invalid("unknown map %q", in.Map)
-	}
+	m, err := findMap(ctx, q, in.Map)
 	if err != nil {
-		return resolved{}, fmt.Errorf("find map: %w", err)
+		return resolved{}, err
 	}
 	layers, err := q.ListLayersByMap(ctx, m.ID)
 	if err != nil {

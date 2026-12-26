@@ -8,14 +8,21 @@ vi.mock("@/lib/sets/queries", () => ({
   getSet: (id: string) => getSet(id),
 }));
 vi.mock("@/lib/lineups/queries", () => ({
-  getLineups: async (map?: string) => [`all lineups (${map})`],
+  getLineups: async (map?: string) => [`all lineups of ${map}`],
 }));
 const getShareToken = vi.fn();
 const notFound = vi.fn(() => {
   throw new Error("not found");
 });
 vi.mock("next/navigation", () => ({ notFound: () => notFound() }));
-vi.mock("@/lib/maps", () => ({ getMaps: async () => ["maps"] }));
+vi.mock("@/lib/maps", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/maps")>()),
+  getMaps: async () => [
+    { slug: "ancient", name: "Ancient" },
+    { slug: "mirage", name: "Mirage" },
+    { slug: "nuke", name: "Nuke" },
+  ],
+}));
 vi.mock("@/lib/shares/queries", () => ({
   getShareToken: (kind: string, id: string) => getShareToken(kind, id),
 }));
@@ -30,13 +37,24 @@ vi.mock("./set-lineups", () => ({
   ),
 }));
 vi.mock("./set-form", () => ({
-  SetForm: ({ set }: { set: { name: string } }) => <p>form of {set.name}</p>,
+  SetForm: ({
+    set,
+    maps,
+  }: {
+    set?: { name: string };
+    maps?: { name: string }[];
+  }) => <p>form of {set?.name ?? maps?.map((m) => m.name).join()}</p>,
 }));
 vi.mock("./delete-set", () => ({
   DeleteSet: ({ set }: { set: { name: string } }) => <p>delete {set.name}</p>,
 }));
 
-import { EditSetContent, SetContent, SetList } from "./set-page-content";
+import {
+  EditSetContent,
+  NewSet,
+  SetContent,
+  SetList,
+} from "./set-page-content";
 
 const params = Promise.resolve({ id: "7" });
 
@@ -50,16 +68,51 @@ beforeEach(() => {
     async (kind: string, id: string) => `token of ${kind} ${id}`,
   );
   getSet.mockImplementation(async (id: string) => ({
-    set: { id, name: "A execute", description: "Fast.", editable: true },
+    set: {
+      id,
+      map: "mirage",
+      name: "A execute",
+      description: "Fast.",
+      editable: true,
+    },
     lineups: ["first"],
   }));
 });
 
+describe("NewSet", () => {
+  it("offers the maps", async () => {
+    render(await NewSet());
+
+    expect(screen.getByText("form of Ancient,Mirage,Nuke")).toBeInTheDocument();
+  });
+});
+
 describe("SetList", () => {
+  it("groups the sets by map in the order of the maps", async () => {
+    getSets.mockResolvedValue([
+      { id: "1", map: "cache", name: "Old", lineupCount: 0 },
+      { id: "2", map: "nuke", name: "Ramp", lineupCount: 0 },
+      { id: "3", map: "mirage", name: "Retake", lineupCount: 0 },
+      { id: "4", map: "nuke", name: "Outside", lineupCount: 0 },
+    ]);
+
+    render(await SetList());
+
+    // Cache is not active any more; Ancient has no sets.
+    expect(
+      screen.getAllByRole("region").map((region) => region.textContent),
+    ).toEqual([
+      "MirageRetake0 lineups",
+      "NukeRamp0 lineupsOutside0 lineups",
+      "cacheOld0 lineups",
+    ]);
+    expect(screen.getByRole("region", { name: "Nuke" })).toBeInTheDocument();
+  });
+
   it("links to the sets and counts their lineups", async () => {
     getSets.mockResolvedValue([
-      { id: "1", name: "A execute", lineupCount: 1 },
-      { id: "2", name: "Retake", lineupCount: 0 },
+      { id: "1", map: "nuke", name: "A execute", lineupCount: 1 },
+      { id: "2", map: "nuke", name: "Retake", lineupCount: 0 },
     ]);
 
     render(await SetList());
@@ -74,6 +127,7 @@ describe("SetList", () => {
     getSets.mockResolvedValue([
       {
         id: "1",
+        map: "nuke",
         name: "A execute",
         lineupCount: 2,
         owner: "alice",
@@ -97,7 +151,7 @@ describe("SetList", () => {
 });
 
 describe("SetContent", () => {
-  it("shows the set with its lineups and the whole library", async () => {
+  it("shows the set with its map, its lineups and all lineups of the map", async () => {
     await renderSet();
 
     expect(
@@ -108,6 +162,10 @@ describe("SetContent", () => {
       "href",
       "/sets",
     );
+    expect(screen.getByRole("link", { name: "Mirage" })).toHaveAttribute(
+      "href",
+      "/maps/mirage",
+    );
     expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute(
       "href",
       "/sets/7/edit",
@@ -116,8 +174,8 @@ describe("SetContent", () => {
       JSON.stringify({
         setId: "7",
         lineups: ["first"],
-        library: ["all lineups (undefined)"],
-        maps: ["maps"],
+        library: ["all lineups of mirage"],
+        map: { slug: "mirage", name: "Mirage" },
         editable: true,
       }),
     );
@@ -134,6 +192,7 @@ describe("SetContent", () => {
     getSet.mockResolvedValue({
       set: {
         id: "7",
+        map: "mirage",
         name: "A execute",
         description: "",
         editable: false,
@@ -153,7 +212,13 @@ describe("SetContent", () => {
 
   it("names the origin of a copy", async () => {
     getSet.mockResolvedValue({
-      set: { id: "7", name: "A execute", description: "", copiedFrom: "alice" },
+      set: {
+        id: "7",
+        map: "mirage",
+        name: "A execute",
+        description: "",
+        copiedFrom: "alice",
+      },
       lineups: [],
     });
 
@@ -164,13 +229,13 @@ describe("SetContent", () => {
 
   it("leaves out an empty description", async () => {
     getSet.mockResolvedValue({
-      set: { id: "7", name: "A execute", description: "" },
+      set: { id: "7", map: "mirage", name: "A execute", description: "" },
       lineups: [],
     });
 
     await renderSet();
 
-    expect(document.querySelectorAll("p")).toHaveLength(1);
+    expect(document.querySelectorAll("p")).toHaveLength(2);
   });
 });
 
@@ -179,6 +244,7 @@ describe("EditSetContent", () => {
     render(await EditSetContent({ params }));
 
     expect(screen.getByText("form of A execute")).toBeInTheDocument();
+    expect(screen.getByText(/^Map: Mirage\./)).toBeInTheDocument();
     expect(screen.getByText("delete A execute")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Back to the set" }),

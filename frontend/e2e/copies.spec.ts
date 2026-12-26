@@ -29,7 +29,9 @@ test("a shared set is copied once and outlives the original", async ({
     headers: { "Content-Type": "image/png" },
   });
   expect(uploaded.status()).toBe(201);
-  const created = await api.post("/api/sets", { data: { name: "A execute" } });
+  const created = await api.post("/api/sets", {
+    data: { map: "mirage", name: "A execute" },
+  });
   const set = `/api/sets/${(await created.json()).id}`;
   await api.put(`${set}/lineups/${items[0].id}`);
   const { token } = await (await api.put(`${set}/share`)).json();

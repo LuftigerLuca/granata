@@ -36,7 +36,9 @@ func (s service) CreateSet(ctx context.Context, request api.CreateSetRequestObje
 	case err != nil:
 		return nil, err
 	}
-	set, err := s.lineups.CreateSet(ctx, user.ID, toSetInput(*request.Body))
+	set, err := s.lineups.CreateSet(ctx, user.ID, request.Body.Map, lineups.SetInput{
+		Name: request.Body.Name, Description: valueOr(request.Body.Description, ""),
+	})
 	switch {
 	case errors.Is(err, lineups.ErrInvalidInput):
 		return api.CreateSet400JSONResponse{Code: "invalid_input", Message: err.Error()}, nil
@@ -72,7 +74,9 @@ func (s service) UpdateSet(ctx context.Context, request api.UpdateSetRequestObje
 	case err != nil:
 		return nil, err
 	}
-	set, err := s.lineups.UpdateSet(ctx, user.ID, request.Id, toSetInput(*request.Body))
+	set, err := s.lineups.UpdateSet(ctx, user.ID, request.Id, lineups.SetInput{
+		Name: request.Body.Name, Description: valueOr(request.Body.Description, ""),
+	})
 	switch {
 	case errors.Is(err, lineups.ErrInvalidInput):
 		return api.UpdateSet400JSONResponse{Code: "invalid_input", Message: err.Error()}, nil
@@ -144,6 +148,8 @@ func (s service) AddSetLineup(ctx context.Context, request api.AddSetLineupReque
 		return api.AddSetLineup404JSONResponse{Code: "not_found", Message: "There is no set or no lineup with this id."}, nil
 	case errors.Is(err, lineups.ErrSetFull):
 		return api.AddSetLineup409JSONResponse{Code: "too_many_lineups", Message: err.Error()}, nil
+	case errors.Is(err, lineups.ErrOtherMap):
+		return api.AddSetLineup409JSONResponse{Code: "other_map", Message: "This lineup is on another map than the set."}, nil
 	case err != nil:
 		return nil, err
 	}
@@ -178,13 +184,10 @@ func setNotFound() api.Error {
 	return api.Error{Code: "not_found", Message: "There is no set with this id."}
 }
 
-func toSetInput(in api.LineupSetInput) lineups.SetInput {
-	return lineups.SetInput{Name: in.Name, Description: valueOr(in.Description, "")}
-}
-
 func toAPISet(set lineups.Set) api.LineupSet {
 	return api.LineupSet{
 		Id:          set.ID,
+		Map:         set.Map,
 		Name:        set.Name,
 		Description: set.Description,
 		LineupCount: set.LineupCount,

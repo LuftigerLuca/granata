@@ -36,7 +36,7 @@ func newCopyFixture(t *testing.T) copyFixture {
 	f.a, f.b = mustCreate(t, f.svc, alice, inA), mustCreate(t, f.svc, alice, inB)
 	mustAdd(t, f.svc, f.a.ID, "picture")
 	var err, setErr error
-	if f.set, err = f.svc.CreateSet(ctx, alice, lineups.SetInput{Name: "Execute", Description: "Fast."}); err != nil {
+	if f.set, err = f.svc.CreateSet(ctx, alice, "nuke", lineups.SetInput{Name: "Execute", Description: "Fast."}); err != nil {
 		t.Fatal(err)
 	}
 	f.lineupToken, err = f.svc.ShareLineup(ctx, alice, f.a.ID)
@@ -120,7 +120,7 @@ func TestCopyingASet(t *testing.T) {
 		t.Fatalf("CopySharedSet() = %v, %v, %v", id, created, err)
 	}
 	set, list, err := f.svc.GetSet(ctx, bobby, id)
-	if err != nil || set.Name != "Execute" || set.Description != "Fast." || set.CopiedFrom != "alice" {
+	if err != nil || set.Map != "nuke" || set.Name != "Execute" || set.Description != "Fast." || set.CopiedFrom != "alice" {
 		t.Errorf("copy = %+v, %v", set, err)
 	}
 	if !slices.Equal(titles(list), []string{"B", "My A"}) || list[1].ID != copyOfA || list[0].CopiedFrom != "alice" || list[0].OwnerID != bobby {
@@ -133,6 +133,30 @@ func TestCopyingASet(t *testing.T) {
 		t.Errorf("SharedSet() = %+v, %v, want the copy as library id", share, err)
 	}
 	checkSetLineups(t, f.svc, f.set.ID, "B", "A")
+}
+
+// A copy can move to another map as long as it is in no set.
+func TestCopyingASetReplacesACopyOnAnotherMap(t *testing.T) {
+	f := newCopyFixture(t)
+	ctx := context.Background()
+	moved, _, err := f.svc.CopySharedLineup(ctx, bobby, f.lineupToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Update(ctx, bobby, moved, onMirage()); err != nil {
+		t.Fatal(err)
+	}
+
+	id, _, err := f.svc.CopySharedSet(ctx, bobby, f.setToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, list, err := f.svc.GetSet(ctx, bobby, id); err != nil || !slices.Equal(titles(list), []string{"B", "A"}) || list[1].ID == moved {
+		t.Errorf("lineups of the copy = %+v, %v, want new copies of B and A", list, err)
+	}
+	if kept, err := f.svc.Get(ctx, bobby, moved); err != nil || kept.Map != "mirage" || kept.CopiedFrom != "" {
+		t.Errorf("the moved copy = %+v, %v, want it kept as an own lineup", kept, err)
+	}
 }
 
 func TestNothingIsCopiedTwice(t *testing.T) {

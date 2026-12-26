@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { LEARNING_STATUSES } from "@/lib/lineups/options";
+import { getMaps } from "@/lib/maps";
 import { getProgressSummary } from "@/lib/progress/queries";
 import { knownOf, sumCounts, type Counts } from "@/lib/progress/summary";
 import { getSets } from "@/lib/sets/queries";
@@ -23,7 +24,11 @@ const LATEST_SETS = 5;
 
 /** What the visitor can do today. Reads the session, so it needs a Suspense boundary. */
 export async function HomeContent() {
-  const [counts, sets] = await Promise.all([getProgressSummary(), getSets()]);
+  const [counts, sets, maps] = await Promise.all([
+    getProgressSummary(),
+    getSets(),
+    getMaps(),
+  ]);
   const all = sumCounts(counts);
   return (
     <>
@@ -42,7 +47,7 @@ export async function HomeContent() {
             Sets group lineups, for example for an execute.
           </p>
         ) : (
-          <SetLinks sets={sets.slice(0, LATEST_SETS)} />
+          <SetLinks sets={sets.slice(0, LATEST_SETS)} maps={maps} />
         )}
       </section>
       <section

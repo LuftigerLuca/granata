@@ -413,6 +413,7 @@ paths:
     post:
       operationId: createSet
       summary: Create a set
+      description: For one map, which cannot change later.
       tags: [sets]
       security:
         - sessionCookie: []
@@ -423,7 +424,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/LineupSetInput"
+              $ref: "#/components/schemas/NewLineupSet"
       responses:
         "201":
           description: The empty set was created.
@@ -482,7 +483,7 @@ paths:
     put:
       operationId: updateSet
       summary: Change the name and the description of a set
-      description: Only the owner can do this. The lineups of the set stay as they are.
+      description: Only the owner can do this. The map and the lineups of the set stay as they are.
       tags: [sets]
       security:
         - sessionCookie: []
@@ -611,7 +612,7 @@ paths:
     put:
       operationId: addSetLineup
       summary: Add a lineup to a set
-      description: Only the owner can do this. Adds any lineup at the end. A lineup that is already in the set stays where it is.
+      description: Only the owner can do this. Adds any lineup of the map of the set at the end. A lineup that is already in the set stays where it is.
       tags: [sets]
       security:
         - sessionCookie: []
@@ -647,7 +648,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: The set already has 100 lineups (`too_many_lineups`).
+          description: The set already has 100 lineups (`too_many_lineups`), or the lineup is on another map than the set (`other_map`).
           content:
             application/json:
               schema:
@@ -771,7 +772,7 @@ paths:
     put:
       operationId: updateLineup
       summary: Replace a lineup
-      description: Replaces all data of the lineup, including its tags. Only the owner can do this.
+      description: Replaces all data of the lineup, including its tags. The map has to stay the same while the lineup is in a set. Only the owner can do this.
       tags: [lineups]
       security:
         - sessionCookie: []
@@ -805,6 +806,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: There is no lineup with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The lineup is in a set, so its map cannot change (`lineup_in_set`).
           content:
             application/json:
               schema:
@@ -2114,8 +2121,19 @@ components:
         updatedAt:
           type: string
           format: date-time
+    NewLineupSet:
+      description: The data of a new set.
+      allOf:
+        - $ref: "#/components/schemas/LineupSetInput"
+        - type: object
+          required: [map]
+          properties:
+            map:
+              type: string
+              description: The slug of the map that the set is for.
+              example: mirage
     LineupSetInput:
-      description: The data of a set, as sent to create or change one.
+      description: The data of a set that its owner can change.
       type: object
       required: [name]
       properties:
@@ -2127,13 +2145,17 @@ components:
           type: string
           description: At most 4000 characters.
     LineupSet:
-      description: A named collection of lineups.
+      description: A named collection of lineups of one map.
       type: object
-      required: [id, name, description, lineupCount, editable, createdAt, updatedAt]
+      required: [id, map, name, description, lineupCount, editable, createdAt, updatedAt]
       properties:
         id:
           type: string
           format: uuid
+        map:
+          type: string
+          description: The slug of the map that the set and all of its lineups belong to.
+          example: mirage
         name:
           type: string
         description:

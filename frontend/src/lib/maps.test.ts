@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { getMap, getMaps } from "./maps";
+import { getMap, getMaps, mapName } from "./maps";
 
 const mirage = { id: "1", slug: "mirage", name: "Mirage", layers: [] };
 
@@ -109,5 +109,12 @@ describe("getMap", () => {
     await expect(getMap("mirage", asFetch(fetchMock))).rejects.toThrow(
       "NEXT_REDIRECT /login",
     );
+  });
+});
+
+describe("mapName", () => {
+  it("falls back to the slug for a map that is not active", () => {
+    expect(mapName([mirage], "mirage")).toBe("Mirage");
+    expect(mapName([mirage], "cache")).toBe("cache");
   });
 });

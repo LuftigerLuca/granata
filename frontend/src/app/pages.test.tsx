@@ -29,6 +29,7 @@ vi.mock("@/components/quiz/quiz-page-content", () => ({
   QuizContent: () => <p>quiz round</p>,
 }));
 vi.mock("@/components/sets/set-page-content", () => ({
+  NewSet: () => <p>set form</p>,
   SetList: () => <p>set list</p>,
   SetContent: () => <p>set details</p>,
   EditSetContent: () => <p>edit set</p>,
@@ -37,9 +38,6 @@ vi.mock("@/components/shares/shared-page-content", () => ({
   SharedLineupContent: () => <p>shared lineup</p>,
   SharedSetContent: () => <p>shared set</p>,
   SharedSetLineupContent: () => <p>lineup of a shared set</p>,
-}));
-vi.mock("@/components/sets/set-form", () => ({
-  SetForm: () => <p>set form</p>,
 }));
 vi.mock("@/components/auth/login-form", () => ({
   LoginForm: () => <p>login form</p>,
