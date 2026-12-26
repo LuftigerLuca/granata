@@ -22,6 +22,38 @@ const lineup = {
   yaw: 0,
 };
 
+test("the console commands of a lineup can be copied", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await register(page, uniqueUsername(), createInvitationCode());
+  const created = await page.request.post("/api/lineups", { data: lineup });
+  const { id } = await created.json();
+  await page.goto(`/lineups/${id}/edit`);
+  const commands = page.getByRole("region", { name: "Console commands" });
+  await expect(
+    commands.getByRole("textbox", { name: "Load the map" }),
+  ).toHaveValue("map de_mirage; sv_cheats 1");
+  await expect(commands.getByText("needs its altitude")).toBeVisible();
+
+  // The altitude makes the second command possible.
+  await page.request.put(`/api/lineups/${id}`, {
+    data: { ...lineup, throw: { x: -670.5, y: -847, z: -167.97 }, yaw: 120 },
+  });
+  await page.reload();
+  const copy = commands.getByRole("button", {
+    name: "Copy: Go to the throw position",
+  });
+  await copy.focus();
+  await page.keyboard.press("Enter");
+  await expect(commands.getByText("The command is copied.")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "setpos -670.5 -847 -167.97; setang 0 120",
+  );
+  await expect(page).toHaveURL(/\/edit$/);
+});
+
 test("the owner adds and deletes a screenshot, nobody else can see it", async ({
   page,
   playwright,
