@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/LuftigerLuca/granata/backend/internal/live"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
 )
 
@@ -34,7 +35,7 @@ func TestTheClientAddress(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := &fakeAuth{}
-			h := server.New(fakePinger{}, f, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, server.Options{TrustedProxies: tc.proxies})
+			h := server.New(fakePinger{}, f, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, live.NewHub(), server.Options{TrustedProxies: tc.proxies})
 			for path, body := range map[string]string{
 				"/auth/login":    `{"username":"alice","password":"x"}`,
 				"/auth/register": `{"username":"alice","password":"x","invitationCode":"y"}`,

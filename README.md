@@ -32,6 +32,7 @@ The app is private for now: access is invitation-only.
 - Plan phase by phase who goes where, throws which grenade and expects which enemy, on the radar map of one side
 - Use stored lineups or place a grenade freely
 - Everybody with an account can read all strats and copy them; only the owner can change them
+- Present a strat live: the others follow the phases and draw along if the owner allows it
 
 ### Demo import
 - Upload a CS2 demo (`.dem`) and pick grenade throws from it

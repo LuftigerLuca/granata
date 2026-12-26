@@ -13,12 +13,14 @@ import type { KeyboardEvent } from "react";
 import { useState, useSyncExternalStore } from "react";
 import { TextareaField, TextField } from "@/components/lineups/fields";
 import { FilterButton } from "@/components/lineups/lineup-filters";
+import { LivePanel } from "@/components/strats/live-panel";
 import { PhaseList } from "@/components/strats/phase-list";
 import { PhasePanel } from "@/components/strats/phase-panel";
 import { PlayerBadge, playerColor } from "@/components/strats/player-badge";
 import { PlayerPanel } from "@/components/strats/player-panel";
 import { StratMap, type StratMapData } from "@/components/strats/strat-map";
 import { instruction, type Tool } from "@/components/strats/tool";
+import { useLive } from "@/components/strats/use-live";
 import { useLeaveGuard } from "@/components/strats/use-leave-guard";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -93,6 +95,8 @@ export function StratEditor({
     autosave.getState,
   );
   const leave = useLeaveGuard(autosave);
+  const live = useLive(strat.id, strat.live);
+  const { session } = live;
 
   const [history, setHistory] = useState<History<StratDraft>>(() =>
     startHistory({
@@ -112,7 +116,8 @@ export function StratEditor({
   const player =
     plan.players.find((p) => p.slot === chosenSlot) ?? plan.players[0];
   const forTeam = chosenTool?.kind === "enemy" || chosenTool?.kind === "bomb";
-  const tool = player || forTeam ? chosenTool : undefined;
+  const possible = chosenTool?.kind === "sketch" ? session : player || forTeam;
+  const tool = possible ? chosenTool : undefined;
 
   function travel(next: History<StratDraft>) {
     setHistory(next);
@@ -125,15 +130,29 @@ export function StratEditor({
   const changePlan = (next: StratPlan, key?: string) =>
     change({ plan: next }, key);
 
-  function choosePhase(next: number) {
+  // Drawing goes on for another phase or player; anything else was meant for this one.
+  const keepDrawing = () =>
+    setTool(
+      tool?.kind === "path" || tool?.kind === "sketch" ? tool : undefined,
+    );
+
+  function choosePhase(next: number, { phases }: StratPlan = plan) {
     setChosenPhase(next);
-    // Drawing goes on in the next phase; anything else was meant for this one.
-    setTool(tool?.kind === "path" ? tool : undefined);
+    if (session) {
+      void live.present(phases[next].id, session.guestsDraw);
+    }
+    keepDrawing();
+  }
+
+  /** Changes which phases there are and shows one of them. */
+  function changePhases(next: StratPlan, shown: number) {
+    changePlan(next);
+    choosePhase(shown, next);
   }
 
   function choosePlayer(slot: number) {
     setChosenSlot(slot);
-    setTool(tool?.kind === "path" ? tool : undefined);
+    keepDrawing();
   }
 
   const toggleTool = (next: Tool) => {
@@ -144,11 +163,25 @@ export function StratEditor({
     setTool(same ? undefined : next);
   };
 
+  /** The color of the line that the tool draws, if it draws one. */
+  const stroke =
+    tool?.kind === "sketch"
+      ? "stroke-sketch"
+      : tool?.kind === "path" || tool?.kind === "extend"
+        ? playerColor(player.slot).stroke
+        : undefined;
+
   /** Uses the tool at a place on the map, or along a line. */
   function use(points: StratPoint[]) {
     const [at] = points;
     const slot = player?.slot;
     switch (tool?.kind) {
+      case "sketch":
+        // A click is no line.
+        if (points.length > 1) {
+          void live.sketch(plan.phases[index].id, points);
+        }
+        return;
       case "path":
         return changePlan(drawPath(plan, index, slot, points));
       case "extend":
@@ -261,7 +294,7 @@ export function StratEditor({
         <PhaseList
           phases={plan.phases}
           current={index}
-          onChoose={choosePhase}
+          onChoose={(next) => choosePhase(next)}
         />
         <div role="group" aria-label="Change the phases" className="flex gap-1">
           <Button
@@ -269,10 +302,7 @@ export function StratEditor({
             size="icon-sm"
             aria-label="Add a phase after this one"
             disabled={plan.phases.length >= MAX_PHASES}
-            onClick={() => {
-              changePlan(addPhase(plan, index));
-              choosePhase(index + 1);
-            }}
+            onClick={() => changePhases(addPhase(plan, index), index + 1)}
           >
             <Plus />
           </Button>
@@ -281,10 +311,9 @@ export function StratEditor({
             size="icon-sm"
             aria-label="Move this phase forward"
             disabled={index === 0}
-            onClick={() => {
-              changePlan(movePhase(plan, index, index - 1));
-              choosePhase(index - 1);
-            }}
+            onClick={() =>
+              changePhases(movePhase(plan, index, index - 1), index - 1)
+            }
           >
             <ArrowLeft />
           </Button>
@@ -293,10 +322,9 @@ export function StratEditor({
             size="icon-sm"
             aria-label="Move this phase back"
             disabled={index === plan.phases.length - 1}
-            onClick={() => {
-              changePlan(movePhase(plan, index, index + 1));
-              choosePhase(index + 1);
-            }}
+            onClick={() =>
+              changePhases(movePhase(plan, index, index + 1), index + 1)
+            }
           >
             <ArrowRight />
           </Button>
@@ -305,15 +333,20 @@ export function StratEditor({
             size="icon-sm"
             aria-label="Delete this phase"
             disabled={plan.phases.length === 1}
-            onClick={() => {
-              changePlan(removePhase(plan, index));
-              choosePhase(Math.max(index - 1, 0));
-            }}
+            onClick={() =>
+              changePhases(removePhase(plan, index), Math.max(index - 1, 0))
+            }
           >
             <Trash2 />
           </Button>
         </div>
       </div>
+      <LivePanel
+        live={live}
+        phase={plan.phases[index].id}
+        drawing={tool?.kind === "sketch"}
+        onDrawing={() => toggleTool({ kind: "sketch" })}
+      />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-4 lg:self-start">
           <p
@@ -340,10 +373,11 @@ export function StratEditor({
             onDrop={() => setHistory(closeStep)}
             onMapClick={(position) => use([position])}
             placing={tool?.kind === "throw" ? `throw ${tool.type}` : tool?.kind}
+            sketches={session?.sketches}
             drawing={
-              tool?.kind === "path" || tool?.kind === "extend"
+              stroke
                 ? {
-                    className: playerColor(player.slot).stroke,
+                    className: stroke,
                     maxPoints: MAX_PATH_POINTS,
                     onDraw: use,
                   }

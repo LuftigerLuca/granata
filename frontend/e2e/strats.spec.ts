@@ -223,3 +223,93 @@ test("nobody else can change a strat", async ({
   await expect(page.getByText("could not be found")).toBeVisible();
   await expect(page.getByRole("button", { name: "Done" })).toHaveCount(0);
 });
+
+test("an owner presents a strat live, and a guest follows and draws", async ({
+  page,
+  browser,
+}) => {
+  const [owner, reader] = [uniqueUsername(), uniqueUsername()];
+  await register(page, owner, createInvitationCode());
+  const created = await page.request.post("/api/strats", {
+    data: { map: "mirage", side: "t", name: `Live of ${owner}` },
+  });
+  const { id } = await created.json();
+  await page.goto(`/strats/${id}/edit`);
+  await page.getByRole("button", { name: "Present live" }).click();
+  const panel = page.getByRole("region", { name: "Live session" });
+  await expect(panel).toContainText("Nobody is watching yet");
+
+  const guest = await browser.newPage();
+  await register(guest, reader, createInvitationCode());
+  await guest.goto("/strats?map=mirage");
+  const link = guest.getByRole("link", {
+    name: new RegExp(`Live of ${owner}`),
+  });
+  await expect(link.getByText("Live", { exact: true })).toBeVisible();
+  await link.click();
+  await expect(guest.getByText(`${owner} presents`)).toBeVisible();
+  await expect(panel).toContainText(`Watching: ${reader}`);
+  const drawButton = guest.getByRole("button", { name: "Draw for everybody" });
+  await expect(drawButton).toHaveCount(0);
+
+  // A new phase and its name reach the guest without a reload.
+  await page
+    .getByRole("button", { name: "Add a phase after this one" })
+    .click();
+  await page
+    .getByRole("textbox", { name: "Name of the phase" })
+    .fill("Execute");
+  await expect(
+    guest.getByRole("heading", { name: "Execute", level: 2 }),
+  ).toBeVisible();
+
+  await panel.getByRole("button", { name: "Guests can draw" }).click();
+  await drawButton.click();
+  await map(guest).scrollIntoViewIfNeeded();
+  await draw(guest, [0.3, 0.3], [0.5, 0.4]);
+  const line = (tab: Page) => map(tab).locator('[data-path^="sketch"]');
+  await expect(line(page)).toHaveCount(1);
+  await expect(line(guest)).toHaveCount(1);
+  if (process.env.SHOTS) {
+    await guest.screenshot({ path: `${process.env.SHOTS}/live-guest.png` });
+    await page.screenshot({ path: `${process.env.SHOTS}/live-owner.png` });
+  }
+  await panel.getByRole("button", { name: "Remove all lines" }).click();
+  await expect(line(guest)).toHaveCount(0);
+
+  await panel.getByRole("button", { name: "End the session" }).click();
+  await expect(guest.getByText(`${owner} presents`)).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Present live" }),
+  ).toBeVisible();
+  // Nothing that was drawn is in the strat.
+  const { plan } = await (await guest.request.get(`/api/strats/${id}`)).json();
+  expect(plan.phases[1].moves).toEqual([]);
+  await guest.close();
+});
+
+test("a live session survives a silence longer than the proxy allows", async ({
+  page,
+}) => {
+  test.setTimeout(70_000);
+  await register(page, uniqueUsername(), createInvitationCode());
+  const created = await page.request.post("/api/strats", {
+    data: { map: "mirage", side: "t", name: "Quiet" },
+  });
+  const { id } = await created.json();
+  let connections = 0;
+  page.on("request", (request) => {
+    connections += Number(
+      request.method() === "GET" && request.url().endsWith(`/${id}/live`),
+    );
+  });
+  await page.goto(`/strats/${id}`);
+  await page.getByRole("button", { name: "Present live" }).click();
+  await expect(
+    page.getByRole("region", { name: "Live session" }),
+  ).toBeVisible();
+  // Next.js closes a connection after 30 seconds without data.
+  await page.waitForTimeout(35_000);
+  expect(connections).toBe(1);
+  await expect(page.getByText("is interrupted")).toHaveCount(0);
+});

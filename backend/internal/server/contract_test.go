@@ -19,6 +19,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/demos"
 	"github.com/LuftigerLuca/granata/backend/internal/imaging"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
+	"github.com/LuftigerLuca/granata/backend/internal/live"
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
 	"github.com/LuftigerLuca/granata/backend/internal/strats"
@@ -51,6 +52,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 	}
 
 	openapi3filter.RegisterBodyDecoder("image/webp", openapi3filter.FileBodyDecoder)
+	openapi3filter.RegisterBodyDecoder("text/event-stream", openapi3filter.FileBodyDecoder)
 
 	boom := errors.New("down")
 	tests := []struct {
@@ -65,6 +67,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		lineups fakeLineups
 		demos   fakeDemos
 		strats  fakeStrats
+		live    bool
 		want    int
 	}{
 		{name: "liveness", method: "GET", path: "/healthz", want: 200},
@@ -239,6 +242,29 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		{name: "copy a strat that is unknown", method: "POST", path: stratPath + "/copy", session: true, strats: fakeStrats{err: strats.ErrNotFound}, want: 404},
 		{name: "copy a strat with a malformed id", method: "POST", path: "/strats/not-a-uuid/copy", session: true, want: 400},
 		{name: "update an outdated strat", method: "PUT", path: stratPath, body: stratBody, session: true, strats: fakeStrats{err: strats.ErrOutdated}, want: 409},
+		{name: "watch a strat", method: "GET", path: livePath, session: true, want: 200},
+		{name: "watch a strat without session", method: "GET", path: livePath, want: 401},
+		{name: "watch a strat that is unknown", method: "GET", path: livePath, session: true, strats: fakeStrats{err: strats.ErrNotFound}, want: 404},
+		{name: "watch a strat with a malformed id", method: "GET", path: "/strats/not-a-uuid/live", session: true, want: 400},
+		{name: "present a strat", method: "PUT", path: livePath, body: viewBody, session: true, want: 204},
+		{name: "present a strat without session", method: "PUT", path: livePath, body: viewBody, want: 401},
+		{name: "present a strat that is unknown", method: "PUT", path: livePath, body: viewBody, session: true, strats: fakeStrats{err: strats.ErrNotFound}, want: 404},
+		{name: "present a strat with a malformed id", method: "PUT", path: "/strats/not-a-uuid/live", body: viewBody, session: true, want: 400},
+		{name: "end a live strat", method: "DELETE", path: livePath, session: true, want: 204},
+		{name: "end a live strat without session", method: "DELETE", path: livePath, want: 401},
+		{name: "end a live strat that is unknown", method: "DELETE", path: livePath, session: true, strats: fakeStrats{err: strats.ErrNotFound}, want: 404},
+		{name: "end a live strat with a malformed id", method: "DELETE", path: "/strats/not-a-uuid/live", session: true, want: 400},
+		{name: "sketch on a strat", method: "POST", path: sketchPath, body: sketchBody, session: true, live: true, want: 204},
+		{name: "sketch on a strat without session", method: "POST", path: sketchPath, body: sketchBody, want: 401},
+		{name: "sketch on a strat that is unknown", method: "POST", path: sketchPath, body: sketchBody, session: true, strats: fakeStrats{err: strats.ErrNotFound}, want: 404},
+		{name: "sketch on a strat with a malformed id", method: "POST", path: "/strats/not-a-uuid/live/sketches", body: sketchBody, session: true, want: 400},
+		{name: "clear the sketches", method: "DELETE", path: sketchPath, session: true, live: true, want: 204},
+		{name: "clear the sketches without session", method: "DELETE", path: sketchPath, want: 401},
+		{name: "clear the sketches that is unknown", method: "DELETE", path: sketchPath, session: true, strats: fakeStrats{err: strats.ErrNotFound}, want: 404},
+		{name: "clear the sketches with a malformed id", method: "DELETE", path: "/strats/not-a-uuid/live/sketches", session: true, want: 400},
+		{name: "present the strat of somebody else", method: "PUT", path: livePath, body: viewBody, session: true, strats: fakeStrats{foreign: true}, want: 403},
+		{name: "end the live strat of somebody else", method: "DELETE", path: livePath, session: true, strats: fakeStrats{foreign: true}, want: 403},
+		{name: "sketch as a guest without permission", method: "POST", path: sketchPath, body: sketchBody, session: true, strats: fakeStrats{foreign: true}, live: true, want: 403},
 		{name: "list demos without session", method: "GET", path: "/demos", want: 401},
 		{name: "create a demo", method: "POST", path: "/demos", body: demoBody, session: true, want: 201},
 		{name: "create a demo without session", method: "POST", path: "/demos", body: demoBody, want: 401},
@@ -270,7 +296,12 @@ func TestResponsesMatchTheContract(t *testing.T) {
 	covered := map[string]bool{}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			handler := server.New(fakePinger{err: tt.pingErr}, &tt.auth, &tt.maps, &tt.lineups, &tt.demos, &tt.strats, server.Options{})
+			hub := live.NewHub()
+			if tt.live {
+				hub.Present(stratID, 1, stratID, false)
+				defer hub.Close()
+			}
+			handler := server.New(fakePinger{err: tt.pingErr}, &tt.auth, &tt.maps, &tt.lineups, &tt.demos, &tt.strats, hub, server.Options{})
 
 			// The same request is built twice: once for the router lookup, once
 			// to be served (a request body can only be read once).
@@ -315,7 +346,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 // operation that the handler does not answer.
 func TestEverySpecOperationIsServed(t *testing.T) {
 	doc := loadSpec(t)
-	h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, server.Options{})
+	h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, live.NewHub(), server.Options{})
 
 	for path, item := range doc.Paths.Map() {
 		for method := range item.Operations() {

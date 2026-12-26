@@ -7,6 +7,7 @@ import { StratEditor } from "@/components/strats/strat-editor";
 import { StratFilters } from "@/components/strats/strat-filters";
 import { StratForm } from "@/components/strats/strat-form";
 import { StratView } from "@/components/strats/strat-view";
+import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { NO_FILTERS, type SearchParams } from "@/lib/lineups/filters";
 import { getLineups } from "@/lib/lineups/queries";
@@ -45,8 +46,9 @@ export async function StratList({
                 href={`/strats/${strat.id}`}
                 className="block rounded-lg border bg-card px-4 py-3 transition-colors hover:border-primary/60 hover:bg-muted"
               >
-                <span className="block font-medium break-words">
-                  {strat.name}
+                <span className="flex items-center gap-2 font-medium">
+                  <span className="min-w-0 break-words">{strat.name}</span>
+                  {strat.live && <Badge>Live</Badge>}
                 </span>
                 <span className="text-sm break-words text-muted-foreground">
                   {mapName(maps, strat.map)} · <SideName side={strat.side} /> ·{" "}
@@ -106,8 +108,7 @@ export async function StratContent({
       {strat.description && (
         <p className="break-words whitespace-pre-line">{strat.description}</p>
       )}
-      {/* A changed strat starts with its first phase again. */}
-      <StratView key={strat.version} map={map} plan={plan} />
+      <StratView key={strat.id} strat={strat} map={map} plan={plan} />
     </>
   );
 }

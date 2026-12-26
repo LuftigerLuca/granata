@@ -11,7 +11,7 @@ import {
 } from "@/components/radar-map/radar-map";
 import { GRENADE_TYPES } from "@/lib/lineups/options";
 import { moveOf, pathOf, playerName, type Place } from "@/lib/strats/plan";
-import type { StratPlan, StratPoint } from "@/lib/strats/schema";
+import type { LiveSession, StratPlan, StratPoint } from "@/lib/strats/schema";
 
 export interface StratMapData {
   slug: string;
@@ -24,6 +24,8 @@ interface StratMapProps {
   plan: StratPlan;
   /** The index of the phase to show. */
   phase: number;
+  /** The lines of a live session. Those of other phases are left out. */
+  sketches?: LiveSession["sketches"];
   /** The slot of the player to highlight; the others are pale. */
   highlighted?: number;
   /** The slot of the player who is selected without hiding the others. */
@@ -42,6 +44,7 @@ export function StratMap({
   map,
   plan,
   phase: index,
+  sketches = [],
   highlighted,
   selected,
   onSelect,
@@ -180,6 +183,10 @@ export function StratMap({
       badge: { shape: "circle", text: String(slot), className: color.fill },
       tag: carrier === slot ? "C4" : undefined,
     });
+  }
+
+  for (const { id, points } of sketches.filter((s) => s.phase === phase.id)) {
+    paths.push({ id: `sketch ${id}`, points, className: "stroke-sketch" });
   }
 
   return (

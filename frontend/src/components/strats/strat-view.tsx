@@ -2,28 +2,79 @@
 
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { GrenadeIcon } from "@/components/lineups/grenade-symbol";
 import { FilterButton } from "@/components/lineups/lineup-filters";
+import { LivePanel } from "@/components/strats/live-panel";
 import { PhaseList } from "@/components/strats/phase-list";
 import { PlayerBadge } from "@/components/strats/player-badge";
 import { StratMap, type StratMapData } from "@/components/strats/strat-map";
+import { useLive } from "@/components/strats/use-live";
 import { Button } from "@/components/ui/button";
 import { GRENADE_TYPES } from "@/lib/lineups/options";
 import { moveOf, phaseName, playerName } from "@/lib/strats/plan";
-import type { StratPhase, StratPlan, StratPlayer } from "@/lib/strats/schema";
+import { MAX_PATH_POINTS } from "@/lib/strats/schema";
+import type {
+  Strat,
+  StratPhase,
+  StratPlan,
+  StratPlayer,
+} from "@/lib/strats/schema";
 
-/** A strat to read: one phase at a time, for the whole team or for one player. */
+/** A strat to read: one phase at a time, for the whole team or for one player, alone or live. */
 export function StratView({
+  strat,
   map,
   plan,
 }: {
+  strat: Pick<Strat, "id" | "version" | "owner" | "editable" | "live">;
   map: StratMapData;
   plan: StratPlan;
 }) {
-  const [index, setIndex] = useState(0);
+  const router = useRouter();
+  const live = useLive(strat.id, strat.live);
+  const { session } = live;
+  // The id of a phase, because the strat can change while somebody reads it.
+  const [chosen, setChosen] = useState(plan.phases[0].id);
   const [slot, setSlot] = useState<number>();
+  const [following, setFollowing] = useState(true);
+  const [sketching, setSketching] = useState(false);
+
+  const follows = session !== undefined && !strat.editable && following;
+  // The owner can show a phase that is not saved yet; then the last one stays.
+  if (
+    follows &&
+    session.phase !== chosen &&
+    plan.phases.some((p) => p.id === session.phase)
+  ) {
+    setChosen(session.phase);
+  }
+
+  const outdated = session !== undefined && session.version > strat.version;
+  const newest = session?.version;
+  useEffect(() => {
+    if (outdated) {
+      router.refresh();
+    }
+  }, [outdated, newest, router]);
+
+  const index = Math.max(
+    plan.phases.findIndex((p) => p.id === chosen),
+    0,
+  );
   const phase = plan.phases[index];
+  const canDraw = session && (strat.editable || session.guestsDraw);
+
+  function setIndex(next: number) {
+    const { id } = plan.phases[next];
+    setChosen(id);
+    setFollowing(false);
+    if (session && strat.editable) {
+      void live.present(id, session.guestsDraw);
+    }
+  }
+
   const shown = plan.players.filter(
     (p) => slot === undefined || p.slot === slot,
   );
@@ -32,6 +83,15 @@ export function StratView({
 
   return (
     <div className="flex flex-col gap-4">
+      <LivePanel
+        live={live}
+        owner={strat.owner}
+        phase={phase.id}
+        drawing={sketching}
+        onDrawing={() => setSketching(!sketching)}
+        following={following}
+        onFollowing={() => setFollowing(!following)}
+      />
       <div className="flex items-start gap-2">
         <Button
           variant="outline"
@@ -76,6 +136,16 @@ export function StratView({
           phase={index}
           highlighted={slot}
           onSelect={toggle}
+          sketches={session?.sketches}
+          drawing={
+            canDraw && sketching
+              ? {
+                  className: "stroke-sketch",
+                  maxPoints: MAX_PATH_POINTS,
+                  onDraw: (points) => void live.sketch(phase.id, points),
+                }
+              : undefined
+          }
         />
         <section
           aria-label="Phase"

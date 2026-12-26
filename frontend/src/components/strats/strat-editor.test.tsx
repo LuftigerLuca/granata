@@ -3,12 +3,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MapLayer } from "@/components/radar-map/radar-map";
 import type { Lineup } from "@/lib/lineups/schema";
 import type { SaveOutcome } from "@/lib/strats/autosave";
-import type { Strat, StratDraft, StratPlan } from "@/lib/strats/schema";
+import type {
+  LiveSession,
+  Strat,
+  StratDraft,
+  StratPlan,
+} from "@/lib/strats/schema";
 
 const save = vi.fn<(draft: StratDraft) => Promise<SaveOutcome>>();
 vi.mock("@/lib/strats/save", () => ({ createStratSaver: () => save }));
 const router = { push: vi.fn(), refresh: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
+const live = {
+  session: undefined as LiveSession | undefined,
+  lost: false,
+  error: null,
+  present: vi.fn(),
+  end: vi.fn(),
+  sketch: vi.fn(),
+  clear: vi.fn(),
+};
+vi.mock("./use-live", () => ({ useLive: () => live }));
 
 import { StratEditor } from "./strat-editor";
 
@@ -132,6 +148,7 @@ const savedPhase = async (index = 0) => (await saved()).plan.phases[index];
 
 beforeEach(() => {
   vi.clearAllMocks();
+  live.session = undefined;
   vi.useFakeTimers();
   save.mockResolvedValue({ ok: true });
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
@@ -481,6 +498,57 @@ describe("undo and redo", () => {
 
     click("Undo");
     expect((await savedPhase()).enemies[0].position).toEqual(at(300, 300));
+  });
+});
+
+describe("a live session", () => {
+  const session: LiveSession = {
+    version: 1,
+    phase: "p1",
+    guestsDraw: true,
+    viewers: [],
+    sketches: [],
+  };
+
+  it("shows the phase of the editor, also a new one", async () => {
+    live.session = session;
+    setup({ plan: planWith(2) });
+    click("2. Phase 2");
+    expect(live.present).toHaveBeenLastCalledWith("p2", true);
+
+    click("Add a phase after this one");
+    const { phases } = (await saved()).plan;
+    expect(live.present).toHaveBeenLastCalledWith(phases[2].id, true);
+  });
+
+  it("draws lines that are not part of the strat", () => {
+    live.session = session;
+    const { rerender } = setup({ plan: planWith(2) });
+    click("Draw for everybody");
+    expect(todo()).toHaveTextContent("Draw a line that everybody");
+    draw([100, 100], [200, 100]);
+    expect(live.sketch).toHaveBeenLastCalledWith("p1", [
+      at(100, 100),
+      at(200, 100),
+    ]);
+    clickMap(50, 50);
+    expect(live.sketch).toHaveBeenCalledTimes(1);
+
+    click("2. Phase 2");
+    draw([100, 100], [200, 100]);
+    expect(live.sketch.mock.lastCall![0]).toBe("p2");
+    expect(button("Undo")).toBeDisabled();
+
+    live.session = undefined;
+    rerender(
+      <StratEditor
+        strat={strat}
+        plan={planWith(2)}
+        map={mirage}
+        library={library}
+      />,
+    );
+    expect(todo()).toHaveTextContent("Choose a player");
   });
 });
 

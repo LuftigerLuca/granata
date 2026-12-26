@@ -21,6 +21,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/demos"
 	"github.com/LuftigerLuca/granata/backend/internal/imaging"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
+	"github.com/LuftigerLuca/granata/backend/internal/live"
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
 	"github.com/LuftigerLuca/granata/backend/internal/stratplan"
 	"github.com/LuftigerLuca/granata/backend/internal/strats"
@@ -121,8 +122,8 @@ type Options struct {
 
 // New returns the HTTP handler of the backend. The routes and the shape of
 // every response are defined by api/openapi.yaml.
-func New(db Pinger, authSvc Auth, mapsSvc Maps, lineupsSvc Lineups, demosSvc Demos, stratsSvc Strats, opts Options) http.Handler {
-	handler := newHandler(service{db: db, auth: authSvc, maps: mapsSvc, lineups: lineupsSvc, demos: demosSvc, strats: stratsSvc, cookieSecure: opts.CookieSecure})
+func New(db Pinger, authSvc Auth, mapsSvc Maps, lineupsSvc Lineups, demosSvc Demos, stratsSvc Strats, hub *live.Hub, opts Options) http.Handler {
+	handler := newHandler(service{db: db, auth: authSvc, maps: mapsSvc, lineups: lineupsSvc, demos: demosSvc, strats: stratsSvc, live: hub, cookieSecure: opts.CookieSecure})
 	return withClient(handler, opts.TrustedProxies)
 }
 
@@ -147,6 +148,7 @@ type service struct {
 	lineups      Lineups
 	demos        Demos
 	strats       Strats
+	live         *live.Hub
 	cookieSecure bool
 }
 

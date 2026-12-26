@@ -143,6 +143,29 @@ describe("StratMap", () => {
     ).not.toHaveClass("opacity-25");
   });
 
+  it("draws the lines of a live session over their phase", () => {
+    const line = {
+      phase: "p1",
+      author: "gus",
+      mine: false,
+      points: [at(1, 1), at(9, 9)],
+    };
+    const { container } = render(
+      <StratMap
+        {...props}
+        sketches={[
+          { ...line, id: "a" },
+          { ...line, id: "b", phase: "p2" },
+        ]}
+      />,
+    );
+
+    expect(container.querySelector('[data-path="sketch a"] > g')).toHaveClass(
+      "stroke-sketch",
+    );
+    expect(container.querySelector('[data-path="sketch b"]')).toBeNull();
+  });
+
   it("selects the player of a marker", () => {
     render(<StratMap {...props} />);
 

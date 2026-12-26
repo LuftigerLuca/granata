@@ -11,6 +11,7 @@ export type StratPlayer = Schemas["StratPlayer"];
 export type StratMove = Schemas["StratMove"];
 export type StratThrow = Schemas["StratThrow"];
 export type StratPoint = Schemas["StratPoint"];
+export type LiveSession = Schemas["LiveSession"];
 
 /** What the owner of a strat can change. */
 export interface StratDraft {

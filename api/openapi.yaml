@@ -888,6 +888,212 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /strats/{id}/live:
+    get:
+      operationId: watchStrat
+      summary: Follow the live session of a strat
+      description: >
+        A stream of server-sent events. A `message` event has a `LiveSession` as its data; the first
+        one comes right away, the next ones after every change. An `end` event says that the strat is
+        not live (any more), and the stream ends. Comments keep the connection open in between.
+      tags: [strats]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/StratId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The events.
+          headers:
+            Cache-Control:
+              description: Keeps proxies from storing or compressing the stream, which would hold events back.
+              schema:
+                type: string
+            X-Accel-Buffering:
+              description: Keeps nginx from buffering the stream.
+              schema:
+                type: string
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no strat with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      operationId: presentStrat
+      summary: Start or lead the live session of a strat
+      description: >
+        Starts a live session if there is none, and says what everybody sees. It ends with a delete
+        request, or when the owner has not watched it for 10 minutes. Only the owner can present.
+      tags: [strats]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/StratId"
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveView"
+      responses:
+        "204":
+          description: The session shows this now.
+        "400":
+          description: The request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The strat belongs to somebody else (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no strat with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: endLiveStrat
+      summary: End the live session of a strat
+      description: Its sketches are gone. It is no error when there is no session.
+      tags: [strats]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/StratId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "204":
+          description: The strat is not live.
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The strat belongs to somebody else (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no strat with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /strats/{id}/live/sketches:
+    post:
+      operationId: sketchOnStrat
+      summary: Draw a line in a live session
+      description: Everybody in the session sees it until it is removed or the session ends. The strat itself does not change.
+      tags: [strats]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/StratId"
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewLiveSketch"
+      responses:
+        "204":
+          description: The line is in the session.
+        "400":
+          description: The line is not valid (`invalid_input`), or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The owner does not let guests draw (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no strat with this id (`not_found`), or nobody presents it right now (`not_live`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: clearLiveSketches
+      summary: Remove lines from a live session
+      description: The owner of the strat removes all lines, everybody else only their own.
+      tags: [strats]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/StratId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "204":
+          description: The lines are gone.
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no strat with this id (`not_found`), or nobody presents it right now (`not_live`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /strats/{id}/copy:
     post:
       operationId: copyStrat
@@ -2348,7 +2554,7 @@ components:
     Strat:
       description: A plan for a team on one side of a map.
       type: object
-      required: [id, map, side, name, description, version, phaseCount, editable, createdAt, updatedAt]
+      required: [id, map, side, name, description, version, phaseCount, editable, live, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -2374,6 +2580,9 @@ components:
         editable:
           type: boolean
           description: Whether you can change the strat.
+        live:
+          type: boolean
+          description: Whether the owner presents the strat right now.
         copiedFrom:
           type: string
           description: The username of the user whose strat this is a copy of. Absent when it is not a copy.
@@ -2391,6 +2600,74 @@ components:
           $ref: "#/components/schemas/Strat"
         plan:
           $ref: "#/components/schemas/StratPlan"
+    LiveView:
+      description: What the owner of a strat shows in a live session.
+      type: object
+      required: [phase, guestsDraw]
+      properties:
+        phase:
+          type: string
+          format: uuid
+          description: The id of the phase that everybody sees.
+        guestsDraw:
+          type: boolean
+          description: Whether others can draw as well.
+    LiveSession:
+      description: The state of a live session, as sent in the events of a strat.
+      type: object
+      required: [version, phase, guestsDraw, viewers, sketches]
+      properties:
+        version:
+          type: integer
+          description: The version of the strat. A higher one than before means that the strat has to be loaded again.
+        phase:
+          type: string
+          format: uuid
+          description: The id of the phase that the owner shows. The strat may not be saved with this phase yet.
+        guestsDraw:
+          type: boolean
+        viewers:
+          type: array
+          description: The usernames of everybody who watches, without the owner.
+          items:
+            type: string
+        sketches:
+          type: array
+          description: At most 100, the oldest first. A further one replaces the oldest.
+          items:
+            $ref: "#/components/schemas/LiveSketch"
+    LiveSketch:
+      type: object
+      required: [id, phase, author, mine, points]
+      properties:
+        id:
+          type: string
+          format: uuid
+        phase:
+          type: string
+          format: uuid
+        author:
+          type: string
+          description: The username of whoever drew it.
+        mine:
+          type: boolean
+          description: Whether you drew it.
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/StratPoint"
+    NewLiveSketch:
+      type: object
+      required: [phase, points]
+      properties:
+        phase:
+          type: string
+          format: uuid
+        points:
+          type: array
+          description: 2 to 100 points.
+          items:
+            $ref: "#/components/schemas/StratPoint"
     StratPlan:
       description: Who does what in a strat, phase by phase.
       type: object
