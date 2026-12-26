@@ -108,7 +108,9 @@ test("a user plans a strat, and somebody else reads and copies it", async ({
   await register(other, reader, createInvitationCode());
   await other.goto("/strats?map=mirage&side=t");
   await other.getByRole("link", { name: new RegExp(name) }).click();
-  await expect(other.getByText(`by ${owner}`)).toBeVisible();
+  await expect(other).toHaveURL(/\/strats\/[0-9a-f-]+$/);
+  // Next.js keeps the page before in the document, hidden; a role only finds the visible one.
+  await expect(other.getByRole("main").getByText(`by ${owner}`)).toBeVisible();
   await expect(other.getByRole("link", { name: "Edit" })).toHaveCount(0);
   await other
     .getByRole("group", { name: "Highlight a player" })
