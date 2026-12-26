@@ -19,15 +19,6 @@ vi.mock("@/components/lineups/lineup-page-content", () => ({
   EditLineupContent: () => <p>edit lineup</p>,
   LineupContent: () => <p>lineup details</p>,
 }));
-vi.mock("@/components/practice/practice-page-content", () => ({
-  PracticeContent: () => <p>practice session</p>,
-}));
-vi.mock("@/components/progress/progress-page-content", () => ({
-  ProgressContent: () => <p>progress overview</p>,
-}));
-vi.mock("@/components/quiz/quiz-page-content", () => ({
-  QuizContent: () => <p>quiz round</p>,
-}));
 vi.mock("@/components/sets/set-page-content", () => ({
   NewSet: () => <p>set form</p>,
   SetList: () => <p>set list</p>,
@@ -55,9 +46,6 @@ import LoginPage from "./login/page";
 import MapsPage from "./(app)/maps/page";
 import MapPage from "./(app)/maps/[slug]/page";
 import NewLineupPage from "./(app)/maps/[slug]/lineups/new/page";
-import PracticePage from "./(app)/practice/page";
-import ProgressPage from "./(app)/progress/page";
-import QuizPage from "./(app)/quiz/page";
 import RegisterPage from "./register/page";
 import EditSetPage from "./(app)/sets/[id]/edit/page";
 import SetPage from "./(app)/sets/[id]/page";
@@ -67,8 +55,9 @@ import SharedSetLineupPage from "./(app)/shared/sets/[token]/lineups/[lineupId]/
 import SharedSetPage from "./(app)/shared/sets/[token]/page";
 
 describe("pages", () => {
-  it("the start page shows its content", () => {
+  it("the start page shows the maps and its content", () => {
     render(<Home />);
+    expect(screen.getByText("map list")).toBeInTheDocument();
     expect(screen.getByText("home content")).toBeInTheDocument();
   });
 
@@ -155,15 +144,6 @@ describe("pages", () => {
     expect(screen.getByText("edit lineup")).toBeInTheDocument();
   });
 
-  it("the practice page shows the session", () => {
-    render(<PracticePage />);
-
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Practice" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("practice session")).toBeInTheDocument();
-  });
-
   it("the demos page shows the demos", () => {
     render(<DemosPage />);
 
@@ -171,24 +151,6 @@ describe("pages", () => {
       screen.getByRole("heading", { level: 1, name: "Your demos" }),
     ).toBeInTheDocument();
     expect(screen.getByText("demo list")).toBeInTheDocument();
-  });
-
-  it("the progress page shows the overview", () => {
-    render(<ProgressPage />);
-
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Your progress" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("progress overview")).toBeInTheDocument();
-  });
-
-  it("the quiz page shows the round", () => {
-    render(<QuizPage />);
-
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Map quiz" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("quiz round")).toBeInTheDocument();
   });
 
   it("the sets page lists the sets and creates new ones", () => {

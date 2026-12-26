@@ -146,12 +146,7 @@ test("everybody sees the sets and lineups of the others", async ({
   await expect(other.getByRole("link", { name: "Edit" })).toHaveCount(0);
   await expect(other.getByRole("region", { name: "Sharing" })).toHaveCount(0);
 
-  // The reader learns the lineup and puts it into an own set.
-  await other.request.patch(`/api/lineups/${items[0].id}/progress`, {
-    data: { status: "learning" },
-  });
-  const due = await (await other.request.get("/api/reviews/due")).json();
-  expect(due.items).toHaveLength(1);
+  // The reader puts the lineup into an own set.
   const own = await other.request.post("/api/sets", {
     data: { map: "mirage", name: "Mine" },
   });

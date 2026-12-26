@@ -1,5 +1,5 @@
 // Package lineups creates, reads, changes and deletes lineups. Every
-// user can read and practice all of them, but only the owner can change one.
+// user can read all of them, but only the owner can change one.
 package lineups
 
 import (
@@ -92,8 +92,8 @@ type Lineup struct {
 	Input
 	// CopiedFrom is the name of the user whose shared lineup this is a copy of, or empty.
 	CopiedFrom string
-	// Progress is how far the reader is with it; nil in content shared by link.
-	Progress *Progress
+	// Favorite says whether it is one of the reader's; nil in content shared by link.
+	Favorite *bool
 	// Media are the screenshots in display order.
 	Media     []Media
 	CreatedAt time.Time
@@ -238,11 +238,11 @@ func (s *Service) Get(ctx context.Context, viewer, id uuid.UUID) (Lineup, error)
 	if err != nil {
 		return Lineup{}, err
 	}
-	progress, err := progressOf(ctx, s.q, viewer, []uuid.UUID{id})
+	favorites, err := favoritesOf(ctx, s.q, viewer, []uuid.UUID{id})
 	if err != nil {
 		return Lineup{}, err
 	}
-	return toLineup(viewer, row.OwnerName, row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tagNames(tags), media[id], progress[id]), nil
+	return toLineup(viewer, row.OwnerName, row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tagNames(tags), media[id], favorites[id]), nil
 }
 
 // List returns a page of the lineups that match the filter, the newest first.
@@ -264,15 +264,9 @@ func (s *Service) List(ctx context.Context, viewer uuid.UUID, filter Filter) (Pa
 	if err != nil {
 		return Page{}, fmt.Errorf("list lineups: %w", err)
 	}
-	return s.page(ctx, viewer, rows, filter.Limit)
-}
-
-// page returns the first lineups up to the limit. One row more says that there is
-// another page.
-func (s *Service) page(ctx context.Context, viewer uuid.UUID, rows []dbgen.ListLineupsRow, limit int) (Page, error) {
-	hasMore := len(rows) > limit
+	hasMore := len(rows) > filter.Limit
 	if hasMore {
-		rows = rows[:limit]
+		rows = rows[:filter.Limit]
 	}
 	lineups, err := s.complete(ctx, viewer, rows)
 	if err != nil {
@@ -281,7 +275,7 @@ func (s *Service) page(ctx context.Context, viewer uuid.UUID, rows []dbgen.ListL
 	return Page{Lineups: lineups, HasMore: hasMore}, nil
 }
 
-// complete adds the tags, the media and the progress of the viewer to the lineups.
+// complete adds the tags, the media and the favorites of the viewer to the lineups.
 func (s *Service) complete(ctx context.Context, viewer uuid.UUID, rows []dbgen.ListLineupsRow) ([]Lineup, error) {
 	ids := make([]uuid.UUID, len(rows))
 	for i, row := range rows {
@@ -295,7 +289,7 @@ func (s *Service) complete(ctx context.Context, viewer uuid.UUID, rows []dbgen.L
 	if err != nil {
 		return nil, err
 	}
-	progress, err := progressOf(ctx, s.q, viewer, ids)
+	favorites, err := favoritesOf(ctx, s.q, viewer, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -306,7 +300,7 @@ func (s *Service) complete(ctx context.Context, viewer uuid.UUID, rows []dbgen.L
 	}
 	lineups := make([]Lineup, len(rows))
 	for i, row := range rows {
-		lineups[i] = toLineup(viewer, row.OwnerName, row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, byLineup[row.Lineup.ID], media[row.Lineup.ID], progress[row.Lineup.ID])
+		lineups[i] = toLineup(viewer, row.OwnerName, row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, byLineup[row.Lineup.ID], media[row.Lineup.ID], favorites[row.Lineup.ID])
 	}
 	return lineups, nil
 }
@@ -436,14 +430,14 @@ func finish(ctx context.Context, q *dbgen.Queries, owner, id uuid.UUID, tags []s
 	if err != nil {
 		return Lineup{}, err
 	}
-	progress, err := progressOf(ctx, q, owner, []uuid.UUID{id})
+	favorites, err := favoritesOf(ctx, q, owner, []uuid.UUID{id})
 	if err != nil {
 		return Lineup{}, err
 	}
-	return toLineup(owner, row.OwnerName, row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tags, media[id], progress[id]), nil
+	return toLineup(owner, row.OwnerName, row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tags, media[id], favorites[id]), nil
 }
 
-func toLineup(viewer uuid.UUID, ownerName string, l dbgen.Lineup, mapSlug, throwLayer, targetLayer string, tags []string, media []Media, progress *Progress) Lineup {
+func toLineup(viewer uuid.UUID, ownerName string, l dbgen.Lineup, mapSlug, throwLayer, targetLayer string, tags []string, media []Media, favorite bool) Lineup {
 	if tags == nil {
 		tags = []string{}
 	}
@@ -464,7 +458,7 @@ func toLineup(viewer uuid.UUID, ownerName string, l dbgen.Lineup, mapSlug, throw
 			Tags: tags,
 		},
 		CopiedFrom: l.CopiedFromOwner.String,
-		Progress:   progress,
+		Favorite:   &favorite,
 		Media:      media,
 		CreatedAt:  l.CreatedAt.Time,
 		UpdatedAt:  l.UpdatedAt.Time,

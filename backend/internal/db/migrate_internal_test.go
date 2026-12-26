@@ -253,3 +253,79 @@ func TestGivingSetsAMap(t *testing.T) {
 		t.Errorf("after reverting: %d sets with %d lineups, %v, want 5 with 8", sets, items, err)
 	}
 }
+
+// TestKeepingOnlyTheFavorites checks the data migration that removes the learning progress.
+func TestKeepingOnlyTheFavorites(t *testing.T) {
+	ctx := context.Background()
+	pool, err := Connect(ctx, testutil.StartPostgres(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if err := migrate(ctx, pool, migrationsUpTo(t, 17)); err != nil {
+		t.Fatal(err)
+	}
+
+	// Alice and Bobby have a favorite in each status and one lineup that is none.
+	const setup = `
+		INSERT INTO users (username, password_hash) VALUES ('alice', 'hash'), ('bobby', 'hash');
+		INSERT INTO maps (slug, name) VALUES ('nuke', 'Nuke');
+		INSERT INTO map_layers (map_id, slug, name, position) SELECT id, 'default', 'Default', 1 FROM maps;
+		INSERT INTO lineups (owner_id, map_id, throw_layer_id, target_layer_id, title, grenade_type, side, technique, strength,
+			throw_x, throw_y, target_x, target_y, pitch, yaw)
+		SELECT u.id, l.map_id, l.id, l.id, v.title, 'smoke', 't', 'standing', 'left_click', 0, 0, 0, 0, 0, 0
+		FROM (VALUES ('a'), ('b'), ('c')) v (title), users u, map_layers l WHERE u.username = 'alice';
+		INSERT INTO lineup_progress (user_id, lineup_id, status, favorite, updated_at, repetitions, interval_days, due_on)
+		SELECT u.id, l.id, v.status::learning_status, v.favorite, '2026-12-01', v.repetitions, v.repetitions, v.due_on::date
+		FROM (VALUES
+			('alice', 'a', 'new', true, 0, NULL), ('alice', 'b', 'known', true, 4, '2027-01-01'), ('alice', 'c', 'learning', false, 1, '2027-01-01'),
+			('bobby', 'c', 'learning', true, 0, NULL)) v (username, title, status, favorite, repetitions, due_on)
+		JOIN users u ON u.username = v.username JOIN lineups l ON l.title = v.title`
+	if _, err := pool.Exec(ctx, setup); err != nil {
+		t.Fatal(err)
+	}
+	read := func(query string) []string {
+		t.Helper()
+		rows, err := pool.Query(ctx, query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	const schema = `
+		SELECT concat_ws(' ', column_name, udt_name, is_nullable, column_default) FROM information_schema.columns WHERE table_name = 'lineup_progress'
+		UNION ALL SELECT indexdef FROM pg_indexes WHERE tablename = 'lineup_progress'
+		UNION ALL SELECT conname || ' ' || pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'lineup_progress'::regclass
+		ORDER BY 1`
+	before := read(schema)
+
+	if err := Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	got := read(`SELECT concat_ws(' ', u.username, l.title, f.created_at::date) FROM lineup_favorites f
+		JOIN users u ON u.id = f.user_id JOIN lineups l ON l.id = f.lineup_id ORDER BY 1`)
+	if want := []string{"alice a 2026-12-01", "alice b 2026-12-01", "bobby c 2026-12-01"}; !slices.Equal(got, want) {
+		t.Errorf("favorites after the migration = %q, want %q", got, want)
+	}
+
+	// And back: the old schema with the favorites, but without what was learned.
+	err = withProvider(pool, migrations.FS, func(p *goose.Provider) error {
+		_, err := p.DownTo(ctx, 17)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after := read(schema); !slices.Equal(after, before) {
+		t.Errorf("schema after reverting\n got: %q\nwant: %q", after, before)
+	}
+	got = read(`SELECT concat_ws(' ', u.username, l.title, p.status, p.favorite, p.repetitions, p.due_on) FROM lineup_progress p
+		JOIN users u ON u.id = p.user_id JOIN lineups l ON l.id = p.lineup_id ORDER BY 1`)
+	if want := []string{"alice a new t 0", "alice b new t 0", "bobby c new t 0"}; !slices.Equal(got, want) {
+		t.Errorf("progress after reverting = %q, want %q", got, want)
+	}
+}

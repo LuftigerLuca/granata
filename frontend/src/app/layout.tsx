@@ -21,7 +21,7 @@ const barlowCondensed = Barlow_Condensed({
 
 export const metadata: Metadata = {
   title: "Granata",
-  description: "Store, share and learn Counter-Strike 2 grenade lineups.",
+  description: "Look up, prepare and share Counter-Strike 2 grenade lineups.",
 };
 
 export const viewport: Viewport = {

@@ -10,9 +10,9 @@ vi.mock("@/lib/api/client", () => ({
   createApiClient: () => ({ PUT: put, DELETE: del }),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
-vi.mock("@/components/lineups/lineup-progress", () => ({
-  LineupProgress: ({ lineup }: { lineup: { title: string } }) => (
-    <span>progress of {lineup.title}</span>
+vi.mock("@/components/lineups/lineup-favorite", () => ({
+  LineupFavorite: ({ lineup }: { lineup: { title: string } }) => (
+    <span>star of {lineup.title}</span>
   ),
 }));
 
@@ -50,8 +50,8 @@ describe("the lineups of a set", () => {
     render(ui([c, a], [a, b, c]));
 
     const items = within(screen.getByRole("list")).getAllByRole("listitem");
-    expect(items[0]).toHaveTextContent("Lineup cprogress of Lineup c");
-    expect(items[1]).toHaveTextContent("Lineup aprogress of Lineup a");
+    expect(items[0]).toHaveTextContent("Lineup cstar of Lineup c");
+    expect(items[1]).toHaveTextContent("Lineup astar of Lineup a");
     expect(screen.getByRole("link", { name: "Lineup c" })).toHaveAttribute(
       "href",
       "/lineups/c",
@@ -62,7 +62,7 @@ describe("the lineups of a set", () => {
     render(ui([{ ...a, owner: "bobby" }], [b], false));
 
     expect(screen.getByRole("listitem")).toHaveTextContent(
-      "Lineup aby bobbyprogress of Lineup a",
+      "Lineup aby bobbystar of Lineup a",
     );
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();

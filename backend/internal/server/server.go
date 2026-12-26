@@ -22,7 +22,6 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/imaging"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
-	"github.com/LuftigerLuca/granata/backend/internal/srs"
 )
 
 const (
@@ -70,10 +69,7 @@ type Lineups interface {
 	AddToSet(ctx context.Context, owner, set, lineup uuid.UUID) error
 	RemoveFromSet(ctx context.Context, owner, set, lineup uuid.UUID) error
 	SortSet(ctx context.Context, owner, set uuid.UUID, order []uuid.UUID) error
-	UpdateProgress(ctx context.Context, user, lineup uuid.UUID, change lineups.ProgressChange) (lineups.Progress, error)
-	ProgressSummary(ctx context.Context, user uuid.UUID) ([]lineups.ProgressCount, error)
-	Review(ctx context.Context, user, lineup uuid.UUID, grade srs.Grade) (lineups.Progress, error)
-	Due(ctx context.Context, user uuid.UUID, limit int) (lineups.Page, error)
+	SetFavorite(ctx context.Context, user, lineup uuid.UUID, favorite bool) error
 	LineupShare(ctx context.Context, owner, id uuid.UUID) (string, error)
 	ShareLineup(ctx context.Context, owner, id uuid.UUID) (string, error)
 	UnshareLineup(ctx context.Context, owner, id uuid.UUID) error
@@ -598,10 +594,6 @@ func toAPILineup(l lineups.Lineup) api.Lineup {
 	for i, m := range l.Media {
 		media[i] = api.LineupMedia{Id: m.ID}
 	}
-	var progress *api.LineupProgress
-	if l.Progress != nil {
-		progress = new(toAPIProgress(*l.Progress))
-	}
 	return api.Lineup{
 		Id: l.ID, Map: l.Map, ThrowLayer: l.ThrowLayer, TargetLayer: l.TargetLayer,
 		Title: l.Title, Description: l.Description,
@@ -613,7 +605,7 @@ func toAPILineup(l lineups.Lineup) api.Lineup {
 		Tags:       l.Tags,
 		Owner:      optional(l.Owner),
 		CopiedFrom: optional(l.CopiedFrom),
-		Progress:   progress,
+		Favorite:   l.Favorite,
 		Media:      media,
 		CreatedAt:  l.CreatedAt, UpdatedAt: l.UpdatedAt,
 	}

@@ -7,52 +7,9 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-
-	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
-	"github.com/LuftigerLuca/granata/backend/internal/lineups"
-	"github.com/LuftigerLuca/granata/backend/internal/srs"
 )
 
 var carol = uuid.MustParse("00000000-0000-0000-0000-0000000000c3")
-
-func TestLineupsOfOthersCanBePracticed(t *testing.T) {
-	svc, _ := fixture(t)
-	ctx := context.Background()
-	mustCreate(t, svc, alice, valid())
-	his := mustCreate(t, svc, bobby, valid())
-	due := func(user uuid.UUID) int {
-		t.Helper()
-		page, err := svc.Due(ctx, user, 10)
-		if err != nil {
-			t.Fatal(err)
-		}
-		counts, err := svc.ProgressSummary(ctx, user)
-		if err != nil {
-			t.Fatal(err)
-		}
-		counted := 0
-		for _, c := range counts {
-			counted += c.Due
-		}
-		if counted != len(page.Lineups) {
-			t.Errorf("the summary counts %d due lineups, but there are %d", counted, len(page.Lineups))
-		}
-		return counted
-	}
-
-	if counts, err := svc.ProgressSummary(ctx, alice); err != nil || len(counts) != 1 || counts[0].New != 1 {
-		t.Errorf("ProgressSummary() = %+v, %v, want only the own lineup before the other one is started", counts, err)
-	}
-	if _, err := svc.UpdateProgress(ctx, alice, his.ID, lineups.ProgressChange{Status: new(dbgen.LearningStatusLearning)}); err != nil {
-		t.Fatal(err)
-	}
-	if a, b := due(alice), due(bobby); a != 1 || b != 0 {
-		t.Errorf("due = %d for Alice and %d for Bobby, want 1 and 0: progress is private", a, b)
-	}
-	if _, err := svc.Review(ctx, alice, his.ID, srs.Good); err != nil {
-		t.Errorf("Review() = %v", err)
-	}
-}
 
 func TestASetWithLineupsOfOthersIsSharedAndCopiedAsAWhole(t *testing.T) {
 	svc, pool := fixture(t)

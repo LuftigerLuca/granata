@@ -43,9 +43,6 @@ describe("the header", () => {
         .getAllByRole("link")
         .map((link) => [link.textContent, link.getAttribute("href")]),
     ).toEqual([
-      ["Practice", "/practice"],
-      ["Quiz", "/quiz"],
-      ["Progress", "/progress"],
       ["Maps", "/maps"],
       ["Sets", "/sets"],
       ["Demos", "/demos"],

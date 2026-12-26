@@ -405,7 +405,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/lineups/{id}/progress": {
+    "/lineups/{id}/favorite": {
         parameters: {
             query?: never;
             header?: never;
@@ -413,76 +413,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
         /**
-         * Change how far you are with a lineup
-         * @description For every lineup; the progress is your own. A value that is left out stays as it is.
+         * Mark a lineup as a favorite, or take the mark away
+         * @description For every lineup; your favorites are your own.
          */
-        patch: operations["updateLineupProgress"];
-        trace?: never;
-    };
-    "/lineups/{id}/reviews": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Say how well you remembered a lineup
-         * @description Plans the next review with the SM-2 algorithm and updates the status. A
-         *     passed review before the due day changes no plan.
-         */
-        post: operations["reviewLineup"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/progress": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * How many lineups you have learned
-         * @description Your lineups on the active maps, counted by map and grenade type, in the order
-         *     of the maps. Maps and grenade types without a lineup are left out.
-         */
-        get: operations["getProgressSummary"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reviews/due": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The lineups to review today
-         * @description Your lineups and those of others whose day has come, the longest overdue
-         *     first, and then those
-         *     with the status `learning` that were never reviewed. Lineups on maps that are
-         *     not active are left out.
-         */
-        get: operations["listDueLineups"];
-        put?: never;
+        put: operations["setLineupFavorite"];
         post?: never;
         delete?: never;
         options?: never;
@@ -921,8 +856,8 @@ export interface components {
             copiedFrom?: string;
             /** @description The username of the owner. Absent for your own lineups; in a shared set, for those of its owner. */
             owner?: string;
-            /** @description How far you are with the lineup. Absent in shared content. */
-            progress?: components["schemas"]["LineupProgress"];
+            /** @description Whether the lineup is one of your favorites. Absent in shared content. */
+            favorite?: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -978,41 +913,8 @@ export interface components {
             /** @description The secret part of the link. Absent when nothing is shared. */
             token?: string;
         };
-        /** @enum {string} */
-        LearningStatus: "new" | "learning" | "known";
-        LineupProgress: {
-            status: components["schemas"]["LearningStatus"];
+        LineupFavorite: {
             favorite: boolean;
-            /**
-             * Format: date
-             * @description The day of the next review (UTC). Absent before the first review.
-             */
-            dueOn?: string;
-        };
-        LineupProgressChange: {
-            status?: components["schemas"]["LearningStatus"];
-            favorite?: boolean;
-        };
-        /**
-         * @description `again`: forgotten; `hard`, `good`, `easy`: remembered with difficulty, after a hesitation, at once.
-         * @enum {string}
-         */
-        ReviewGrade: "again" | "hard" | "good" | "easy";
-        ProgressCount: {
-            /**
-             * @description The slug of the map.
-             * @example mirage
-             */
-            map: string;
-            grenadeType: components["schemas"]["GrenadeType"];
-            new: number;
-            learning: number;
-            known: number;
-            /** @description How many of these lineups `GET /reviews/due` lists today. */
-            due: number;
-        };
-        LineupReview: {
-            grade: components["schemas"]["ReviewGrade"];
         };
         LibraryEntry: {
             /**
@@ -2590,7 +2492,7 @@ export interface operations {
             };
         };
     };
-    updateLineupProgress: {
+    setLineupFavorite: {
         parameters: {
             query?: never;
             header?: never;
@@ -2608,20 +2510,18 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LineupProgressChange"];
+                "application/json": components["schemas"]["LineupFavorite"];
             };
         };
         responses: {
-            /** @description The progress after the change. */
-            200: {
+            /** @description The mark is stored. Taking it away from a lineup that is gone is no error. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["LineupProgress"];
-                };
+                content?: never;
             };
-            /** @description The status is unknown (`invalid_input`), or the id or the request is malformed (`invalid_request`). */
+            /** @description The id or the request is malformed (`invalid_request`). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2639,150 +2539,8 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description There is no lineup with this id (`not_found`). */
+            /** @description There is no lineup with this id to mark (`not_found`). */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    reviewLineup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The id of the lineup. */
-                id: components["parameters"]["LineupId"];
-            };
-            cookie?: {
-                /**
-                 * @description The session token. Optional in the contract so that a missing cookie is
-                 *     answered with the `unauthenticated` error instead of a request error.
-                 */
-                granata_session?: components["parameters"]["SessionCookie"];
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LineupReview"];
-            };
-        };
-        responses: {
-            /** @description The progress after the review. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LineupProgress"];
-                };
-            };
-            /** @description The grade is unknown (`invalid_input`), or the id or the request is malformed (`invalid_request`). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description There is no valid session (`unauthenticated`). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description There is no lineup with this id (`not_found`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    getProgressSummary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                /**
-                 * @description The session token. Optional in the contract so that a missing cookie is
-                 *     answered with the `unauthenticated` error instead of a request error.
-                 */
-                granata_session?: components["parameters"]["SessionCookie"];
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The counts. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProgressCount"][];
-                };
-            };
-            /** @description There is no valid session (`unauthenticated`). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    listDueLineups: {
-        parameters: {
-            query?: {
-                /** @description The number of lineups, 1 to 200. */
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: {
-                /**
-                 * @description The session token. Optional in the contract so that a missing cookie is
-                 *     answered with the `unauthenticated` error instead of a request error.
-                 */
-                granata_session?: components["parameters"]["SessionCookie"];
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The due lineups. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LineupPage"];
-                };
-            };
-            /** @description The limit is out of range (`invalid_input`) or malformed (`invalid_request`). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description There is no valid session (`unauthenticated`). */
-            401: {
                 headers: {
                     [name: string]: unknown;
                 };

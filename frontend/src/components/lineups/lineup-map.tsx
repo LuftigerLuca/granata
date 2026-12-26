@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { GrenadeIcon } from "@/components/lineups/grenade-symbol";
-import { LineupProgress } from "@/components/lineups/lineup-progress";
+import { LineupFavorite } from "@/components/lineups/lineup-favorite";
 import { SideName } from "@/components/lineups/side-name";
 import {
   RadarMap,
@@ -161,7 +161,7 @@ export function LineupMap({ map, lineups, filtered }: LineupMapProps) {
                       )}
                     </span>
                   </Link>
-                  <LineupProgress lineup={lineup} />
+                  <LineupFavorite lineup={lineup} />
                 </li>
               ))}
             </ul>

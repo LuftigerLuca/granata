@@ -21,7 +21,6 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/imaging"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
-	"github.com/LuftigerLuca/granata/backend/internal/srs"
 )
 
 var (
@@ -71,9 +70,7 @@ type fakeLineups struct {
 	filter  lineups.Filter
 	mapSlug string
 
-	progress lineups.ProgressChange
-	grade    srs.Grade
-	limit    int
+	favorite bool
 	setMap   string
 	setInput lineups.SetInput
 	set      *lineups.Set // GetSet answers with these if they are set
@@ -163,10 +160,7 @@ var lineupEndpoints = []endpoint{
 	{"get", http.MethodGet, lineupPath, ""},
 	{"update", http.MethodPut, lineupPath, lineupBody},
 	{"delete", http.MethodDelete, lineupPath, ""},
-	{"update progress", http.MethodPatch, progressPath, progressJSON},
-	{"summarize progress", http.MethodGet, "/progress", ""},
-	{"review", http.MethodPost, reviewPath, reviewBody},
-	{"list due", http.MethodGet, duePath, ""},
+	{"set favorite", http.MethodPut, favoritePath, favoriteBody},
 	{"add media", http.MethodPost, lineupPath + "/media", "image data"},
 	{"read media", http.MethodGet, mediaPath, ""},
 	{"delete media", http.MethodDelete, mediaPath, ""},

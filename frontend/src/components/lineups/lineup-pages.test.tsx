@@ -34,9 +34,9 @@ vi.mock("@/components/shares/share-link", () => ({
     </p>
   ),
 }));
-vi.mock("@/components/lineups/lineup-progress", () => ({
-  LineupProgress: ({ lineup }: { lineup: { title: string } }) => (
-    <span>progress of {lineup.title}</span>
+vi.mock("@/components/lineups/lineup-favorite", () => ({
+  LineupFavorite: ({ lineup }: { lineup: { title: string } }) => (
+    <span>star of {lineup.title}</span>
   ),
 }));
 vi.mock("./lineup-form", () => ({
@@ -110,7 +110,7 @@ describe("LineupContent", () => {
       "href",
       "/lineups/7/edit",
     );
-    expect(screen.getByText("progress of Vent smoke")).toBeInTheDocument();
+    expect(screen.getByText("star of Vent smoke")).toBeInTheDocument();
     expect(
       screen.getByText("share lineups 7 with token of lineups 7"),
     ).toBeInTheDocument();
@@ -120,11 +120,11 @@ describe("LineupContent", () => {
 describe("the lineup of somebody else", () => {
   const params = Promise.resolve({ id: "8" });
 
-  it("can be read and learned, but not changed or shared", async () => {
+  it("can be read and marked, but not changed or shared", async () => {
     render(await LineupContent({ params }));
 
     expect(screen.getByText(/^details of Vent smoke/)).toBeInTheDocument();
-    expect(screen.getByText("progress of Vent smoke")).toBeInTheDocument();
+    expect(screen.getByText("star of Vent smoke")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
     expect(screen.queryByText(/^share/)).toBeNull();
   });

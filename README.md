@@ -1,15 +1,15 @@
 # Granata
 
-Granata is a web app for storing, sharing and learning Counter-Strike 2 grenade lineups.
+Granata is a web app for looking up, preparing and sharing Counter-Strike 2 grenade lineups.
 
 ## The idea
 
-Good players know dozens of lineups per map. Learning them is easy; remembering them is not. Videos and screenshots from friends, coaches and YouTube get lost, and watching a lineup once does not make it stick.
+Good teams use dozens of lineups per map, and nobody has all of them in mind. Videos and screenshots from friends, coaches and YouTube get lost, and in the minutes before a match there is no time to search for them.
 
-Granata solves this in two steps:
+Granata is an encyclopedia for lineups and a place to prepare for a match:
 
 1. **Collect:** Lineups are stored as structured data instead of loose screenshots, so they can be found, filtered and shown on a map.
-2. **Learn:** Stored lineups are practiced with spaced repetition until they sit.
+2. **Prepare:** The lineups for a plan are grouped into sets, so they are at hand when they are needed.
 
 The app is private for now: access is invitation-only.
 
@@ -20,18 +20,13 @@ The app is private for now: access is invitation-only.
 - Tags, description and an optional screenshot, normalized to one format
 - Interactive radar map with throw and target markers and the flight path
 - Filters by grenade type, side, tags and free text
+- A star for your favorites
 
 ### Sets and sharing
 - Sets group lineups of one map, e.g. "Mirage A execute, T side"
-- Everybody with an account can read and practice all sets and lineups; only the owner can change them
+- Everybody with an account can read all sets and lineups; only the owner can change them
 - Share a set or lineup with a link, revoke it at any time
 - Copy shared lineups into your own library
-
-### Learning
-- Learning status per lineup: new, learning, confident
-- Flashcard mode driven by spaced repetition
-- Map quiz: tap the position you would throw from
-- Progress overview per map
 
 ### Demo import
 - Upload a CS2 demo (`.dem`) and pick grenade throws from it
