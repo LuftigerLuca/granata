@@ -8,12 +8,15 @@ import { GrenadeIcon } from "@/components/lineups/grenade-symbol";
 import { FilterButton } from "@/components/lineups/lineup-filters";
 import { LivePanel } from "@/components/strats/live-panel";
 import { PhaseList } from "@/components/strats/phase-list";
+import { PlaybackControls } from "@/components/strats/playback-controls";
 import { PlayerBadge } from "@/components/strats/player-badge";
 import { StratMap, type StratMapData } from "@/components/strats/strat-map";
 import { useLive } from "@/components/strats/use-live";
+import { usePlayback } from "@/components/strats/use-playback";
 import { Button } from "@/components/ui/button";
 import { GRENADE_TYPES } from "@/lib/lineups/options";
 import { moveOf, phaseName, playerName } from "@/lib/strats/plan";
+import { canPlay, momentAt, timelineOf } from "@/lib/strats/playback";
 import { MAX_PATH_POINTS } from "@/lib/strats/schema";
 import type {
   Strat,
@@ -41,6 +44,20 @@ export function StratView({
   const [following, setFollowing] = useState(true);
   const [sketching, setSketching] = useState(false);
 
+  const index = Math.max(
+    plan.phases.findIndex((p) => p.id === chosen),
+    0,
+  );
+  const phase = plan.phases[index];
+  const timeline = timelineOf(plan, index);
+  const playback = usePlayback(timeline.duration, () => {
+    const more = index < plan.phases.length - 1;
+    if (more) {
+      show(index + 1);
+    }
+    return more;
+  });
+
   const follows = session !== undefined && !strat.editable && following;
   // The owner can show a phase that is not saved yet; then the last one stays.
   if (
@@ -49,6 +66,7 @@ export function StratView({
     plan.phases.some((p) => p.id === session.phase)
   ) {
     setChosen(session.phase);
+    playback.stop();
   }
 
   const outdated = session !== undefined && session.version > strat.version;
@@ -59,20 +77,31 @@ export function StratView({
     }
   }, [outdated, newest, router]);
 
-  const index = Math.max(
-    plan.phases.findIndex((p) => p.id === chosen),
-    0,
-  );
-  const phase = plan.phases[index];
   const canDraw = session && (strat.editable || session.guestsDraw);
 
-  function setIndex(next: number) {
+  function show(next: number) {
     const { id } = plan.phases[next];
     setChosen(id);
     setFollowing(false);
     if (session && strat.editable) {
       void live.present(id, session.guestsDraw);
     }
+  }
+
+  function setIndex(next: number) {
+    show(next);
+    playback.rewind();
+  }
+
+  function play() {
+    // At the end of the strat it starts over.
+    const over = (playback.time ?? 0) >= timeline.duration;
+    if (over) {
+      show(0);
+    }
+    // Whoever plays the strat looks at it on their own.
+    setFollowing(false);
+    playback.play(over ? 0 : undefined);
   }
 
   const shown = plan.players.filter(
@@ -113,6 +142,13 @@ export function StratView({
           <ArrowRight />
         </Button>
       </div>
+      {canPlay(plan) && (
+        <PlaybackControls
+          playback={playback}
+          duration={timeline.duration}
+          onPlay={play}
+        />
+      )}
       <div
         role="group"
         aria-label="Highlight a player"
@@ -136,6 +172,11 @@ export function StratView({
           phase={index}
           highlighted={slot}
           onSelect={toggle}
+          moment={
+            playback.time === undefined
+              ? undefined
+              : momentAt(timeline, playback.time)
+          }
           sketches={session?.sketches}
           drawing={
             canDraw && sketching
