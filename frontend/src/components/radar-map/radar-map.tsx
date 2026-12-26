@@ -1,7 +1,7 @@
 "use client";
 
 import { Minus, Plus, RotateCcw } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
 import { GrenadeShape } from "@/components/lineups/grenade-symbol";
 import { Button } from "@/components/ui/button";
@@ -57,6 +57,11 @@ export interface MapMarker {
   count?: number;
   /** Highlights the marker, for maps where several can be selected. */
   selected?: boolean;
+  /**
+   * Draws the marker smaller and paler, for maps with so many that they would hide each
+   * other. The selected markers are then drawn above all others.
+   */
+  muted?: boolean;
 }
 
 export interface MapLine {
@@ -85,6 +90,18 @@ interface RadarMapProps {
   onMarkerMove?: (marker: MapMarker, position: MapPosition) => void;
   /** The accessible name of the map. */
   label?: string;
+}
+
+/** Dark with a bright edge: many bright dots together would look like a smoke. */
+const MUTED_DOT = "fill-background stroke-foreground";
+
+/** The dot of a muted throw position as an icon, for the legend of a map. */
+export function ThrowPositionIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" className="size-5 shrink-0">
+      <circle cx={10} cy={10} r={5} strokeWidth={2} className={MUTED_DOT} />
+    </svg>
+  );
 }
 
 const BUTTON_ZOOM = 1.5;
@@ -133,6 +150,8 @@ export function RadarMap({
   );
   const [slug, setSlug] = useState(initialLayer ?? radarLayers[0]?.slug);
   const [view, setView] = useState<View>(FULL_VIEW);
+
+  const mapId = useId();
 
   const pointers = useRef(new Map<number, Point>());
   const gesture = useRef({
@@ -185,6 +204,12 @@ export function RadarMap({
   };
   const shown = markers.filter((m) => m.everyLayer || isOnLayer(m));
   const markerRadius = view.size / 64;
+  const markerId = (m: MapMarker) =>
+    `${mapId}-${encodeURIComponent(m.id).replaceAll("%", "_")}`;
+  const isSelected = (m: MapMarker) => m.selected ?? m.id === selectedMarkerId;
+  const raised = shown.some((m) => m.muted)
+    ? shown.filter((m) => isSelected(m) && isOnLayer(m))
+    : [];
 
   /** The marker under the pointer if markers can be moved. */
   function grabMarker(event: PointerEvent<SVGSVGElement>) {
@@ -365,13 +390,16 @@ export function RadarMap({
           })}
           {shown.map((marker) => {
             const pixel = toPixel(transform, marker.position);
-            const selected = marker.selected ?? marker.id === selectedMarkerId;
+            const selected = isSelected(marker);
             // The pictures of the grenades need more room than a dot.
-            const radius =
+            const fullRadius =
               markerRadius * (selected ? 1.4 : 1) * (marker.grenade ? 1.4 : 1);
+            const mutedScale = marker.grenade ? 0.75 : 0.6;
+            const radius = fullRadius * (marker.muted ? mutedScale : 1);
             return (
               <g
                 key={marker.id}
+                id={markerId(marker)}
                 data-marker={marker.id}
                 role="button"
                 tabIndex={0}
@@ -380,6 +408,8 @@ export function RadarMap({
                 className={cn(
                   "group outline-none",
                   onMarkerMove ? "cursor-grab" : "cursor-pointer",
+                  marker.muted &&
+                    "opacity-65 hover:opacity-100 focus-visible:opacity-100",
                   !isOnLayer(marker) && "opacity-50",
                 )}
                 onClick={(event) => {
@@ -406,7 +436,11 @@ export function RadarMap({
                     cx={pixel.x}
                     cy={pixel.y}
                     r={radius}
-                    className={MARKER_STYLES[marker.kind ?? "throw"]}
+                    className={
+                      marker.muted
+                        ? MUTED_DOT
+                        : MARKER_STYLES[marker.kind ?? "throw"]
+                    }
                     strokeWidth={2}
                     vectorEffect="non-scaling-stroke"
                   />
@@ -433,11 +467,12 @@ export function RadarMap({
                     </text>
                   </g>
                 )}
-                {/* Catches clicks in the gaps of a picture and shows the keyboard focus. */}
+                {/* Catches clicks in the gaps of a picture and shows the keyboard focus.
+                    A muted marker is as easy to hit as any other. */}
                 <circle
                   cx={pixel.x}
                   cy={pixel.y}
-                  r={radius * 1.2}
+                  r={fullRadius * 1.2}
                   className="fill-transparent group-focus-visible:stroke-ring"
                   strokeWidth={3}
                   vectorEffect="non-scaling-stroke"
@@ -445,6 +480,20 @@ export function RadarMap({
               </g>
             );
           })}
+          {/* Drawn a second time instead of moved to the end, which would lose the focus. */}
+          {raised.map((marker) => (
+            <use
+              key={marker.id}
+              aria-hidden
+              data-raised={marker.id}
+              href={`#${markerId(marker)}`}
+              className="cursor-pointer"
+              onClick={(event) => {
+                event.stopPropagation();
+                onMarkerClick?.(marker);
+              }}
+            />
+          ))}
         </svg>
         <div className="absolute right-2 top-2 flex flex-col gap-1">
           <Button

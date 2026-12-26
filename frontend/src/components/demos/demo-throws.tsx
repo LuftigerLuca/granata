@@ -7,6 +7,7 @@ import { SideName } from "@/components/lineups/side-name";
 import { FilterButton, toggle } from "@/components/lineups/lineup-filters";
 import {
   RadarMap,
+  ThrowPositionIcon,
   type MapLayer,
   type MapMarker,
 } from "@/components/radar-map/radar-map";
@@ -67,22 +68,30 @@ export function DemoThrows({ map, throws }: DemoThrowsProps) {
   const highlighted = shown.filter((t) => picked.includes(t.id));
   const pick = (id: string) => setPicked((current) => toggle(current, id));
 
+  /** The name of a level, for throws that land on another one than they are thrown from. */
+  const levelName = (t: DemoThrow, slug: string) =>
+    t.throwLayer === t.targetLayer
+      ? undefined
+      : map.layers.find((l) => l.slug === slug)?.name;
+  const marker = (t: DemoThrow, end: "throw" | "landing") => {
+    const layer = end === "throw" ? t.throwLayer : t.targetLayer;
+    const level = levelName(t, layer);
+    const selected = picked.includes(t.id);
+    return {
+      id: `${end} ${t.id}`,
+      label: `${end === "throw" ? "Throw" : "Landing"} position of ${throwLabel(t)}${level ? ` on ${level}` : ""}`,
+      position: end === "throw" ? t.throw : t.target,
+      layer,
+      selected,
+      muted: !selected,
+      everyLayer: selected,
+    };
+  };
+
+  // The dots come last: they are smaller and would disappear under the pictures.
   const markers: MapMarker[] = [
-    ...shown.map((t) => ({
-      id: t.id,
-      label: throwLabel(t),
-      grenade: t.grenadeType,
-      position: t.throw,
-      layer: t.throwLayer,
-      selected: picked.includes(t.id),
-    })),
-    ...highlighted.map((t) => ({
-      id: `target ${t.id}`,
-      label: `Target of ${throwLabel(t)}`,
-      kind: "target" as const,
-      position: t.target,
-      layer: t.targetLayer,
-    })),
+    ...shown.map((t) => ({ ...marker(t, "landing"), grenade: t.grenadeType })),
+    ...shown.map((t) => marker(t, "throw")),
   ];
 
   return (
@@ -145,21 +154,36 @@ export function DemoThrows({ map, throws }: DemoThrowsProps) {
         </p>
       </section>
       <div className="grid w-full max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-        <RadarMap
-          layers={map.layers}
-          label={`${map.name} radar`}
-          markers={markers}
-          lines={highlighted.map((t) => ({
-            id: t.id,
-            from: t.throw,
-            to: t.target,
-          }))}
-          onMarkerClick={({ id }) => {
-            if (shown.some((t) => t.id === id)) {
-              pick(id);
-            }
-          }}
-        />
+        <div className="flex min-w-0 flex-col gap-3">
+          <RadarMap
+            layers={map.layers}
+            label={`${map.name} radar`}
+            markers={markers}
+            lines={highlighted.map((t) => ({
+              id: t.id,
+              from: t.throw,
+              to: t.target,
+            }))}
+            onMarkerClick={({ id }) => pick(id.slice(id.indexOf(" ") + 1))}
+          />
+          <ul
+            aria-label="Legend"
+            className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground"
+          >
+            <li className="flex items-center gap-2">
+              <ThrowPositionIcon />
+              Thrown from here
+            </li>
+            <li className="flex items-center gap-2">
+              <span className="flex gap-1">
+                {valuesOf(GRENADE_TYPES).map((type) => (
+                  <GrenadeIcon key={type} type={type} />
+                ))}
+              </span>
+              Lands here
+            </li>
+          </ul>
+        </div>
         <section aria-label="Throws" className="flex min-w-0 flex-col gap-3">
           <p className="text-sm text-muted-foreground">
             Pick throws in the list or on the map. You can change them before
@@ -191,27 +215,31 @@ export function DemoThrows({ map, throws }: DemoThrowsProps) {
             </p>
           ) : (
             <ul className="flex max-h-[36rem] flex-col gap-2 overflow-y-auto">
-              {shown.map((t) => (
-                <li key={t.id}>
-                  <label className="flex cursor-pointer items-center gap-3 rounded-lg border bg-card px-3 py-2 transition-colors hover:border-primary/60 hover:bg-muted">
-                    <Checkbox
-                      aria-label={throwLabel(t)}
-                      checked={picked.includes(t.id)}
-                      onCheckedChange={() => pick(t.id)}
-                    />
-                    <GrenadeIcon type={t.grenadeType} />
-                    <span className="min-w-0">
-                      <span className="block font-medium break-words">
-                        {t.player}
+              {shown.map((t) => {
+                const landsOn = levelName(t, t.targetLayer);
+                return (
+                  <li key={t.id}>
+                    <label className="flex cursor-pointer items-center gap-3 rounded-lg border bg-card px-3 py-2 transition-colors hover:border-primary/60 hover:bg-muted">
+                      <Checkbox
+                        aria-label={throwLabel(t)}
+                        checked={picked.includes(t.id)}
+                        onCheckedChange={() => pick(t.id)}
+                      />
+                      <GrenadeIcon type={t.grenadeType} />
+                      <span className="min-w-0">
+                        <span className="block font-medium break-words">
+                          {t.player}
+                        </span>
+                        <span className="block text-sm text-muted-foreground">
+                          Round {t.round} · <SideName side={t.side} /> ·{" "}
+                          {TECHNIQUES[t.technique]}
+                          {landsOn && ` · lands on ${landsOn}`}
+                        </span>
                       </span>
-                      <span className="block text-sm text-muted-foreground">
-                        Round {t.round} · <SideName side={t.side} /> ·{" "}
-                        {TECHNIQUES[t.technique]}
-                      </span>
-                    </span>
-                  </label>
-                </li>
-              ))}
+                    </label>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>

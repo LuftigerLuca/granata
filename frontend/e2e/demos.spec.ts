@@ -104,8 +104,15 @@ test("throws of a demo become lineups", async ({ page }) => {
   await expect(page.getByRole("checkbox")).toHaveCount(2);
   await page.getByRole("checkbox", { name: "Molotov" }).click();
   await page.getByLabel("Round", { exact: true }).selectOption("All rounds");
-  // The smoke on the map
-  await page.getByRole("button", { name: /^Round 1, .*: Smoke$/ }).click();
+  // The smoke on the map, with a marker at both ends
+  await expect(
+    page.getByRole("button", {
+      name: /^Throw position of Round 1, .*: Smoke$/,
+    }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: /^Landing position of Round 1, .*: Smoke$/ })
+    .click();
   await page.getByRole("button", { name: "Continue with 2 picked" }).click();
 
   const smoke = page.getByRole("group", { name: /: Smoke$/ });
