@@ -40,12 +40,10 @@ JOIN users u ON u.id = s.owner_id
 LEFT JOIN lineup_sets mine ON mine.owner_id = @viewer AND (mine.id = s.id OR mine.copied_from_id = s.id)
 WHERE s.share_token = @token::text;
 
--- The lineup that a screenshot belongs to, if it is in the shared set. A link does not
--- show what other members of a team added.
+-- The lineup that a screenshot belongs to, if it is in the shared set.
 -- name: FindSharedSetMedia :one
-SELECT m.lineup_id, s.owner_id
+SELECT m.lineup_id
 FROM lineup_sets s
 JOIN lineup_set_items i ON i.set_id = s.id
-JOIN lineups l ON l.id = i.lineup_id AND l.owner_id = s.owner_id
-JOIN lineup_media m ON m.lineup_id = l.id
+JOIN lineup_media m ON m.lineup_id = i.lineup_id
 WHERE s.share_token = @token::text AND m.id = @media_id;

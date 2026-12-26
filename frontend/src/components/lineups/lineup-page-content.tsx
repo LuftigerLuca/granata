@@ -36,7 +36,7 @@ export async function LineupContent({
 }) {
   const { id } = await params;
   const lineup = await getLineup(id);
-  // Only the owner can change and share it; the others see it in a set of a team.
+  // Only the owner can change and share it.
   const own = !lineup.owner;
   const [map, token] = await Promise.all([
     getMap(lineup.map),

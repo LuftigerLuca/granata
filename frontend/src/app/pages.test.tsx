@@ -41,13 +41,6 @@ vi.mock("@/components/shares/shared-page-content", () => ({
 vi.mock("@/components/sets/set-form", () => ({
   SetForm: () => <p>set form</p>,
 }));
-vi.mock("@/components/teams/team-page-content", () => ({
-  TeamList: () => <p>team list</p>,
-  TeamContent: () => <p>team details</p>,
-}));
-vi.mock("@/components/teams/team-form", () => ({
-  TeamForm: () => <p>team form</p>,
-}));
 vi.mock("@/components/auth/login-form", () => ({
   LoginForm: () => <p>login form</p>,
 }));
@@ -74,8 +67,6 @@ import SetsPage from "./(app)/sets/page";
 import SharedLineupPage from "./(app)/shared/lineups/[token]/page";
 import SharedSetLineupPage from "./(app)/shared/sets/[token]/lineups/[lineupId]/page";
 import SharedSetPage from "./(app)/shared/sets/[token]/page";
-import TeamPage from "./(app)/teams/[id]/page";
-import TeamsPage from "./(app)/teams/page";
 
 describe("pages", () => {
   it("the start page shows its content", () => {
@@ -111,27 +102,6 @@ describe("pages", () => {
     );
 
     expect(screen.getByText("demo throws")).toBeInTheDocument();
-  });
-
-  it("the teams page lists the teams and offers a new one", () => {
-    render(<TeamsPage />);
-
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Teams" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("team list")).toBeInTheDocument();
-    expect(screen.getByText("team form")).toBeInTheDocument();
-  });
-
-  it("the page of a team shows its details", () => {
-    render(
-      <TeamPage
-        params={Promise.resolve({ id: "1" })}
-        searchParams={Promise.resolve({})}
-      />,
-    );
-
-    expect(screen.getByText("team details")).toBeInTheDocument();
   });
 
   it("the maps page lists the maps", () => {

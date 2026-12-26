@@ -23,6 +23,7 @@ The app is private for now: access is invitation-only.
 
 ### Sets and sharing
 - Sets group lineups, e.g. "Mirage A execute, T side"
+- Everybody with an account can read and practice all sets and lineups; only the owner can change them
 - Share a set or lineup with a link, revoke it at any time
 - Copy shared lineups into your own library
 
@@ -35,10 +36,6 @@ The app is private for now: access is invitation-only.
 ### Demo import
 - Upload a CS2 demo (`.dem`) and pick grenade throws from it
 - Position, angles, trajectory and landing point are extracted, so lineups need no manual input
-
-### Teams
-- Teams with roles for reading and editing
-- Sets shared with a team, built from the lineups of its members
 
 ### Later
 - Export from a practice server

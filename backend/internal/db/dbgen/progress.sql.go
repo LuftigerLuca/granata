@@ -63,9 +63,7 @@ SELECT m.slug AS map_slug, l.grenade_type,
 FROM lineups l
 JOIN maps m ON m.id = l.map_id
 LEFT JOIN lineup_progress p ON p.lineup_id = l.id AND p.user_id = $2
-WHERE m.active AND (l.owner_id = $2 OR (
-    p.status <> 'new' AND EXISTS (SELECT 1 FROM team_lineups v WHERE v.user_id = $2 AND v.lineup_id = l.id)
-))
+WHERE m.active AND (l.owner_id = $2 OR p.status <> 'new')
 GROUP BY m.id, l.grenade_type
 ORDER BY m.sort_order, m.name, l.grenade_type
 `
@@ -85,7 +83,7 @@ type SummarizeProgressRow struct {
 }
 
 // One row for each map and grenade type that the user has lineups for: their own and
-// those of their teams that they started to learn. Due counts the same lineups as
+// those of others that they started to learn. Due counts the same lineups as
 // ListDueLineups.
 func (q *Queries) SummarizeProgress(ctx context.Context, arg SummarizeProgressParams) ([]SummarizeProgressRow, error) {
 	rows, err := q.db.Query(ctx, summarizeProgress, arg.Today, arg.UserID)
@@ -119,7 +117,6 @@ INSERT INTO lineup_progress AS p (user_id, lineup_id, status, favorite)
 SELECT $1::uuid, l.id,
     coalesce($2::learning_status, 'new'), coalesce($3::boolean, false)
 FROM lineups l WHERE l.id = $4
-  AND (l.owner_id = $1::uuid OR EXISTS (SELECT 1 FROM team_lineups v WHERE v.user_id = $1::uuid AND v.lineup_id = l.id))
 ON CONFLICT (user_id, lineup_id) DO UPDATE SET
     status = coalesce($2::learning_status, p.status),
     favorite = coalesce($3::boolean, p.favorite),
@@ -144,7 +141,7 @@ type UpdateProgressRow struct {
 	DueOn    pgtype.Date
 }
 
-// NULL leaves a value as it is. The status new also clears the schedule. No row is stored for a lineup that the user cannot read.
+// NULL leaves a value as it is. The status new also clears the schedule. No row is stored for an unknown lineup.
 func (q *Queries) UpdateProgress(ctx context.Context, arg UpdateProgressParams) (UpdateProgressRow, error) {
 	row := q.db.QueryRow(ctx, updateProgress,
 		arg.UserID,

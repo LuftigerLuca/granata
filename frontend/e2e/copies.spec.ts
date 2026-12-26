@@ -22,7 +22,7 @@ test("a shared set is copied once and outlives the original", async ({
   await register(page, owner, createInvitationCode());
   await createLineup(page, { title: "Window smoke" });
   const api = page.request;
-  const { items } = await (await api.get("/api/lineups")).json();
+  const { items } = await (await api.get("/api/lineups?mine=true")).json();
   const lineup = `/api/lineups/${items[0].id}`;
   const uploaded = await api.post(`${lineup}/media`, {
     data: PNG,

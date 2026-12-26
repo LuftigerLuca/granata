@@ -20,7 +20,7 @@ test("the learning status is changed in the lists and on the page of a lineup", 
       (response) => response.url().endsWith("/progress") && response.ok(),
     );
 
-  await page.goto("/maps/mirage");
+  await page.goto("/maps/mirage?mine=1");
   await expect(status).toHaveValue("new");
   let answer = saved();
   await status.selectOption("Learning");
@@ -35,7 +35,9 @@ test("the learning status is changed in the lists and on the page of a lineup", 
   await favorite.click();
   await answer;
 
-  const { items } = await (await page.request.get("/api/lineups")).json();
+  const { items } = await (
+    await page.request.get("/api/lineups?mine=true")
+  ).json();
   expect(items[0].progress).toEqual({ status: "learning", favorite: true });
   const created = await page.request.post("/api/sets", {
     data: { name: "A execute" },

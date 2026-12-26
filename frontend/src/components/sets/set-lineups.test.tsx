@@ -130,7 +130,7 @@ describe("the lineups of a set", () => {
 
 describe("adding a lineup", () => {
   it("offers the lineups that are not in the set by map", async () => {
-    const { rerender } = render(ui([a], [a, b, c]));
+    const { rerender } = render(ui([a], [a, b, { ...c, owner: "bobby" }]));
     expect(button("Add")).toBeDisabled();
     expect(
       within(select())
@@ -141,7 +141,7 @@ describe("adding a lineup", () => {
       within(select())
         .getAllByRole("option")
         .map((option) => option.textContent),
-    ).toEqual(["Choose a lineup", "Lineup b", "Lineup c"]);
+    ).toEqual(["Choose a lineup", "Lineup b", "Lineup c (by bobby)"]);
 
     await userEvent.selectOptions(select(), "Lineup b");
     await userEvent.click(button("Add"));
@@ -160,11 +160,11 @@ describe("adding a lineup", () => {
   it("says when there is nothing to add", () => {
     const { rerender } = render(ui([], []));
     expect(screen.getByText(/no lineups in this set/)).toBeInTheDocument();
-    expect(screen.getByText(/You have no lineups yet/)).toBeInTheDocument();
+    expect(screen.getByText(/There are no lineups yet/)).toBeInTheDocument();
     expect(select()).toBeDisabled();
 
     rerender(ui([a], [a]));
-    expect(screen.getByText(/All of your lineups/)).toBeInTheDocument();
+    expect(screen.getByText(/All lineups are in this set/)).toBeInTheDocument();
   });
 
   it("stops at 100 lineups", () => {

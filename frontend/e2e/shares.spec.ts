@@ -21,7 +21,9 @@ test("a set is shared by link until its owner revokes it", async ({
   const owner = uniqueUsername();
   await register(page, owner, createInvitationCode());
   await createLineup(page, { title: "Window smoke" });
-  const { items } = await (await page.request.get("/api/lineups")).json();
+  const { items } = await (
+    await page.request.get("/api/lineups?mine=true")
+  ).json();
   const uploaded = await page.request.post(
     `/api/lineups/${items[0].id}/media`,
     { data: PNG, headers: { "Content-Type": "image/png" } },
@@ -66,7 +68,7 @@ test("a set is shared by link until its owner revokes it", async ({
   await expect(guest.getByRole("link", { name: "Edit" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Stop sharing" }).click();
-  await expect(page.getByText("This set is private.")).toBeVisible();
+  await expect(page.getByText("This set has no link.")).toBeVisible();
   await guest.goto(url);
   await expect(guest.getByText("This page could not be found.")).toBeVisible();
   await context.close();
@@ -105,8 +107,7 @@ test("a link to a lineup needs a login and only allows reading", async ({
   await registerViaApi(other);
   const answer = await (await other.get(shared)).json();
   expect(answer.lineup.title).toBe("Window smoke");
-  // The link opens nothing but itself, and the guest cannot revoke it.
-  expect((await other.get(`/api/lineups/${id}`)).status()).toBe(404);
+  // The guest cannot change the lineup or revoke the link.
   expect((await other.delete(`/api/lineups/${id}`)).status()).toBe(404);
   expect((await other.delete(`/api/lineups/${id}/share`)).status()).toBe(404);
   expect((await other.get(shared)).status()).toBe(200);

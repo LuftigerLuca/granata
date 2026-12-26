@@ -50,7 +50,7 @@ func newCopyFixture(t *testing.T) copyFixture {
 
 func count(t *testing.T, svc *lineups.Service, owner uuid.UUID) int {
 	t.Helper()
-	page, err := svc.List(context.Background(), owner, everything)
+	page, err := svc.List(context.Background(), owner, mine)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestCopyingALineup(t *testing.T) {
 	if err := f.svc.Delete(ctx, alice, f.a.ID); err != nil {
 		t.Fatal(err)
 	}
-	if data, err := f.svc.ReadMedia(ctx, bobby, id, got.Media[0].ID); err != nil || string(data) != "normalized picture" {
+	if data, err := f.svc.ReadMedia(ctx, id, got.Media[0].ID); err != nil || string(data) != "normalized picture" {
 		t.Errorf("image of the copy = %q, %v", data, err)
 	}
 	if changed, err := f.svc.Update(ctx, bobby, id, valid()); err != nil || changed.CopiedFrom != "alice" {

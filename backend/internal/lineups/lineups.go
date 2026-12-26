@@ -1,6 +1,5 @@
-// Package lineups creates, reads, changes and deletes lineups. Everything is
-// scoped to the owner: another user's lineup does not exist as far as a caller
-// can tell. The only exception is reading what an owner shares by link.
+// Package lineups creates, reads, changes and deletes lineups. Every
+// user can read and practice all of them, but only the owner can change one.
 package lineups
 
 import (
@@ -36,7 +35,8 @@ const (
 var (
 	// ErrInvalidInput means the data does not meet the rules; the error text says which.
 	ErrInvalidInput = errors.New("invalid input")
-	// ErrNotFound means there is no lineup or set with this id for this owner.
+	// ErrNotFound means there is no lineup or set with this id, or no lineup that the
+	// user can change.
 	ErrNotFound = errors.New("not found")
 
 	// The same rule as the check constraint of the tags table.
@@ -111,6 +111,8 @@ type Filter struct {
 	Tags []string
 	// Search is text in the title or the description, in upper or lower case.
 	Search string
+	// Mine leaves out the lineups of other users.
+	Mine bool
 
 	// Limit is the size of the page, Offset the number of lineups before it.
 	Limit, Offset int
@@ -215,9 +217,9 @@ func (s *Service) Update(ctx context.Context, owner, id uuid.UUID, in Input) (Li
 	})
 }
 
-// Get returns a lineup that the viewer owns or that is in a set of one of their teams.
+// Get returns a lineup as the viewer sees it.
 func (s *Service) Get(ctx context.Context, viewer, id uuid.UUID) (Lineup, error) {
-	row, err := s.q.GetLineup(ctx, dbgen.GetLineupParams{ID: id, ViewerID: viewer})
+	row, err := s.q.GetLineup(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Lineup{}, ErrNotFound
 	}
@@ -239,8 +241,8 @@ func (s *Service) Get(ctx context.Context, viewer, id uuid.UUID) (Lineup, error)
 	return toLineup(viewer, row.OwnerName, row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tagNames(tags), media[id], progress[id]), nil
 }
 
-// List returns a page of the owner's lineups that match the filter, the newest first.
-func (s *Service) List(ctx context.Context, owner uuid.UUID, filter Filter) (Page, error) {
+// List returns a page of the lineups that match the filter, the newest first.
+func (s *Service) List(ctx context.Context, viewer uuid.UUID, filter Filter) (Page, error) {
 	filter, err := filter.normalized()
 	if err != nil {
 		return Page{}, err
@@ -250,7 +252,7 @@ func (s *Service) List(ctx context.Context, owner uuid.UUID, filter Filter) (Pag
 		types[i] = string(t)
 	}
 	rows, err := s.q.ListLineups(ctx, dbgen.ListLineupsParams{
-		OwnerID: owner, Map: filter.Map, GrenadeTypes: types, Side: string(filter.Side),
+		ViewerID: viewer, Mine: filter.Mine, Map: filter.Map, GrenadeTypes: types, Side: string(filter.Side),
 		Search: filter.Search, Tags: filter.Tags,
 		// One more than asked for tells whether there is another page.
 		MaxRows: int64(filter.Limit) + 1, SkipRows: int64(filter.Offset),
@@ -258,17 +260,17 @@ func (s *Service) List(ctx context.Context, owner uuid.UUID, filter Filter) (Pag
 	if err != nil {
 		return Page{}, fmt.Errorf("list lineups: %w", err)
 	}
-	return s.page(ctx, owner, rows, filter.Limit)
+	return s.page(ctx, viewer, rows, filter.Limit)
 }
 
 // page returns the first lineups up to the limit. One row more says that there is
 // another page.
-func (s *Service) page(ctx context.Context, owner uuid.UUID, rows []dbgen.ListLineupsRow, limit int) (Page, error) {
+func (s *Service) page(ctx context.Context, viewer uuid.UUID, rows []dbgen.ListLineupsRow, limit int) (Page, error) {
 	hasMore := len(rows) > limit
 	if hasMore {
 		rows = rows[:limit]
 	}
-	lineups, err := s.complete(ctx, owner, rows)
+	lineups, err := s.complete(ctx, viewer, rows)
 	if err != nil {
 		return Page{}, err
 	}
@@ -305,13 +307,13 @@ func (s *Service) complete(ctx context.Context, viewer uuid.UUID, rows []dbgen.L
 	return lineups, nil
 }
 
-// Tags returns the tags that the owner's lineups have in alphabetical order, on one
-// map or, without a slug, on all.
-func (s *Service) Tags(ctx context.Context, owner uuid.UUID, mapSlug string) ([]string, error) {
+// Tags returns the tags that the lineups have in alphabetical order, on one map or,
+// without a slug, on all.
+func (s *Service) Tags(ctx context.Context, mapSlug string) ([]string, error) {
 	if !isText(mapSlug) {
 		return nil, nil // no map has such a slug
 	}
-	tags, err := s.q.ListTagsOfOwner(ctx, dbgen.ListTagsOfOwnerParams{OwnerID: owner, Map: mapSlug})
+	tags, err := s.q.ListTags(ctx, mapSlug)
 	if err != nil {
 		return nil, fmt.Errorf("list tags: %w", err)
 	}
@@ -410,7 +412,7 @@ func finish(ctx context.Context, q *dbgen.Queries, owner, id uuid.UUID, tags []s
 			return Lineup{}, fmt.Errorf("attach tag: %w", err)
 		}
 	}
-	row, err := q.GetLineup(ctx, dbgen.GetLineupParams{ID: id, ViewerID: owner})
+	row, err := q.GetLineup(ctx, id)
 	if err != nil {
 		return Lineup{}, fmt.Errorf("read lineup: %w", err)
 	}

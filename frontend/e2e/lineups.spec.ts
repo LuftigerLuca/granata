@@ -18,7 +18,7 @@ const lineup = {
   tags: ["B-Site", "retake"],
 };
 
-test("a user manages their lineups and nobody else can touch them", async ({
+test("a user manages their lineups and nobody else can change them", async ({
   request,
   playwright,
   baseURL,
@@ -30,7 +30,7 @@ test("a user manages their lineups and nobody else can touch them", async ({
   const { id, tags } = await created.json();
   expect(tags).toEqual(["b-site", "retake"]);
 
-  const listed = await (await request.get("/api/lineups")).json();
+  const listed = await (await request.get("/api/lineups?mine=true")).json();
   expect(listed.items.map((l: { id: string }) => l.id)).toEqual([id]);
 
   const changed = await request.put(`/api/lineups/${id}`, {
@@ -45,15 +45,17 @@ test("a user manages their lineups and nobody else can touch them", async ({
   expect(invalid.status()).toBe(400);
   expect((await invalid.json()).code).toBe("invalid_input");
 
-  // A second user does not see the lineup at all.
+  // A second user can read the lineup, but not change it.
   const other = await playwright.request.newContext({ baseURL });
   await registerViaApi(other);
-  expect((await other.get(`/api/lineups/${id}`)).status()).toBe(404);
+  const read = await other.get(`/api/lineups/${id}`);
+  expect(read.status()).toBe(200);
+  expect((await read.json()).owner).toBeDefined();
   expect(
     (await other.put(`/api/lineups/${id}`, { data: lineup })).status(),
   ).toBe(404);
   expect((await other.delete(`/api/lineups/${id}`)).status()).toBe(404);
-  expect(await (await other.get("/api/lineups")).json()).toEqual({
+  expect(await (await other.get("/api/lineups?mine=true")).json()).toEqual({
     items: [],
     hasMore: false,
   });

@@ -22,19 +22,12 @@ function useOrigin() {
 interface ShareLinkProps {
   kind: "lineups" | "sets";
   id: string;
-  /** The token of the current link, or undefined while it is private. */
+  /** The token of the current link, or undefined without a link. */
   token?: string;
-  /** Whether it is a set that a team can see. */
-  inTeam?: boolean;
 }
 
 /** Lets the owner create, copy and revoke the link of a lineup or a set. */
-export function ShareLink({
-  kind,
-  id,
-  token: stored,
-  inTeam = false,
-}: ShareLinkProps) {
+export function ShareLink({ kind, id, token: stored }: ShareLinkProps) {
   const router = useRouter();
   const origin = useOrigin();
   const [token, setToken] = useState(stored);
@@ -68,8 +61,8 @@ export function ShareLink({
       {token ? (
         <>
           <CopyField label="Link" noun="link" value={url}>
-            Everybody with an account can open this {noun} with the link.
-            {inTeam && " It only shows your own lineups."}
+            Everybody with an account can copy this {noun} into their library
+            with the link.
           </CopyField>
           <Button
             variant="outline"
@@ -83,11 +76,8 @@ export function ShareLink({
       ) : (
         <>
           <p className="text-sm text-muted-foreground">
-            {inTeam
-              ? "This set has no link. Only your team can see it."
-              : kind === "sets"
-                ? "This set is private. Only you can see it."
-                : "This lineup has no link. Others only see it in a set that you share."}
+            This {noun} has no link. Everybody with an account can see it, but
+            they need a link to copy it into their library.
           </p>
           <Button
             variant="outline"

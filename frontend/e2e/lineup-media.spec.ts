@@ -95,7 +95,7 @@ test("the owner adds and deletes a screenshot, nobody else can see it", async ({
     )
     .toEqual([1920, 1080]);
 
-  // It is stored, as WebP, and only for the owner.
+  // It is stored, as WebP, and only for users who are logged in.
   await page.reload();
   await expect(shot).toBeVisible();
   const url = (await shot.getAttribute("src"))!;
@@ -104,7 +104,8 @@ test("the owner adds and deletes a screenshot, nobody else can see it", async ({
   const other = await playwright.request.newContext({ baseURL });
   expect((await other.get(url)).status()).toBe(401);
   await registerViaApi(other);
-  expect((await other.get(url)).status()).toBe(404);
+  expect((await other.get(url)).status()).toBe(200);
+  expect((await other.delete(url)).status()).toBe(404);
   await other.dispose();
 
   await page.getByRole("button", { name: "Delete screenshot 1" }).click();

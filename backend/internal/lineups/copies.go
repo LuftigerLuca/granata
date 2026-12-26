@@ -27,7 +27,7 @@ func (s *Service) CopySharedLineup(ctx context.Context, user uuid.UUID, token st
 }
 
 // CopySharedSet puts a copy of the set of a token and of its lineups into the library of
-// the user, like CopySharedLineup. Lineups that the user already copied are used again.
+// the user, like CopySharedLineup. Lineups that the user already copied or owns are used again.
 func (s *Service) CopySharedSet(ctx context.Context, user uuid.UUID, token string) (id uuid.UUID, created bool, err error) {
 	return s.copyShared(ctx, user, token, func(q *dbgen.Queries, files *newFiles) (uuid.UUID, bool, error) {
 		found, err := q.FindSharedSet(ctx, dbgen.FindSharedSetParams{Token: token, Viewer: user})
@@ -46,13 +46,13 @@ func (s *Service) CopySharedSet(ctx context.Context, user uuid.UUID, token strin
 			return uuid.Nil, false, fmt.Errorf("list lineups to copy: %w", err)
 		}
 		for _, lineup := range lineups {
-			lineupID := lineup.CopyID.UUID
-			if !lineup.CopyID.Valid {
+			lineupID := lineup.LibraryID.UUID
+			if !lineup.LibraryID.Valid {
 				if lineupID, err = s.copyLineup(ctx, q, files, user, lineup.ID); err != nil {
 					return uuid.Nil, false, err
 				}
 			}
-			if _, err := q.AddSetLineup(ctx, dbgen.AddSetLineupParams{SetID: set, LineupID: lineupID, OwnerID: user}); err != nil {
+			if _, err := q.AddSetLineup(ctx, dbgen.AddSetLineupParams{SetID: set, LineupID: lineupID}); err != nil {
 				return uuid.Nil, false, fmt.Errorf("add copy to set: %w", err)
 			}
 		}

@@ -12,12 +12,19 @@ export interface LineupFilters {
   tags: string[];
   /** Text in the title or the description. */
   q: string;
+  /** Leaves out the lineups of other users. */
+  mine: boolean;
 }
 
 // The same limit as the backend (internal/lineups).
 export const MAX_SEARCH_LENGTH = 100;
 
-export const NO_FILTERS: LineupFilters = { types: [], tags: [], q: "" };
+export const NO_FILTERS: LineupFilters = {
+  types: [],
+  tags: [],
+  q: "",
+  mine: false,
+};
 
 /** The filters of a URL. Anybody can edit a URL, so invalid values are ignored. */
 export function parseFilters(params: SearchParams): LineupFilters {
@@ -30,16 +37,18 @@ export function parseFilters(params: SearchParams): LineupFilters {
     side: valuesOf(SIDES).find((side) => side === params.side),
     tags: [...new Set(tags)].filter((tag) => TAG.test(tag)).slice(0, MAX_TAGS),
     q: [...q].slice(0, MAX_SEARCH_LENGTH).join("").trim(),
+    mine: params.mine === "1",
   };
 }
 
 /** The query for a URL, with the question mark, or nothing without a filter. */
-export function toQuery({ types, side, tags, q }: LineupFilters) {
+export function toQuery({ types, side, tags, q, mine }: LineupFilters) {
   const params = new URLSearchParams([
     ...types.map((type) => ["type", type]),
     ...(side ? [["side", side]] : []),
     ...tags.map((tag) => ["tag", tag]),
     ...(q ? [["q", q]] : []),
+    ...(mine ? [["mine", "1"]] : []),
   ]);
   return params.size > 0 ? `?${params}` : "";
 }

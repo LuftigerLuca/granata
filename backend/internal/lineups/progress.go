@@ -25,7 +25,7 @@ type ProgressChange struct {
 	Favorite *bool
 }
 
-// UpdateProgress changes the progress of the user with a lineup that they can read.
+// UpdateProgress changes the progress of the user with a lineup.
 // Setting it to new also forgets its reviews.
 func (s *Service) UpdateProgress(ctx context.Context, user, lineup uuid.UUID, change ProgressChange) (Progress, error) {
 	params := dbgen.UpdateProgressParams{UserID: user, LineupID: lineup}

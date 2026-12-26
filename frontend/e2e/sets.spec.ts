@@ -15,7 +15,6 @@ test("a user collects lineups in a set, sorts them and deletes the set", async (
   await createLineup(page, { title: "Vent smoke", map: "nuke" });
 
   await page.getByRole("link", { name: "Sets", exact: true }).click();
-  await expect(page.getByText("You have no sets yet.")).toBeVisible();
   await page.getByRole("textbox", { name: "Name" }).fill("A execute");
   await page.getByRole("button", { name: "Create set" }).click();
 
@@ -56,10 +55,10 @@ test("a user collects lineups in a set, sorts them and deletes the set", async (
     .getByRole("button", { name: "Delete" })
     .click();
   await expect(page).toHaveURL(/\/sets$/);
-  await expect(page.getByText("You have no sets yet.")).toBeVisible();
+  await expect(link).toHaveCount(0);
 });
 
-test("nobody else can see or change a set", async ({
+test("nobody else can change a set", async ({
   request,
   playwright,
   baseURL,
@@ -72,12 +71,70 @@ test("nobody else can see or change a set", async ({
   const other = await playwright.request.newContext({ baseURL });
   await registerViaApi(other);
   const url = `/api/sets/${id}`;
-  expect(await (await other.get("/api/sets")).json()).toEqual([]);
-  expect((await other.get(url)).status()).toBe(404);
-  expect((await other.put(url, { data: { name: "X" } })).status()).toBe(404);
-  expect((await other.delete(url)).status()).toBe(404);
+  expect((await other.get(url)).status()).toBe(200);
+  expect((await other.put(url, { data: { name: "X" } })).status()).toBe(403);
+  expect((await other.delete(url)).status()).toBe(403);
   await other.dispose();
 
   const { set } = await (await request.get(url)).json();
   expect(set.name).toBe("Mine");
+});
+
+test("everybody sees the sets and lineups of the others", async ({
+  page,
+  browser,
+}) => {
+  const [owner, reader] = [uniqueUsername(), uniqueUsername()];
+  await register(page, owner, createInvitationCode());
+  const title = `Smoke of ${owner}`;
+  await createLineup(page, { title });
+  const { items } = await (
+    await page.request.get("/api/lineups?mine=true")
+  ).json();
+  const name = `Set of ${owner}`;
+  const created = await page.request.post("/api/sets", { data: { name } });
+  const { id } = await created.json();
+  await page.request.put(`/api/sets/${id}/lineups/${items[0].id}`);
+
+  const other = await browser.newPage();
+  await register(other, reader, createInvitationCode());
+  await other.goto("/sets");
+  await other.getByRole("link", { name }).click();
+  await expect(other.getByRole("link", { name: title })).toBeVisible();
+  await expect(other.getByRole("link", { name: "Edit" })).toHaveCount(0);
+  await expect(other.getByRole("region", { name: "Sharing" })).toHaveCount(0);
+
+  // The reader learns the lineup and puts it into an own set.
+  await other.request.patch(`/api/lineups/${items[0].id}/progress`, {
+    data: { status: "learning" },
+  });
+  const due = await (await other.request.get("/api/reviews/due")).json();
+  expect(due.items).toHaveLength(1);
+  const own = await other.request.post("/api/sets", { data: { name: "Mine" } });
+  await other.goto(`/sets/${(await own.json()).id}`);
+  await other
+    .getByRole("combobox", { name: "Add a lineup" })
+    .selectOption(`${title} (by ${owner})`);
+  await other.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(
+    other.getByRole("region", { name: "Lineups" }).getByRole("listitem"),
+  ).toContainText([`by ${owner}`]);
+
+  await other.goto("/maps/mirage");
+  await expect(other.getByRole("link", { name: title })).toBeVisible();
+  await other.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await other.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  if (process.env.SHOTS) {
+    await other.screenshot({ path: `${process.env.SHOTS}/others.png` });
+    await other
+      .getByRole("region", { name: "Lineups" })
+      .getByRole("listitem")
+      .first()
+      .screenshot({ path: `${process.env.SHOTS}/row.png` });
+  }
+  await other.getByRole("button", { name: "Only mine" }).click();
+  await expect(other.getByRole("status")).toHaveText("0 lineups");
+  await other.close();
 });

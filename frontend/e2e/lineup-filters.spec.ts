@@ -26,7 +26,7 @@ test("the lineups can be filtered, and the filters live in the URL", async ({
     throw: { x: 0, y: -1500 },
     target: { x: 300, y: -800 },
   });
-  await page.goto("/maps/mirage");
+  await page.goto("/maps/mirage?mine=1");
   const markers = page
     .locator("[data-grenade]")
     .and(page.locator("[data-marker] *"));
@@ -44,7 +44,7 @@ test("the lineups can be filtered, and the filters live in the URL", async ({
   // Two quick changes in a row both count.
   await button("Smoke").click();
   await button("Flash").click();
-  await expect(page).toHaveURL(/\?type=smoke&type=flash$/);
+  await expect(page).toHaveURL(/\?type=smoke&type=flash&mine=1$/);
   await expect(status).toHaveText("2 lineups");
   await expect(markers).toHaveCount(2);
   expect(await svg.getAttribute("viewBox")).toBe(view);
@@ -55,15 +55,19 @@ test("the lineups can be filtered, and the filters live in the URL", async ({
   await expect(page.getByRole("link", { name: "Short flash" })).toBeVisible();
 
   await page.reload();
-  await expect(page).toHaveURL(/\?type=smoke&type=flash&side=ct&tag=mid$/);
+  await expect(page).toHaveURL(
+    /\?type=smoke&type=flash&side=ct&tag=mid&mine=1$/,
+  );
   await expect(status).toHaveText("1 lineup");
   await expect(button("Flash")).toHaveAttribute("aria-pressed", "true");
 
   await button("Reset filters").click();
+  await expect(page).toHaveURL(/\/maps\/mirage$/);
+  await button("Only mine").click();
   await expect(status).toHaveText("3 lineups");
   await page.getByRole("searchbox").fill("WINDOW");
   await page.getByRole("searchbox").press("Enter");
-  await expect(page).toHaveURL(/\/maps\/mirage\?q=WINDOW$/);
+  await expect(page).toHaveURL(/\/maps\/mirage\?q=WINDOW&mine=1$/);
   await expect(status).toHaveText("2 lineups");
 
   await button("HE grenade").click();
@@ -74,7 +78,7 @@ test("a URL with invalid filters shows the lineups", async ({ page }) => {
   await register(page, uniqueUsername(), createInvitationCode());
   await createLineup(page, { title: "Window smoke" });
 
-  await page.goto("/maps/mirage?type=decoy&side=x&tag=-&q=%00");
+  await page.goto("/maps/mirage?type=decoy&side=x&tag=-&q=%00&mine=1");
 
   await expect(page.getByRole("status")).toHaveText("1 lineup");
 });

@@ -52,7 +52,6 @@ JOIN maps m ON m.id = l.map_id
 JOIN map_layers tl ON tl.id = l.throw_layer_id
 JOIN map_layers gl ON gl.id = l.target_layer_id
 WHERE p.user_id = $1 AND m.active
-  AND (l.owner_id = $1 OR EXISTS (SELECT 1 FROM team_lineups v WHERE v.user_id = $1 AND v.lineup_id = l.id))
   AND (p.due_on <= $2::date OR (p.due_on IS NULL AND p.status = 'learning'))
 ORDER BY p.due_on NULLS LAST, l.created_at, l.id
 LIMIT $3::bigint
@@ -125,19 +124,12 @@ func (q *Queries) ListDueLineups(ctx context.Context, arg ListDueLineupsParams) 
 }
 
 const lockLineupToReview = `-- name: LockLineupToReview :one
-SELECT l.id FROM lineups l WHERE l.id = $1
-  AND (l.owner_id = $2 OR EXISTS (SELECT 1 FROM team_lineups v WHERE v.user_id = $2 AND v.lineup_id = l.id))
-FOR NO KEY UPDATE
+SELECT id FROM lineups WHERE id = $1 FOR NO KEY UPDATE
 `
 
-type LockLineupToReviewParams struct {
-	LineupID uuid.UUID
-	UserID   uuid.UUID
-}
-
 // Makes the reviews of a lineup wait for each other.
-func (q *Queries) LockLineupToReview(ctx context.Context, arg LockLineupToReviewParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, lockLineupToReview, arg.LineupID, arg.UserID)
+func (q *Queries) LockLineupToReview(ctx context.Context, lineupID uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockLineupToReview, lineupID)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err

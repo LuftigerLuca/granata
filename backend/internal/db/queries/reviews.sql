@@ -4,9 +4,7 @@ WHERE user_id = @user_id AND lineup_id = @lineup_id;
 
 -- Makes the reviews of a lineup wait for each other.
 -- name: LockLineupToReview :one
-SELECT l.id FROM lineups l WHERE l.id = @lineup_id
-  AND (l.owner_id = @user_id OR EXISTS (SELECT 1 FROM team_lineups v WHERE v.user_id = @user_id AND v.lineup_id = l.id))
-FOR NO KEY UPDATE;
+SELECT id FROM lineups WHERE id = @lineup_id FOR NO KEY UPDATE;
 
 -- name: StoreReview :one
 INSERT INTO lineup_progress AS p (user_id, lineup_id, status, repetitions, interval_days, ease, due_on)
@@ -28,7 +26,6 @@ JOIN maps m ON m.id = l.map_id
 JOIN map_layers tl ON tl.id = l.throw_layer_id
 JOIN map_layers gl ON gl.id = l.target_layer_id
 WHERE p.user_id = @user_id AND m.active
-  AND (l.owner_id = @user_id OR EXISTS (SELECT 1 FROM team_lineups v WHERE v.user_id = @user_id AND v.lineup_id = l.id))
   AND (p.due_on <= @today::date OR (p.due_on IS NULL AND p.status = 'learning'))
 ORDER BY p.due_on NULLS LAST, l.created_at, l.id
 LIMIT @max_rows::bigint;

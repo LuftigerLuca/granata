@@ -424,9 +424,9 @@ func TestLineupsBelongToTheirOwner(t *testing.T) {
 		t.Errorf("the owner reads it: %d %s", status, raw)
 	}
 
-	// Bobby cannot see, change or delete it, and cannot tell that it exists.
-	if status, _ := bobby.call(http.MethodGet, "/lineups/"+id, nil); status != http.StatusNotFound {
-		t.Errorf("a foreign read = %d, want 404", status)
+	// Bobby can read it, but not change or delete it.
+	if status, raw := bobby.call(http.MethodGet, "/lineups/"+id, nil); status != http.StatusOK || decode(raw)["owner"] != "alice" {
+		t.Errorf("a foreign read = %d %s, want the lineup of alice", status, raw)
 	}
 	changed := map[string]any{}
 	for k, v := range lineup {
@@ -439,8 +439,8 @@ func TestLineupsBelongToTheirOwner(t *testing.T) {
 	if status, _ := bobby.call(http.MethodDelete, "/lineups/"+id, nil); status != http.StatusNotFound {
 		t.Errorf("a foreign delete = %d, want 404", status)
 	}
-	if status, raw := bobby.call(http.MethodGet, "/lineups", nil); status != http.StatusOK || strings.TrimSpace(string(raw)) != "{\"hasMore\":false,\"items\":[]}" {
-		t.Errorf("a foreign list = %d %s, want an empty list", status, raw)
+	if status, raw := bobby.call(http.MethodGet, "/lineups?mine=true", nil); status != http.StatusOK || strings.TrimSpace(string(raw)) != "{\"hasMore\":false,\"items\":[]}" {
+		t.Errorf("Bobby's own lineups = %d %s, want an empty list", status, raw)
 	}
 
 	// The owner still has it, unchanged, and can change and delete it.

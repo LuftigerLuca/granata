@@ -22,7 +22,7 @@ beforeEach(() => vi.clearAllMocks());
 
 describe("ShareLink", () => {
   it.each([
-    ["sets", "This set is private."],
+    ["sets", "This set has no link."],
     ["lineups", "This lineup has no link."],
   ] as const)("creates and revokes the link of %s", async (kind, text) => {
     put.mockResolvedValue({ data: { token: "abc" }, response: ok });
@@ -86,15 +86,6 @@ describe("ShareLink", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("no luck");
     expect(link()).toBeInTheDocument();
     expect(refresh).not.toHaveBeenCalled();
-  });
-
-  it("says what the team and the link show of a shared set", () => {
-    const { unmount } = render(<ShareLink kind="sets" id="7" inTeam />);
-    expect(screen.getByText(/Only your team can see it/)).toBeInTheDocument();
-    unmount();
-
-    render(<ShareLink kind="sets" id="7" token="abc" inTeam />);
-    expect(screen.getByText(/only shows your own lineups/)).toBeInTheDocument();
   });
 
   it("can be rendered on the server, which does not know the address", () => {

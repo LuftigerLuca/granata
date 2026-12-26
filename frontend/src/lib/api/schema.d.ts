@@ -185,9 +185,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Your lineups
-         * @description The lineups of the logged-in user that match every given filter, the newest
-         *     first, one page at a time.
+         * The lineups of all users
+         * @description The lineups that match every given filter, the newest first, one page at a time.
          */
         get: operations["listLineups"];
         put?: never;
@@ -207,8 +206,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The tags of your lineups
-         * @description The tags that the lineups of the logged-in user have, in alphabetical order.
+         * The tags of the lineups
+         * @description The tags that the lineups of all users have, in alphabetical order.
          */
         get: operations["listTags"];
         put?: never;
@@ -227,8 +226,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Your sets
-         * @description The sets of the logged-in user and of their teams, the newest first.
+         * The sets of all users
+         * @description The newest first.
          */
         get: operations["listSets"];
         put?: never;
@@ -248,13 +247,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One of your sets with its lineups
-         * @description Your own or one of your teams. Any other set is answered like one that does not exist.
+         * A set with its lineups
+         * @description Everybody can read every set.
          */
         get: operations["getSet"];
         /**
          * Change the name and the description of a set
-         * @description The owner and the members of its team who can edit can do this. The lineups of the set stay as they are.
+         * @description Only the owner can do this. The lineups of the set stay as they are.
          */
         put: operations["updateSet"];
         post?: never;
@@ -278,7 +277,7 @@ export interface paths {
         get?: never;
         /**
          * Sort the lineups of a set
-         * @description The owner and the members of its team who can edit can do this. The order has to name every lineup of the set once.
+         * @description Only the owner can do this. The order has to name every lineup of the set once.
          */
         put: operations["sortSet"];
         post?: never;
@@ -298,13 +297,13 @@ export interface paths {
         get?: never;
         /**
          * Add a lineup to a set
-         * @description Adds one of your lineups at the end. A lineup that is already in the set stays where it is.
+         * @description Only the owner can do this. Adds any lineup at the end. A lineup that is already in the set stays where it is.
          */
         put: operations["addSetLineup"];
         post?: never;
         /**
          * Take a lineup out of a set
-         * @description The owner and the members of its team who can edit can do this. The lineup itself stays.
+         * @description Only the owner can do this. The lineup itself stays.
          */
         delete: operations["removeSetLineup"];
         options?: never;
@@ -340,8 +339,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One of your lineups
-         * @description Your own or one in a set of your teams. Any other lineup is answered like one that does not exist.
+         * A lineup
+         * @description Everybody can read every lineup.
          */
         get: operations["getLineup"];
         /**
@@ -418,7 +417,7 @@ export interface paths {
         head?: never;
         /**
          * Change how far you are with a lineup
-         * @description For every lineup that you can read; the progress is your own. A value that is left out stays as it is.
+         * @description For every lineup; the progress is your own. A value that is left out stays as it is.
          */
         patch: operations["updateLineupProgress"];
         trace?: never;
@@ -474,7 +473,7 @@ export interface paths {
         };
         /**
          * The lineups to review today
-         * @description Your lineups and those of your teams whose day has come, the longest overdue
+         * @description Your lineups and those of others whose day has come, the longest overdue
          *     first, and then those
          *     with the status `learning` that were never reviewed. Lineups on maps that are
          *     not active are left out.
@@ -511,30 +510,6 @@ export interface paths {
          * @description The token stops working right away and for good; sharing again creates a new one.
          */
         delete: operations["unshareLineup"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sets/{id}/team": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Share a set with a team
-         * @description Only the owner can do this. The members see the set and its lineups, and those who can edit change it. When the set was in another team, the lineups of other members leave it.
-         */
-        put: operations["setSetTeam"];
-        post?: never;
-        /**
-         * Take a set back from its team
-         * @description Only the owner can do this. The lineups of other members leave the set.
-         */
-        delete: operations["unsetSetTeam"];
         options?: never;
         head?: never;
         patch?: never;
@@ -782,81 +757,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/teams": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Your teams */
-        get: operations["listTeams"];
-        put?: never;
-        /** Create a team */
-        post: operations["createTeam"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/teams/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** One of your teams with its members */
-        get: operations["getTeam"];
-        /** Rename a team */
-        put: operations["updateTeam"];
-        post?: never;
-        /** Delete a team */
-        delete: operations["deleteTeam"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/teams/{id}/members": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Add a user to a team */
-        post: operations["addTeamMember"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/teams/{id}/members/{userId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Change the role of a member */
-        put: operations["updateTeamMember"];
-        post?: never;
-        /**
-         * Remove a member or leave a team
-         * @description The owner can remove everybody else, the other members only themselves.
-         */
-        delete: operations["removeTeamMember"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1016,7 +916,7 @@ export interface components {
             media: components["schemas"]["LineupMedia"][];
             /** @description The username of the user whose shared lineup this is a copy of. Absent when it is not a copy. */
             copiedFrom?: string;
-            /** @description The username of the owner. Absent for your own lineups and in shared content. */
+            /** @description The username of the owner. Absent for your own lineups; in a shared set, for those of its owner. */
             owner?: string;
             /** @description How far you are with the lineup. Absent in shared content. */
             progress?: components["schemas"]["LineupProgress"];
@@ -1044,8 +944,6 @@ export interface components {
             lineupCount: number;
             /** @description The username of the owner. Absent for your own sets and in shared content. */
             owner?: string;
-            /** @description The team that the set is shared with. Absent for a private set. */
-            team?: components["schemas"]["LineupSetTeam"];
             /** @description Whether you can change the set and its lineups. */
             editable: boolean;
             /** @description The username of the user whose shared set this is a copy of. Absent when it is not a copy. */
@@ -1054,15 +952,6 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
-        };
-        LineupSetTeam: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-        };
-        LineupSetTeamInput: {
-            /** Format: uuid */
-            teamId: string;
         };
         LineupSetDetails: {
             set: components["schemas"]["LineupSet"];
@@ -1247,48 +1136,6 @@ export interface components {
             /** Format: double */
             yaw: number;
         };
-        /**
-         * @description The `owner` manages the team, an `editor` can change its content and a `viewer` can only read it.
-         * @enum {string}
-         */
-        TeamRole: "owner" | "editor" | "viewer";
-        TeamInput: {
-            /**
-             * @description 1 to 120 characters after trimming.
-             * @example Five Stack
-             */
-            name: string;
-        };
-        Team: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            role: components["schemas"]["TeamRole"];
-            /** @description The number of members, the owner included. */
-            memberCount: number;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        TeamMember: {
-            /** Format: uuid */
-            userId: string;
-            username: string;
-            role: components["schemas"]["TeamRole"];
-        };
-        TeamDetails: {
-            team: components["schemas"]["Team"];
-            /** @description The owner first, then the others by name. */
-            members: components["schemas"]["TeamMember"][];
-        };
-        TeamMemberInput: {
-            username: string;
-            /** @description Not `owner`, a team has only one. */
-            role: components["schemas"]["TeamRole"];
-        };
-        TeamRoleInput: {
-            /** @description Not `owner`, a team has only one. */
-            role: components["schemas"]["TeamRole"];
-        };
         Status: {
             /** @enum {string} */
             status: "ok";
@@ -1317,10 +1164,6 @@ export interface components {
         MediaId: string;
         /** @description The id of the demo. */
         DemoId: string;
-        /** @description The id of the team. */
-        TeamId: string;
-        /** @description The id of the user who is a member. */
-        MemberId: string;
         /** @description The secret part of a share link. */
         ShareToken: string;
         /** @description Only lineups on the map with this slug. An unknown map has none. */
@@ -1690,6 +1533,8 @@ export interface operations {
                 tag?: string[];
                 /** @description Only lineups with this text in the title or the description, in upper or lower case. At most 100 characters. */
                 q?: string;
+                /** @description Only your own lineups. */
+                mine?: boolean;
                 /** @description The size of the page. */
                 limit?: number;
                 /** @description How many lineups to skip. */
@@ -1950,7 +1795,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description There is no set with this id among yours (`not_found`). */
+            /** @description There is no set with this id (`not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2019,7 +1864,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description There is no set with this id among yours (`not_found`). */
+            /** @description There is no set with this id (`not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2082,7 +1927,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description There is no set with this id among yours (`not_found`). */
+            /** @description There is no set with this id (`not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2149,7 +1994,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description There is no set with this id among yours (`not_found`). */
+            /** @description There is no set with this id (`not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2214,7 +2059,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description There is no set or no lineup with this id among yours (`not_found`). */
+            /** @description There is no set or no lineup with this id (`not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2288,7 +2133,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description There is no set with this id among yours, or the lineup is not in it (`not_found`). */
+            /** @description There is no set with this id, or the lineup is not in it (`not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2392,7 +2237,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description There is no lineup with this id among yours (`not_found`). */
+            /** @description There is no lineup with this id (`not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2653,7 +2498,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description There is no such screenshot among yours (`not_found`). */
+            /** @description There is no such screenshot (`not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2769,7 +2614,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description There is no lineup with this id among yours (`not_found`). */
+            /** @description There is no lineup with this id (`not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2829,7 +2674,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description There is no lineup with this id among yours (`not_found`). */
+            /** @description There is no lineup with this id (`not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3078,136 +2923,6 @@ export interface operations {
                 };
             };
             /** @description There is no lineup with this id among yours (`not_found`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    setSetTeam: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The id of the set. */
-                id: components["parameters"]["SetId"];
-            };
-            cookie?: {
-                /**
-                 * @description The session token. Optional in the contract so that a missing cookie is
-                 *     answered with the `unauthenticated` error instead of a request error.
-                 */
-                granata_session?: components["parameters"]["SessionCookie"];
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LineupSetTeamInput"];
-            };
-        };
-        responses: {
-            /** @description Done. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description An id or the request is malformed (`invalid_request`). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description There is no valid session (`unauthenticated`). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description You do not own the set, or you can only view the content of the team (`forbidden`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description You have no set or no team with this id (`not_found`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    unsetSetTeam: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The id of the set. */
-                id: components["parameters"]["SetId"];
-            };
-            cookie?: {
-                /**
-                 * @description The session token. Optional in the contract so that a missing cookie is
-                 *     answered with the `unauthenticated` error instead of a request error.
-                 */
-                granata_session?: components["parameters"]["SessionCookie"];
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Done. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description An id or the request is malformed (`invalid_request`). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description There is no valid session (`unauthenticated`). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description You do not own the set (`forbidden`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description You have no set with this id (`not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4067,505 +3782,6 @@ export interface operations {
             };
             /** @description There is no demo with this id among yours (`not_found`). */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    listTeams: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                /**
-                 * @description The session token. Optional in the contract so that a missing cookie is
-                 *     answered with the `unauthenticated` error instead of a request error.
-                 */
-                granata_session?: components["parameters"]["SessionCookie"];
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The teams sorted by name. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Team"][];
-                };
-            };
-            /** @description There is no valid session (`unauthenticated`). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    createTeam: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: {
-                /**
-                 * @description The session token. Optional in the contract so that a missing cookie is
-                 *     answered with the `unauthenticated` error instead of a request error.
-                 */
-                granata_session?: components["parameters"]["SessionCookie"];
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TeamInput"];
-            };
-        };
-        responses: {
-            /** @description The team was created. You are its owner. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Team"];
-                };
-            };
-            /** @description The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description There is no valid session (`unauthenticated`). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    getTeam: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The id of the team. */
-                id: components["parameters"]["TeamId"];
-            };
-            cookie?: {
-                /**
-                 * @description The session token. Optional in the contract so that a missing cookie is
-                 *     answered with the `unauthenticated` error instead of a request error.
-                 */
-                granata_session?: components["parameters"]["SessionCookie"];
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The team. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TeamDetails"];
-                };
-            };
-            /** @description The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description There is no valid session (`unauthenticated`). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description You are in no team with this id (`not_found`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    updateTeam: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The id of the team. */
-                id: components["parameters"]["TeamId"];
-            };
-            cookie?: {
-                /**
-                 * @description The session token. Optional in the contract so that a missing cookie is
-                 *     answered with the `unauthenticated` error instead of a request error.
-                 */
-                granata_session?: components["parameters"]["SessionCookie"];
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TeamInput"];
-            };
-        };
-        responses: {
-            /** @description The team was renamed. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description There is no valid session (`unauthenticated`). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Only the owner of the team can do this (`forbidden`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description You are in no team with this id (`not_found`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    deleteTeam: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The id of the team. */
-                id: components["parameters"]["TeamId"];
-            };
-            cookie?: {
-                /**
-                 * @description The session token. Optional in the contract so that a missing cookie is
-                 *     answered with the `unauthenticated` error instead of a request error.
-                 */
-                granata_session?: components["parameters"]["SessionCookie"];
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The team is gone. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description There is no valid session (`unauthenticated`). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Only the owner of the team can do this (`forbidden`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description You are in no team with this id (`not_found`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    addTeamMember: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The id of the team. */
-                id: components["parameters"]["TeamId"];
-            };
-            cookie?: {
-                /**
-                 * @description The session token. Optional in the contract so that a missing cookie is
-                 *     answered with the `unauthenticated` error instead of a request error.
-                 */
-                granata_session?: components["parameters"]["SessionCookie"];
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TeamMemberInput"];
-            };
-        };
-        responses: {
-            /** @description The user is a member now. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TeamMember"];
-                };
-            };
-            /** @description The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description There is no valid session (`unauthenticated`). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Only the owner of the team can do this (`forbidden`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description You are in no team with this id (`not_found`), or there is no user with this name (`unknown_user`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description The user is a member already (`already_member`), or the team has 50 members (`too_many_members`). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    updateTeamMember: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The id of the team. */
-                id: components["parameters"]["TeamId"];
-                /** @description The id of the user who is a member. */
-                userId: components["parameters"]["MemberId"];
-            };
-            cookie?: {
-                /**
-                 * @description The session token. Optional in the contract so that a missing cookie is
-                 *     answered with the `unauthenticated` error instead of a request error.
-                 */
-                granata_session?: components["parameters"]["SessionCookie"];
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TeamRoleInput"];
-            };
-        };
-        responses: {
-            /** @description The member has the role now. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description There is no valid session (`unauthenticated`). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Only the owner of the team can do this (`forbidden`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description You are in no team with this id, or it has no such member (`not_found`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description The owner cannot leave the team or get another role (`team_owner`). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    removeTeamMember: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The id of the team. */
-                id: components["parameters"]["TeamId"];
-                /** @description The id of the user who is a member. */
-                userId: components["parameters"]["MemberId"];
-            };
-            cookie?: {
-                /**
-                 * @description The session token. Optional in the contract so that a missing cookie is
-                 *     answered with the `unauthenticated` error instead of a request error.
-                 */
-                granata_session?: components["parameters"]["SessionCookie"];
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The user is not a member anymore. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The data does not meet the rules (`invalid_input`), or an id or the request is malformed (`invalid_request`). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description There is no valid session (`unauthenticated`). */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Only the owner can remove other members (`forbidden`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description You are in no team with this id, or it has no such member (`not_found`). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description The owner cannot leave the team or get another role (`team_owner`). */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -39,6 +39,24 @@ describe("QuizContent", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(10);
   });
 
+  it("leaves out lineups of others that the visitor does not learn", async () => {
+    const lineup = (id: string, status: string, owner?: string) => ({
+      id,
+      map: "mirage",
+      owner,
+      progress: { status },
+    });
+    getLineups.mockResolvedValue([
+      lineup("own", "new"),
+      lineup("started", "learning", "bobby"),
+      lineup("other", "new", "bobby"),
+    ]);
+
+    render(await QuizContent());
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+
   it("says so when there is nothing to ask", async () => {
     getLineups.mockResolvedValue([]);
 

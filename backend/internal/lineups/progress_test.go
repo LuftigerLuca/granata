@@ -88,10 +88,11 @@ func TestProgressIsPrivate(t *testing.T) {
 	if l, err := f.svc.Get(ctx, bobby, id); err != nil || *l.Progress != (lineups.Progress{Status: "new"}) {
 		t.Errorf("progress of a copy = %+v, %v, want it to start new", l.Progress, err)
 	}
-	for name, target := range map[string][2]uuid.UUID{"somebody else": {bobby, f.a.ID}, "an unknown lineup": {alice, uuid.New()}} {
-		if _, err := f.svc.UpdateProgress(ctx, target[0], target[1], known); !errors.Is(err, lineups.ErrNotFound) {
-			t.Errorf("%s: UpdateProgress() = %v, want ErrNotFound", name, err)
-		}
+	if l, err := f.svc.Get(ctx, bobby, f.a.ID); err != nil || *l.Progress != (lineups.Progress{Status: "new"}) {
+		t.Errorf("progress of somebody else = %+v, %v, want it to be new", l.Progress, err)
+	}
+	if _, err := f.svc.UpdateProgress(ctx, alice, uuid.New(), known); !errors.Is(err, lineups.ErrNotFound) {
+		t.Errorf("an unknown lineup: UpdateProgress() = %v, want ErrNotFound", err)
 	}
 }
 

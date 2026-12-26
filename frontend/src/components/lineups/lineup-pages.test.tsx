@@ -117,7 +117,7 @@ describe("LineupContent", () => {
   });
 });
 
-describe("the lineup of another member of a team", () => {
+describe("the lineup of somebody else", () => {
   const params = Promise.resolve({ id: "8" });
 
   it("can be read and learned, but not changed or shared", async () => {
