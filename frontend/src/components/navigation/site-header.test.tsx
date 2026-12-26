@@ -45,6 +45,7 @@ describe("the header", () => {
     ).toEqual([
       ["Maps", "/maps"],
       ["Sets", "/sets"],
+      ["Strats", "/strats"],
       ["Demos", "/demos"],
     ]);
     expect(marked()).toEqual([]);

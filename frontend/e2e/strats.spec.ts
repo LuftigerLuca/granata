@@ -1,0 +1,223 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+  createInvitationCode,
+  createLineup,
+  register,
+  registerViaApi,
+  uniqueUsername,
+} from "./support";
+
+const map = (page: Page) => page.getByRole("application");
+
+/** A place on the radar of the page, given in parts of its size. */
+async function place(page: Page, x: number, y: number) {
+  const box = (await map(page).boundingBox())!;
+  return [box.x + box.width * x, box.y + box.height * y] as const;
+}
+
+async function draw(page: Page, ...points: [number, number][]) {
+  const [start, ...rest] = points;
+  await page.mouse.move(...(await place(page, ...start)));
+  await page.mouse.down();
+  for (const point of rest) {
+    await page.mouse.move(...(await place(page, ...point)), { steps: 5 });
+  }
+  await page.mouse.up();
+}
+
+const saved = (page: Page) =>
+  expect(page.getByText("All changes saved")).toBeVisible();
+
+test("a user plans a strat, and somebody else reads and copies it", async ({
+  page,
+  browser,
+}) => {
+  const [owner, reader] = [uniqueUsername(), uniqueUsername()];
+  await register(page, owner, createInvitationCode());
+  const title = `Smoke of ${owner}`;
+  await createLineup(page, { title });
+  const name = `Strat of ${owner}`;
+
+  await page.getByRole("link", { name: "Strats", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Map", exact: true })
+    .selectOption("Mirage");
+  await page.getByRole("textbox", { name: "Name" }).fill(name);
+  await page.getByRole("button", { name: "Create strat" }).click();
+  await expect(page).toHaveURL(/\/strats\/[0-9a-f-]+\/edit$/);
+
+  await page.getByRole("textbox", { name: "Name of the player" }).fill("Entry");
+  await page
+    .getByRole("textbox", { name: "Task in this phase" })
+    .fill("Peek window");
+  await page.getByRole("button", { name: "Draw path" }).click();
+  await map(page).scrollIntoViewIfNeeded();
+  await draw(page, [0.8, 0.4], [0.7, 0.5], [0.5, 0.5]);
+  const path = map(page).locator('[data-path="path 1"]');
+  await expect(path).toBeVisible();
+  // Drawing does not move the map.
+  await expect(map(page)).toHaveAttribute("viewBox", "0 0 1024 1024");
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(path).toHaveCount(0);
+  await page.getByRole("button", { name: "Redo" }).click();
+  await expect(path).toBeVisible();
+
+  await page
+    .getByRole("combobox", { name: "Add a lineup" })
+    .selectOption(`${title} (Smoke)`);
+  await expect(
+    page.getByRole("button", { name: `${title} of Entry lands here` }),
+  ).toBeVisible();
+
+  // Places can be picked without a mouse.
+  await page.getByRole("button", { name: "Add an enemy" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(map(page)).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await page.getByRole("textbox", { name: "Text of enemy 1" }).fill("AWP");
+
+  await saved(page);
+  await page.reload();
+  await expect(path).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Enemy 1: AWP" }),
+  ).toBeVisible();
+  if (process.env.SHOTS) {
+    await page.screenshot({
+      path: `${process.env.SHOTS}/editor.png`,
+      fullPage: true,
+    });
+  }
+
+  // Done waits for the changes that are not saved yet.
+  await page
+    .getByRole("button", { name: "Add a phase after this one" })
+    .click();
+  await page
+    .getByRole("textbox", { name: "Name of the phase" })
+    .fill("Execute");
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "2. Execute" })).toBeVisible();
+
+  const other = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+  });
+  await register(other, reader, createInvitationCode());
+  await other.goto("/strats?map=mirage&side=t");
+  await other.getByRole("link", { name: new RegExp(name) }).click();
+  await expect(other.getByText(`by ${owner}`)).toBeVisible();
+  await expect(other.getByRole("link", { name: "Edit" })).toHaveCount(0);
+  await other
+    .getByRole("group", { name: "Highlight a player" })
+    .getByRole("button", { name: "Entry" })
+    .click();
+  await expect(other.getByText("Peek window")).toBeVisible();
+  await expect(other.getByRole("link", { name: title })).toBeVisible();
+  expect(
+    await other.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  if (process.env.SHOTS) {
+    await other.screenshot({
+      path: `${process.env.SHOTS}/view.png`,
+      fullPage: true,
+    });
+  }
+
+  await other.getByRole("button", { name: "Copy to my strats" }).click();
+  await expect(other.getByText(`Copied from ${owner}`)).toBeVisible();
+  await other.getByRole("link", { name: "Edit" }).click();
+  await other.getByRole("textbox", { name: "Name of the strat" }).fill("Mine");
+  await other.getByRole("button", { name: "Done" }).click();
+  await expect(other.getByRole("heading", { name: "Mine" })).toBeVisible();
+  await other.close();
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+});
+
+test("a change from another tab is not overwritten", async ({
+  page,
+  context,
+}) => {
+  await register(page, uniqueUsername(), createInvitationCode());
+  const created = await page.request.post("/api/strats", {
+    data: { map: "nuke", side: "ct", name: "Ramp" },
+  });
+  const { id } = await created.json();
+  const second = await context.newPage();
+  await page.goto(`/strats/${id}/edit`);
+  await second.goto(`/strats/${id}/edit`);
+
+  const name = (tab: Page) =>
+    tab.getByRole("textbox", { name: "Name of the strat" });
+  await name(page).fill("First");
+  await saved(page);
+  await name(second).fill("Second");
+  const reload = second.getByRole("button", {
+    name: "Load the latest version and drop my changes",
+  });
+  await expect(reload).toBeVisible();
+  await expect(name(second)).toHaveValue("Second");
+
+  await reload.click();
+  await expect(name(second)).toHaveValue("First");
+  await name(second).fill("Third");
+  await saved(second);
+  await page.reload();
+  await expect(name(page)).toHaveValue("Third");
+});
+
+test("unsaved changes are not lost without a warning", async ({ page }) => {
+  await register(page, uniqueUsername(), createInvitationCode());
+  const created = await page.request.post("/api/strats", {
+    data: { map: "mirage", side: "t", name: "A" },
+  });
+  await page.goto(`/strats/${(await created.json()).id}/edit`);
+  await page.route("**/api/strats/*", (route) => route.abort());
+  await page.getByRole("textbox", { name: "Name of the strat" }).fill("B");
+  await expect(page.getByText("Not saved")).toBeVisible();
+
+  const questions: string[] = [];
+  page.once("dialog", (dialog) => {
+    questions.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await page.getByRole("link", { name: "Sets", exact: true }).click();
+  await expect.poll(() => questions).toHaveLength(1);
+  await expect(page).toHaveURL(/\/edit$/);
+
+  await page.unroute("**/api/strats/*");
+  await page.getByRole("link", { name: "Sets", exact: true }).click();
+  await expect(page).toHaveURL(/\/sets$/);
+});
+
+test("nobody else can change a strat", async ({
+  page,
+  request,
+  playwright,
+  baseURL,
+}) => {
+  await registerViaApi(request);
+  const created = await request.post("/api/strats", {
+    data: { map: "mirage", side: "t", name: "Mine" },
+  });
+  const url = `/api/strats/${(await created.json()).id}`;
+  const { strat, plan } = await (await request.get(url)).json();
+
+  const other = await playwright.request.newContext({ baseURL });
+  await registerViaApi(other);
+  expect((await other.get(url)).status()).toBe(200);
+  const data = { version: strat.version, name: "X", description: "", plan };
+  expect((await other.put(url, { data })).status()).toBe(403);
+  expect((await other.delete(url)).status()).toBe(403);
+  await other.dispose();
+
+  // The page is streamed, so its status is 200 even when there is nothing to edit.
+  await register(page, uniqueUsername(), createInvitationCode());
+  await page.goto(`/strats/${strat.id}/edit`);
+  await expect(page.getByText("could not be found")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Done" })).toHaveCount(0);
+});

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 const AREAS = [
   { name: "Maps", href: "/maps", paths: ["/maps", "/lineups"] },
   { name: "Sets", href: "/sets", paths: ["/sets"] },
+  { name: "Strats", href: "/strats", paths: ["/strats"] },
   { name: "Demos", href: "/demos", paths: ["/demos"] },
 ];
 

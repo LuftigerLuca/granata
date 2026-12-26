@@ -683,3 +683,287 @@ describe("the keyboard", () => {
     expect(viewBox(svg)).toEqual([0, 0, 1024, 1024]);
   });
 });
+
+describe("markers of a plan", () => {
+  it.each([
+    ["circle", "circle"],
+    ["square", "rect"],
+    ["diamond", "polygon"],
+  ] as const)("draws a %s with its text", (shape, element) => {
+    const { svg } = renderMap({
+      markers: [
+        marker("a", 10, -10, {
+          badge: { shape, text: "7", className: "fill-player-1" },
+        }),
+      ],
+    });
+
+    const badge = svg.querySelector(`[data-badge="${shape}"]`)!;
+    expect(badge.querySelector(element)).toHaveClass("fill-player-1");
+    expect(badge).toHaveTextContent("7");
+  });
+
+  it("can be small and without a text, tagged and faded", () => {
+    const badge = { shape: "circle", className: "fill-player-1" } as const;
+    const { svg } = renderMap({
+      markers: [
+        marker("small", 10, -10, { badge: { ...badge, small: true } }),
+        marker("tagged", 10, -10, { badge, tag: "C4", faded: true }),
+      ],
+    });
+
+    const radius = (id: string) =>
+      Number(
+        svg
+          .querySelector(`[data-marker="${id}"] [data-badge] circle`)!
+          .getAttribute("r"),
+      );
+    expect(radius("small")).toBeLessThan(radius("tagged"));
+    expect(svg.querySelector("[data-badge] text")).toBeNull();
+    const tagged = screen.getByRole("button", { name: "Marker tagged" });
+    expect(tagged).toHaveClass("opacity-25");
+    expect(tagged.querySelector("[data-count]")).toHaveTextContent("C4");
+  });
+
+  it("makes room for a longer tag", () => {
+    const { svg } = renderMap({
+      markers: [
+        marker("a", 1, -1, { tag: "ab" }),
+        marker("b", 1, -1, { tag: "abc" }),
+      ],
+    });
+    const [short, long] = [...svg.querySelectorAll("[data-count] circle")].map(
+      (c) => Number(c.getAttribute("r")),
+    );
+    expect(long).toBeGreaterThan(short);
+  });
+
+  it("only moves the markers that are not fixed and says when one is let go", () => {
+    const onMarkerMove = vi.fn();
+    const onMarkerDrop = vi.fn();
+    const { svg } = renderMap({
+      markers: [
+        marker("free", 200, -200),
+        marker("fixed", 400, -400, { fixed: true }),
+      ],
+      onMarkerMove,
+      onMarkerDrop,
+    });
+    const drag = (id: string, at: number) => {
+      const target = svg.querySelector(`[data-marker="${id}"] circle`)!;
+      fireEvent.pointerDown(target, { pointerId: 1, clientX: at, clientY: at });
+      fireEvent.pointerMove(svg, {
+        pointerId: 1,
+        clientX: at + 20,
+        clientY: at,
+      });
+      fireEvent.pointerUp(svg, { pointerId: 1 });
+    };
+
+    drag("fixed", 200);
+    expect(onMarkerMove).not.toHaveBeenCalled();
+    expect(onMarkerDrop).not.toHaveBeenCalled();
+
+    drag("free", 100);
+    expect(onMarkerMove).toHaveBeenCalled();
+    expect(onMarkerDrop).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Marker fixed" })).toHaveClass(
+      "cursor-pointer",
+    );
+  });
+});
+
+describe("paths and cones", () => {
+  const path = {
+    id: "p",
+    className: "stroke-player-1",
+    points: [
+      { x: 0, y: 0, layer: "default" },
+      { x: 10, y: -20, layer: "lower" },
+      { x: 30, y: -20, layer: "lower" },
+    ],
+  };
+
+  it("draws a path over the levels, pale where it is on another one", () => {
+    const { svg } = renderMap({ layers: nuke, paths: [path] });
+
+    const lines = [...svg.querySelectorAll('[data-path="p"] > g')];
+    expect(
+      lines.map((l) => l.querySelector("polyline")!.getAttribute("points")),
+    ).toEqual(["0,0 10,20", "10,20 30,20"]);
+    expect(lines[0]).not.toHaveClass("opacity-35");
+    expect(lines[1]).toHaveClass("opacity-35");
+  });
+
+  it("can dash and fade a path", () => {
+    const { svg } = renderMap({
+      paths: [{ ...path, dashed: true, faded: true }],
+    });
+    expect(svg.querySelector('[data-path="p"]')).toHaveClass("opacity-25");
+    expect(svg.querySelector("polyline")).toHaveAttribute("stroke-dasharray");
+  });
+
+  it("draws a cone in the direction of the game", () => {
+    const at = { x: 500, y: -500, layer: "default" };
+    const { svg } = renderMap({
+      cones: [
+        { id: "north", at, yaw: 90, className: "fill-player-1" },
+        { id: "pale", at, yaw: 0, className: "fill-player-1", faded: true },
+        {
+          id: "below",
+          at: { ...at, layer: "lower" },
+          yaw: 0,
+          className: "fill-player-1",
+        },
+      ],
+    });
+
+    const cone = (id: string) => svg.querySelector(`[data-cone="${id}"]`)!;
+    const [, x, y] = cone("north").getAttribute("d")!.split(/[ LA]/).slice(1);
+    expect(Number(y)).toBeLessThan(500); // north is up
+    expect(Number(x)).toBeLessThan(500);
+    expect(cone("north")).toHaveClass("opacity-45");
+    expect(cone("pale")).toHaveClass("opacity-15");
+    expect(cone("below")).toHaveClass("opacity-15");
+  });
+});
+
+describe("picking a place", () => {
+  it("focuses the map and lets clicks through the markers", () => {
+    const { svg } = renderMap({
+      placing: "enemy",
+      onMarkerMove: vi.fn(),
+      markers: [marker("a", 100, -100, { muted: true, selected: true })],
+    });
+
+    expect(svg).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Marker a" })).toHaveClass(
+      "pointer-events-none",
+    );
+    expect(svg.querySelector("[data-raised]")).toHaveClass(
+      "pointer-events-none",
+    );
+  });
+
+  it("takes the focus again for another thing to place", () => {
+    const { svg, rerender } = renderMap({ placing: "path" });
+    svg.blur();
+    rerender(<RadarMap layers={single} placing="path" />);
+    expect(svg).not.toHaveFocus();
+    rerender(<RadarMap layers={single} placing="enemy" />);
+    expect(svg).toHaveFocus();
+  });
+
+  it("does not need a radar", () => {
+    render(<RadarMap layers={[]} placing="enemy" />);
+    expect(screen.getByRole("status")).toBeInTheDocument();
+  });
+
+  it("works with the arrow keys and Enter", () => {
+    const onMapClick = vi.fn();
+    const { svg } = renderMap({ placing: "enemy", onMapClick });
+
+    fireEvent.keyDown(svg, { key: "Enter" });
+    expect(onMapClick).toHaveBeenLastCalledWith({
+      x: 512,
+      y: -512,
+      layer: "default",
+    });
+
+    for (const key of ["ArrowRight", "ArrowRight", "ArrowUp"]) {
+      fireEvent.keyDown(svg, { key });
+    }
+    fireEvent.keyDown(svg, { key: "Enter" });
+    const { x, y } = onMapClick.mock.lastCall![0];
+    expect(x).toBeCloseTo(512 + 2 * 20.48);
+    expect(y).toBeCloseTo(-512 + 20.48);
+    expect(viewBox(svg)).toEqual([0, 0, 1024, 1024]);
+  });
+
+  it("takes the view along and still zooms", () => {
+    const { svg } = renderMap({ placing: "enemy" });
+
+    fireEvent.keyDown(svg, { key: "+" });
+    const [left] = viewBox(svg);
+    for (let i = 0; i < 30; i++) {
+      fireEvent.keyDown(svg, { key: "ArrowLeft" });
+    }
+
+    expect(viewBox(svg)[0]).toBeLessThan(left);
+  });
+
+  it("does not fail without a handler", () => {
+    const { svg } = renderMap({ placing: "enemy" });
+    fireEvent.keyDown(svg, { key: "Enter" });
+    expect(svg).toBeInTheDocument();
+  });
+});
+
+describe("drawing", () => {
+  const down = (svg: Element, id: number, x: number, y: number) =>
+    fireEvent.pointerDown(svg, { pointerId: id, clientX: x, clientY: y });
+  const move = (svg: Element, id: number, x: number, y: number) =>
+    fireEvent.pointerMove(svg, { pointerId: id, clientX: x, clientY: y });
+
+  function renderDrawing() {
+    const onDraw = vi.fn();
+    const onMapClick = vi.fn();
+    const drawing = { className: "stroke-player-1", maxPoints: 100, onDraw };
+    const { svg } = renderMap({ placing: "enemy", drawing, onMapClick });
+    return { svg, onDraw, onMapClick };
+  }
+
+  it("draws a line instead of moving the map", () => {
+    const { svg, onDraw, onMapClick } = renderDrawing();
+
+    down(svg, 1, 10, 10);
+    move(svg, 1, 50, 10);
+    move(svg, 1, 100, 10);
+    move(svg, 1, 100, 900); // past the edge
+    expect(svg.querySelectorAll("polyline")).toHaveLength(2);
+    fireEvent.pointerUp(svg, { pointerId: 1 });
+    fireEvent.click(svg, { clientX: 100, clientY: 500 });
+
+    expect(onDraw).toHaveBeenCalledExactlyOnceWith([
+      { x: 20, y: -20, layer: "default" },
+      { x: 200, y: -20, layer: "default" },
+      { x: 200, y: -1024, layer: "default" },
+    ]);
+    expect(onMapClick).not.toHaveBeenCalled();
+    expect(viewBox(svg)).toEqual([0, 0, 1024, 1024]);
+    expect(svg.querySelectorAll("polyline")).toHaveLength(0);
+  });
+
+  it("drops a line that the system cancels", () => {
+    const { svg, onDraw } = renderDrawing();
+    down(svg, 1, 10, 10);
+    move(svg, 1, 50, 10);
+    fireEvent.pointerCancel(svg, { pointerId: 1 });
+    expect(onDraw).not.toHaveBeenCalled();
+  });
+
+  it("zooms with two fingers and draws nothing", () => {
+    const { svg, onDraw } = renderDrawing();
+    down(svg, 1, 200, 200);
+    move(svg, 1, 220, 200);
+    down(svg, 2, 300, 200);
+    move(svg, 2, 400, 200);
+    fireEvent.pointerUp(svg, { pointerId: 2 });
+    move(svg, 1, 240, 200);
+    fireEvent.pointerUp(svg, { pointerId: 1 });
+
+    expect(viewBox(svg)[2]).toBeLessThan(1024);
+    expect(onDraw).not.toHaveBeenCalled();
+  });
+
+  it("drops a line when drawing ends in the middle of it", () => {
+    const onDraw = vi.fn();
+    const drawing = { className: "stroke-player-1", maxPoints: 100, onDraw };
+    const { svg, rerender } = renderMap({ drawing });
+    down(svg, 1, 10, 10);
+    move(svg, 1, 50, 10);
+    rerender(<RadarMap layers={single} />);
+    fireEvent.pointerUp(svg, { pointerId: 1 });
+    expect(onDraw).not.toHaveBeenCalled();
+  });
+});

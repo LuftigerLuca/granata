@@ -22,6 +22,8 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/imaging"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
+	"github.com/LuftigerLuca/granata/backend/internal/stratplan"
+	"github.com/LuftigerLuca/granata/backend/internal/strats"
 )
 
 const (
@@ -98,6 +100,16 @@ type Demos interface {
 	Delete(ctx context.Context, owner, id uuid.UUID) error
 }
 
+// Strats is what the handlers need from the strat service.
+type Strats interface {
+	Create(ctx context.Context, owner uuid.UUID, in strats.New) (strats.Strat, error)
+	List(ctx context.Context, viewer uuid.UUID, filter strats.Filter) ([]strats.Strat, error)
+	Get(ctx context.Context, viewer, id uuid.UUID) (strats.Strat, stratplan.Plan, error)
+	Update(ctx context.Context, owner, id uuid.UUID, in strats.Update) (strats.Strat, stratplan.Plan, error)
+	Delete(ctx context.Context, owner, id uuid.UUID) error
+	Copy(ctx context.Context, user, source uuid.UUID) (strats.Strat, error)
+}
+
 // Options configures the handler.
 type Options struct {
 	// CookieSecure marks the session cookie as Secure.
@@ -109,8 +121,8 @@ type Options struct {
 
 // New returns the HTTP handler of the backend. The routes and the shape of
 // every response are defined by api/openapi.yaml.
-func New(db Pinger, authSvc Auth, mapsSvc Maps, lineupsSvc Lineups, demosSvc Demos, opts Options) http.Handler {
-	handler := newHandler(service{db: db, auth: authSvc, maps: mapsSvc, lineups: lineupsSvc, demos: demosSvc, cookieSecure: opts.CookieSecure})
+func New(db Pinger, authSvc Auth, mapsSvc Maps, lineupsSvc Lineups, demosSvc Demos, stratsSvc Strats, opts Options) http.Handler {
+	handler := newHandler(service{db: db, auth: authSvc, maps: mapsSvc, lineups: lineupsSvc, demos: demosSvc, strats: stratsSvc, cookieSecure: opts.CookieSecure})
 	return withClient(handler, opts.TrustedProxies)
 }
 
@@ -134,6 +146,7 @@ type service struct {
 	maps         Maps
 	lineups      Lineups
 	demos        Demos
+	strats       Strats
 	cookieSecure bool
 }
 
@@ -408,6 +421,8 @@ func (s service) UpdateLineup(ctx context.Context, request api.UpdateLineupReque
 		return api.UpdateLineup404JSONResponse(lineupNotFound()), nil
 	case errors.Is(err, lineups.ErrInSet):
 		return api.UpdateLineup409JSONResponse{Code: "lineup_in_set", Message: "The map of a lineup cannot change while it is in a set."}, nil
+	case errors.Is(err, lineups.ErrInStrat):
+		return api.UpdateLineup409JSONResponse{Code: "lineup_in_strat", Message: "The map of a lineup cannot change while it is in a strat."}, nil
 	case err != nil:
 		return nil, err
 	}

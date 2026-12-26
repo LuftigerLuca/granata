@@ -9,7 +9,7 @@ Good teams use dozens of lineups per map, and nobody has all of them in mind. Vi
 Granata is an encyclopedia for lineups and a place to prepare for a match:
 
 1. **Collect:** Lineups are stored as structured data instead of loose screenshots, so they can be found, filtered and shown on a map.
-2. **Prepare:** The lineups for a plan are grouped into sets, so they are at hand when they are needed.
+2. **Prepare:** The lineups for a plan are grouped into sets, so they are at hand when they are needed, and strats show who uses them when.
 
 The app is private for now: access is invitation-only.
 
@@ -27,6 +27,11 @@ The app is private for now: access is invitation-only.
 - Everybody with an account can read all sets and lineups; only the owner can change them
 - Share a set or lineup with a link, revoke it at any time
 - Copy shared lineups into your own library
+
+### Strats
+- Plan phase by phase who goes where, throws which grenade and expects which enemy, on the radar map of one side
+- Use stored lineups or place a grenade freely
+- Everybody with an account can read all strats and copy them; only the owner can change them
 
 ### Demo import
 - Upload a CS2 demo (`.dem`) and pick grenade throws from it

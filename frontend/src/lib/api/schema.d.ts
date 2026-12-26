@@ -314,6 +314,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/strats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The strats of all users
+         * @description The newest first, without their plans.
+         */
+        get: operations["listStrats"];
+        put?: never;
+        /**
+         * Create a strat
+         * @description For one map and one side, which cannot change later. It starts with five players and one empty phase.
+         */
+        post: operations["createStrat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strats/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A strat with its plan
+         * @description Everybody can read every strat.
+         */
+        get: operations["getStrat"];
+        /**
+         * Replace the name, the description and the plan of a strat
+         * @description Only the owner can do this. The map and the side stay as they are.
+         */
+        put: operations["updateStrat"];
+        post?: never;
+        /**
+         * Delete a strat
+         * @description Only the owner can do this. The lineups in it stay.
+         */
+        delete: operations["deleteStrat"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strats/{id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a strat
+         * @description Creates an independent copy that belongs to you. It uses the same lineups.
+         */
+        post: operations["copyStrat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lineups/batch": {
         parameters: {
             query?: never;
@@ -348,7 +420,7 @@ export interface paths {
         get: operations["getLineup"];
         /**
          * Replace a lineup
-         * @description Replaces all data of the lineup, including its tags. The map has to stay the same while the lineup is in a set. Only the owner can do this.
+         * @description Replaces all data of the lineup, including its tags. The map has to stay the same while the lineup is in a set or a strat. Only the owner can do this.
          */
         put: operations["updateLineup"];
         post?: never;
@@ -909,6 +981,152 @@ export interface components {
             /** @description The lineups in the order of the set. */
             lineups: components["schemas"]["Lineup"][];
         };
+        NewStrat: {
+            /**
+             * @description The slug of the map, e.g. `mirage`. It cannot be changed later.
+             * @example mirage
+             */
+            map: string;
+            side: components["schemas"]["TeamSide"];
+            /** @description 1 to 120 characters. */
+            name: string;
+            /** @description At most 4000 characters. Empty if left out. */
+            description?: string;
+        };
+        StratInput: {
+            /** @description The version of the strat that the change is based on. */
+            version: number;
+            /** @description 1 to 120 characters. */
+            name: string;
+            /** @description At most 4000 characters. */
+            description: string;
+            plan: components["schemas"]["StratPlan"];
+        };
+        /** @description A plan for a team on one side of a map. */
+        Strat: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description The slug of the map.
+             * @example mirage
+             */
+            map: string;
+            side: components["schemas"]["TeamSide"];
+            name: string;
+            description: string;
+            /** @description Goes up with every change. */
+            version: number;
+            phaseCount: number;
+            /** @description The username of the owner. Absent for your own strats. */
+            owner?: string;
+            /** @description Whether you can change the strat. */
+            editable: boolean;
+            /** @description The username of the user whose strat this is a copy of. Absent when it is not a copy. */
+            copiedFrom?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        StratDetails: {
+            strat: components["schemas"]["Strat"];
+            plan: components["schemas"]["StratPlan"];
+        };
+        /** @description Who does what in a strat, phase by phase. */
+        StratPlan: {
+            /** @description At most 5, each with a slot of its own. */
+            players: components["schemas"]["StratPlayer"][];
+            /** @description 1 to 20 phases in their order. */
+            phases: components["schemas"]["StratPhase"][];
+        };
+        StratPlayer: {
+            /** @description 1 to 5. It decides the color, and the phases refer to it. */
+            slot: number;
+            /** @description At most 40 characters. It can be empty. */
+            name: string;
+        };
+        StratPhase: {
+            /**
+             * Format: uuid
+             * @description Chosen by whoever adds the phase.
+             */
+            id: string;
+            /** @description At most 60 characters. It can be empty. */
+            name: string;
+            /** @description At most 1000 characters. */
+            note: string;
+            /** @description At most one for each player. */
+            moves: components["schemas"]["StratMove"][];
+            /** @description At most 10 for each player, in their order. */
+            throws: components["schemas"]["StratThrow"][];
+            /** @description At most 10 places where enemies are expected. */
+            enemies: components["schemas"]["StratEnemy"][];
+            bomb: components["schemas"]["StratBomb"];
+        };
+        /** @description A place on the radar in game coordinates, each between -100000 and 100000. */
+        StratPoint: {
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            y: number;
+            /**
+             * @description The slug of a layer of the map.
+             * @example default
+             */
+            layer: string;
+        };
+        /** @description What a player does in a phase besides throwing. */
+        StratMove: {
+            /** @description The slot of the player. */
+            slot: number;
+            /** @description At most 300 characters. */
+            note: string;
+            /**
+             * @description At most 100 points. A player starts where the last phase with a path ended, and that
+             *     place is not repeated here. In the first path of a player, the first point is the start.
+             */
+            path: components["schemas"]["StratPoint"][];
+            /**
+             * Format: double
+             * @description Where the player looks at the end, as a yaw in degrees from -180 to 180. Absent when it does not matter.
+             */
+            view?: number;
+        };
+        StratThrow: {
+            /**
+             * Format: uuid
+             * @description Chosen by whoever adds the throw.
+             */
+            id: string;
+            /** @description The slot of the player. */
+            slot: number;
+            grenadeType: components["schemas"]["GrenadeType"];
+            from: components["schemas"]["StratPoint"];
+            to: components["schemas"]["StratPoint"];
+            /**
+             * Format: uuid
+             * @description The lineup of this throw, which has to be on the map of the strat. It decides the type
+             *     and both places. Absent for a throw without a lineup and when the lineup was deleted.
+             */
+            lineupId?: string;
+            /** @description The title of the lineup. It is ignored in a request. */
+            lineupTitle?: string;
+        };
+        StratEnemy: {
+            /**
+             * Format: uuid
+             * @description Chosen by whoever adds the enemy.
+             */
+            id: string;
+            position: components["schemas"]["StratPoint"];
+            /** @description At most 100 characters. */
+            text: string;
+        };
+        StratBomb: {
+            /** @description The slot of the player who has the bomb. */
+            carrier?: number;
+            planted?: components["schemas"]["StratPoint"];
+        };
         Share: {
             /** @description The secret part of the link. Absent when nothing is shared. */
             token?: string;
@@ -1076,6 +1294,8 @@ export interface components {
         LineupId: string;
         /** @description The id of the set. */
         SetId: string;
+        /** @description The id of the strat. */
+        StratId: string;
         /** @description The id of the lineup. */
         SetLineupId: string;
         /** @description The id of the screenshot. */
@@ -1084,7 +1304,7 @@ export interface components {
         DemoId: string;
         /** @description The secret part of a share link. */
         ShareToken: string;
-        /** @description Only lineups on the map with this slug. An unknown map has none. */
+        /** @description Only what is on the map with this slug. An unknown map has nothing. */
         MapFilter: string;
         /**
          * @description The session token. Optional in the contract so that a missing cookie is
@@ -1441,7 +1661,7 @@ export interface operations {
     listLineups: {
         parameters: {
             query?: {
-                /** @description Only lineups on the map with this slug. An unknown map has none. */
+                /** @description Only what is on the map with this slug. An unknown map has nothing. */
                 map?: components["parameters"]["MapFilter"];
                 /** @description Only these grenade types. Repeat the parameter for more than one. */
                 grenadeType?: components["schemas"]["GrenadeType"][];
@@ -1550,7 +1770,7 @@ export interface operations {
     listTags: {
         parameters: {
             query?: {
-                /** @description Only lineups on the map with this slug. An unknown map has none. */
+                /** @description Only what is on the map with this slug. An unknown map has nothing. */
                 map?: components["parameters"]["MapFilter"];
             };
             header?: never;
@@ -2062,6 +2282,356 @@ export interface operations {
             };
         };
     };
+    listStrats: {
+        parameters: {
+            query?: {
+                /** @description Only what is on the map with this slug. An unknown map has nothing. */
+                map?: components["parameters"]["MapFilter"];
+                /** @description Only strats of this side. */
+                side?: components["schemas"]["TeamSide"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The strats that match the filters. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Strat"][];
+                };
+            };
+            /** @description A filter is not valid (`invalid_input`) or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createStrat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewStrat"];
+            };
+        };
+        responses: {
+            /** @description The strat was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Strat"];
+                };
+            };
+            /** @description The data does not meet the rules (`invalid_input`, the message says which), or an id or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getStrat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the strat. */
+                id: components["parameters"]["StratId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The strat. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StratDetails"];
+                };
+            };
+            /** @description The id is not a UUID (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no strat with this id (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateStrat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the strat. */
+                id: components["parameters"]["StratId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StratInput"];
+            };
+        };
+        responses: {
+            /** @description The changed strat. Its plan is as it was stored, so a throw whose lineup is gone has no lineup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StratDetails"];
+                };
+            };
+            /** @description The data does not meet the rules (`invalid_input`, the message says which), or an id or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see the strat, but not change it (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no strat with this id (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The strat was changed since the version that the request names (`outdated`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteStrat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the strat. */
+                id: components["parameters"]["StratId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The strat is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id is not a UUID (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see the strat, but not change it (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no strat with this id (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    copyStrat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the strat. */
+                id: components["parameters"]["StratId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The copy. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Strat"];
+                };
+            };
+            /** @description The id is not a UUID (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no strat with this id (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     createLineups: {
         parameters: {
             query?: never;
@@ -2224,7 +2794,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The lineup is in a set, so its map cannot change (`lineup_in_set`). */
+            /** @description The map of the lineup cannot change while it is in a set (`lineup_in_set`) or in a strat (`lineup_in_strat`). */
             409: {
                 headers: {
                     [name: string]: unknown;

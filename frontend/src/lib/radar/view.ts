@@ -93,3 +93,20 @@ export function screenToImageDelta(
     y: (dy / frame.height) * view.size,
   };
 }
+
+/** The view moved just as far as needed to show the point. */
+export function reveal(view: View, p: Point): View {
+  return clampView({
+    ...view,
+    x: clamp(view.x, p.x - view.size, p.x),
+    y: clamp(view.y, p.y - view.size, p.y),
+  });
+}
+
+/** The closest point that the view shows. */
+export function clampToView(view: View, p: Point): Point {
+  return {
+    x: clamp(p.x, view.x, view.x + view.size),
+    y: clamp(p.y, view.y, view.y + view.size),
+  };
+}

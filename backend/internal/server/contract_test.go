@@ -21,6 +21,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
+	"github.com/LuftigerLuca/granata/backend/internal/strats"
 )
 
 const specPath = "../../../api/openapi.yaml"
@@ -63,6 +64,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		maps    fakeMaps
 		lineups fakeLineups
 		demos   fakeDemos
+		strats  fakeStrats
 		want    int
 	}{
 		{name: "liveness", method: "GET", path: "/healthz", want: 200},
@@ -212,6 +214,31 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		{name: "mark a favorite without session", method: "PUT", path: favoritePath, body: favoriteBody, want: 401},
 		{name: "mark an unknown lineup as a favorite", method: "PUT", path: favoritePath, body: favoriteBody, session: true, lineups: fakeLineups{err: lineups.ErrNotFound}, want: 404},
 		{name: "list demos", method: "GET", path: "/demos", session: true, want: 200},
+		{name: "list strats", method: "GET", path: "/strats", session: true, want: 200},
+		{name: "list strats without session", method: "GET", path: "/strats", want: 401},
+		{name: "list strats with invalid input", method: "GET", path: "/strats", session: true, strats: fakeStrats{err: strats.ErrInvalidInput}, want: 400},
+		{name: "create a strat", method: "POST", path: "/strats", body: newStratBody, session: true, want: 201},
+		{name: "create a strat without session", method: "POST", path: "/strats", body: newStratBody, want: 401},
+		{name: "create a strat with invalid input", method: "POST", path: "/strats", body: newStratBody, session: true, strats: fakeStrats{err: strats.ErrInvalidInput}, want: 400},
+		{name: "get a strat", method: "GET", path: stratPath, session: true, want: 200},
+		{name: "get a strat without session", method: "GET", path: stratPath, want: 401},
+		{name: "get a strat that is unknown", method: "GET", path: stratPath, session: true, strats: fakeStrats{err: strats.ErrNotFound}, want: 404},
+		{name: "get a strat with a malformed id", method: "GET", path: "/strats/not-a-uuid", session: true, want: 400},
+		{name: "update a strat", method: "PUT", path: stratPath, body: stratBody, session: true, want: 200},
+		{name: "update a strat without session", method: "PUT", path: stratPath, body: stratBody, want: 401},
+		{name: "update a strat that is unknown", method: "PUT", path: stratPath, body: stratBody, session: true, strats: fakeStrats{err: strats.ErrNotFound}, want: 404},
+		{name: "update a strat with a malformed id", method: "PUT", path: "/strats/not-a-uuid", body: stratBody, session: true, want: 400},
+		{name: "update a strat of somebody else", method: "PUT", path: stratPath, body: stratBody, session: true, strats: fakeStrats{err: strats.ErrForbidden}, want: 403},
+		{name: "delete a strat", method: "DELETE", path: stratPath, session: true, want: 204},
+		{name: "delete a strat without session", method: "DELETE", path: stratPath, want: 401},
+		{name: "delete a strat that is unknown", method: "DELETE", path: stratPath, session: true, strats: fakeStrats{err: strats.ErrNotFound}, want: 404},
+		{name: "delete a strat with a malformed id", method: "DELETE", path: "/strats/not-a-uuid", session: true, want: 400},
+		{name: "delete a strat of somebody else", method: "DELETE", path: stratPath, session: true, strats: fakeStrats{err: strats.ErrForbidden}, want: 403},
+		{name: "copy a strat", method: "POST", path: stratPath + "/copy", session: true, want: 201},
+		{name: "copy a strat without session", method: "POST", path: stratPath + "/copy", want: 401},
+		{name: "copy a strat that is unknown", method: "POST", path: stratPath + "/copy", session: true, strats: fakeStrats{err: strats.ErrNotFound}, want: 404},
+		{name: "copy a strat with a malformed id", method: "POST", path: "/strats/not-a-uuid/copy", session: true, want: 400},
+		{name: "update an outdated strat", method: "PUT", path: stratPath, body: stratBody, session: true, strats: fakeStrats{err: strats.ErrOutdated}, want: 409},
 		{name: "list demos without session", method: "GET", path: "/demos", want: 401},
 		{name: "create a demo", method: "POST", path: "/demos", body: demoBody, session: true, want: 201},
 		{name: "create a demo without session", method: "POST", path: "/demos", body: demoBody, want: 401},
@@ -243,7 +270,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 	covered := map[string]bool{}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			handler := server.New(fakePinger{err: tt.pingErr}, &tt.auth, &tt.maps, &tt.lineups, &tt.demos, server.Options{})
+			handler := server.New(fakePinger{err: tt.pingErr}, &tt.auth, &tt.maps, &tt.lineups, &tt.demos, &tt.strats, server.Options{})
 
 			// The same request is built twice: once for the router lookup, once
 			// to be served (a request body can only be read once).
@@ -288,7 +315,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 // operation that the handler does not answer.
 func TestEverySpecOperationIsServed(t *testing.T) {
 	doc := loadSpec(t)
-	h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, server.Options{})
+	h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, server.Options{})
 
 	for path, item := range doc.Paths.Map() {
 		for method := range item.Operations() {
