@@ -10,40 +10,38 @@ test("a new account is told where to start", async ({ page }) => {
   await register(page, uniqueUsername(), createInvitationCode());
 
   await expect(page.getByRole("link", { name: "Upload a demo" })).toBeVisible();
-  await page.getByRole("link", { name: "Choose a map" }).click();
+  await page.getByRole("link", { name: "Mirage", exact: true }).click();
   await expect(
-    page.getByRole("heading", { level: 1, name: "Maps" }),
+    page.getByRole("heading", { level: 1, name: "Mirage" }),
   ).toBeVisible();
 });
 
-test("the start page shows what is due and the latest set", async ({
-  page,
-}) => {
+test("the start page shows the maps and the latest set", async ({ page }) => {
   await register(page, uniqueUsername(), createInvitationCode());
   await createLineup(page, { title: "Window smoke" });
-  const { items } = await (
-    await page.request.get("/api/lineups?mine=true")
-  ).json();
-  await page.request.patch(`/api/lineups/${items[0].id}/progress`, {
-    data: { status: "learning" },
-  });
   // Unique, because the page shows the sets of all users.
   const set = `Set of ${uniqueUsername()}`;
   await page.request.post("/api/sets", { data: { map: "mirage", name: set } });
 
   await page.goto("/");
-  await expect(page.getByText("0 of 1 lineup known")).toBeVisible();
-  await expect(page.getByRole("link", { name: set })).toContainText("Mirage");
-  await page.getByRole("link", { name: "Practice 1 due lineup" }).click();
-  await page.getByRole("button", { name: "Show solution" }).click();
-  await page.getByRole("button", { name: "Good" }).click();
-  await expect(page.getByText("You reviewed 1 lineup.")).toBeVisible();
+  const latest = page.getByRole("link", { name: set });
+  await expect(latest).toContainText("Mirage");
+  const map = page.getByRole("link", { name: "Mirage", exact: true });
+  expect((await map.boundingBox())!.y).toBeLessThan(
+    (await latest.boundingBox())!.y,
+  );
+  await expect(page.getByRole("button", { name: /invit/i })).toBeVisible();
+  // The hint is only for users without lineups.
+  await expect(page.getByRole("link", { name: "Upload a demo" })).toHaveCount(
+    0,
+  );
+});
 
-  // The start page follows without a reload.
-  await page.getByRole("link", { name: "Granata" }).click();
-  await expect(
-    page.getByRole("link", { name: "Play the map quiz" }),
-  ).toBeVisible();
+test("the pages for learning are gone", async ({ page }) => {
+  await register(page, uniqueUsername(), createInvitationCode());
+  for (const path of ["/practice", "/quiz", "/progress"]) {
+    expect((await page.goto(path))!.status()).toBe(404);
+  }
 });
 
 for (const [device, width] of [
@@ -58,9 +56,6 @@ for (const [device, width] of [
 
     const nav = page.getByRole("navigation", { name: "Main" });
     for (const [name, heading] of [
-      ["Practice", "Practice"],
-      ["Quiz", "Map quiz"],
-      ["Progress", "Your progress"],
       ["Maps", "Maps"],
       ["Sets", "Sets"],
       ["Demos", "Your demos"],

@@ -5,8 +5,6 @@ import type { Lineup } from "./schema";
 
 /** The largest page the backend gives out. */
 const PAGE_SIZE = 200;
-/** The number of lineups in one practice session. */
-const SESSION_SIZE = 20;
 
 /**
  * The lineups of all users on a map, or on every map, that match the filters, the
@@ -44,17 +42,17 @@ export async function getLineups(
   return lineups;
 }
 
-/** The first lineups that the visitor should review today, and whether there are more. */
-export async function getDueLineups(fetchImpl?: typeof fetch) {
+/** Whether the visitor has stored a lineup. */
+export async function hasOwnLineups(fetchImpl?: typeof fetch) {
   const { client, headers } = await authenticatedClient(fetchImpl);
-  const { data } = await client.GET("/reviews/due", {
-    params: { query: { limit: SESSION_SIZE } },
+  const { data } = await client.GET("/lineups", {
+    params: { query: { mine: true, limit: 1 } },
     headers,
   });
   if (!data) {
     redirect("/login");
   }
-  return data;
+  return data.items.length > 0;
 }
 
 /** The tags of the lineups on a map in alphabetical order. */

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { FormError } from "@/components/auth/form-error";
 import { GrenadeIcon } from "@/components/lineups/grenade-symbol";
-import { LineupProgress } from "@/components/lineups/lineup-progress";
+import { LineupFavorite } from "@/components/lineups/lineup-favorite";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import {
@@ -128,8 +128,8 @@ export function SetLineups({
                     {`by ${lineup.owner}`}
                   </p>
                 )}
-                <LineupProgress lineup={lineup} />
               </div>
+              <LineupFavorite lineup={lineup} />
               {editable && (
                 <>
                   {" "}

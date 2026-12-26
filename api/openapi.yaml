@@ -983,12 +983,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-  /lineups/{id}/progress:
-    patch:
-      operationId: updateLineupProgress
-      summary: Change how far you are with a lineup
-      description: For every lineup; the progress is your own. A value that is left out stays as it is.
-      tags: [learning]
+  /lineups/{id}/favorite:
+    put:
+      operationId: setLineupFavorite
+      summary: Mark a lineup as a favorite, or take the mark away
+      description: For every lineup; your favorites are your own.
+      tags: [lineups]
       security:
         - sessionCookie: []
       parameters:
@@ -999,16 +999,12 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/LineupProgressChange"
+              $ref: "#/components/schemas/LineupFavorite"
       responses:
-        "200":
-          description: The progress after the change.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/LineupProgress"
+        "204":
+          description: The mark is stored. Taking it away from a lineup that is gone is no error.
         "400":
-          description: The status is unknown (`invalid_input`), or the id or the request is malformed (`invalid_request`).
+          description: The id or the request is malformed (`invalid_request`).
           content:
             application/json:
               schema:
@@ -1020,117 +1016,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "404":
-          description: There is no lineup with this id (`not_found`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-  /lineups/{id}/reviews:
-    post:
-      operationId: reviewLineup
-      summary: Say how well you remembered a lineup
-      description: |
-        Plans the next review with the SM-2 algorithm and updates the status. A
-        passed review before the due day changes no plan.
-      tags: [learning]
-      security:
-        - sessionCookie: []
-      parameters:
-        - $ref: "#/components/parameters/LineupId"
-        - $ref: "#/components/parameters/SessionCookie"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/LineupReview"
-      responses:
-        "200":
-          description: The progress after the review.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/LineupProgress"
-        "400":
-          description: The grade is unknown (`invalid_input`), or the id or the request is malformed (`invalid_request`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: There is no valid session (`unauthenticated`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "404":
-          description: There is no lineup with this id (`not_found`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-  /progress:
-    get:
-      operationId: getProgressSummary
-      summary: How many lineups you have learned
-      description: |
-        Your lineups on the active maps, counted by map and grenade type, in the order
-        of the maps. Maps and grenade types without a lineup are left out.
-      tags: [learning]
-      security:
-        - sessionCookie: []
-      parameters:
-        - $ref: "#/components/parameters/SessionCookie"
-      responses:
-        "200":
-          description: The counts.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/ProgressCount"
-        "401":
-          description: There is no valid session (`unauthenticated`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-  /reviews/due:
-    get:
-      operationId: listDueLineups
-      summary: The lineups to review today
-      description: |
-        Your lineups and those of others whose day has come, the longest overdue
-        first, and then those
-        with the status `learning` that were never reviewed. Lineups on maps that are
-        not active are left out.
-      tags: [learning]
-      security:
-        - sessionCookie: []
-      parameters:
-        - name: limit
-          in: query
-          description: The number of lineups, 1 to 200.
-          schema:
-            type: integer
-            default: 50
-        - $ref: "#/components/parameters/SessionCookie"
-      responses:
-        "200":
-          description: The due lineups.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/LineupPage"
-        "400":
-          description: The limit is out of range (`invalid_input`) or malformed (`invalid_request`).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          description: There is no valid session (`unauthenticated`).
+          description: There is no lineup with this id to mark (`not_found`).
           content:
             application/json:
               schema:
@@ -2111,10 +1997,9 @@ components:
         owner:
           type: string
           description: The username of the owner. Absent for your own lineups; in a shared set, for those of its owner.
-        progress:
-          description: How far you are with the lineup. Absent in shared content.
-          allOf:
-            - $ref: "#/components/schemas/LineupProgress"
+        favorite:
+          type: boolean
+          description: Whether the lineup is one of your favorites. Absent in shared content.
         createdAt:
           type: string
           format: date-time
@@ -2194,57 +2079,12 @@ components:
         token:
           type: string
           description: The secret part of the link. Absent when nothing is shared.
-    LearningStatus:
-      type: string
-      enum: [new, learning, known]
-    LineupProgress:
+    LineupFavorite:
       type: object
-      required: [status, favorite]
+      required: [favorite]
       properties:
-        status:
-          $ref: "#/components/schemas/LearningStatus"
         favorite:
           type: boolean
-        dueOn:
-          type: string
-          format: date
-          description: The day of the next review (UTC). Absent before the first review.
-    LineupProgressChange:
-      type: object
-      properties:
-        status:
-          $ref: "#/components/schemas/LearningStatus"
-        favorite:
-          type: boolean
-    ReviewGrade:
-      description: "`again`: forgotten; `hard`, `good`, `easy`: remembered with difficulty, after a hesitation, at once."
-      type: string
-      enum: [again, hard, good, easy]
-    ProgressCount:
-      type: object
-      required: [map, grenadeType, new, learning, known, due]
-      properties:
-        map:
-          type: string
-          description: The slug of the map.
-          example: mirage
-        grenadeType:
-          $ref: "#/components/schemas/GrenadeType"
-        new:
-          type: integer
-        learning:
-          type: integer
-        known:
-          type: integer
-        due:
-          type: integer
-          description: How many of these lineups `GET /reviews/due` lists today.
-    LineupReview:
-      type: object
-      required: [grade]
-      properties:
-        grade:
-          $ref: "#/components/schemas/ReviewGrade"
     LibraryEntry:
       type: object
       required: [id]

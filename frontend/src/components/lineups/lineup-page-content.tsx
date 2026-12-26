@@ -4,8 +4,8 @@ import { LineupCommands } from "@/components/lineups/lineup-commands";
 import { LineupDetails } from "@/components/lineups/lineup-details";
 import { LineupForm } from "@/components/lineups/lineup-form";
 import { LineupMedia } from "@/components/lineups/lineup-media";
+import { LineupFavorite } from "@/components/lineups/lineup-favorite";
 import { LineupPractice } from "@/components/lineups/lineup-practice";
-import { LineupProgress } from "@/components/lineups/lineup-progress";
 import { ShareLink } from "@/components/shares/share-link";
 import { buttonVariants } from "@/components/ui/button";
 import { getLineup } from "@/lib/lineups/queries";
@@ -56,7 +56,7 @@ export async function LineupContent({
           <h1 className="normal-case break-words">{lineup.title}</h1>
         </div>
         <div className="flex items-center gap-3">
-          <LineupProgress lineup={lineup} />
+          <LineupFavorite lineup={lineup} />
           {own && (
             <Link
               href={`/lineups/${lineup.id}/edit`}

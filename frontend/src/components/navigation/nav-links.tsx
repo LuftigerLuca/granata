@@ -7,9 +7,6 @@ import { cn } from "@/lib/utils";
 
 /** The areas of the app. The pages of a lineup belong to the maps, which lead to them. */
 const AREAS = [
-  { name: "Practice", href: "/practice", paths: ["/practice"] },
-  { name: "Quiz", href: "/quiz", paths: ["/quiz"] },
-  { name: "Progress", href: "/progress", paths: ["/progress"] },
   { name: "Maps", href: "/maps", paths: ["/maps", "/lineups"] },
   { name: "Sets", href: "/sets", paths: ["/sets"] },
   { name: "Demos", href: "/demos", paths: ["/demos"] },
