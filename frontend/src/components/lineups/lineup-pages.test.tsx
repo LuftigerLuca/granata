@@ -39,6 +39,11 @@ vi.mock("@/components/lineups/lineup-progress", () => ({
     <span>progress of {lineup.title}</span>
   ),
 }));
+vi.mock("@/components/lineups/lineup-practice", () => ({
+  LineupPractice: ({ lineup }: { lineup: { title: string } }) => (
+    <p>practice of {lineup.title}</p>
+  ),
+}));
 vi.mock("./lineup-form", () => ({
   LineupForm: (props: {
     map: { name: string };
@@ -111,6 +116,7 @@ describe("LineupContent", () => {
       "/lineups/7/edit",
     );
     expect(screen.getByText("progress of Vent smoke")).toBeInTheDocument();
+    expect(screen.getByText("practice of Vent smoke")).toBeInTheDocument();
     expect(
       screen.getByText("share lineups 7 with token of lineups 7"),
     ).toBeInTheDocument();
@@ -125,6 +131,7 @@ describe("the lineup of somebody else", () => {
 
     expect(screen.getByText(/^details of Vent smoke/)).toBeInTheDocument();
     expect(screen.getByText("progress of Vent smoke")).toBeInTheDocument();
+    expect(screen.getByText("practice of Vent smoke")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
     expect(screen.queryByText(/^share/)).toBeNull();
   });

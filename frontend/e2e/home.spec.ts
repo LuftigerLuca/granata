@@ -80,6 +80,8 @@ for (const [device, width] of [
 test("the keyboard can skip the navigation", async ({ page }) => {
   await register(page, uniqueUsername(), createInvitationCode());
   await page.goto("/sets");
+  // The list and the form load later; until then nothing on the page takes the focus.
+  await expect(page.getByRole("textbox", { name: "Name" })).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(
     page.getByRole("link", { name: "Skip to content" }),
