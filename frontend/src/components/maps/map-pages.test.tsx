@@ -2,7 +2,14 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 const maps = [
-  { id: "1", slug: "mirage", name: "Mirage", layers: [] },
+  {
+    id: "1",
+    slug: "mirage",
+    name: "Mirage",
+    layers: [
+      { radar: { imagePath: "/radar/mirage.png", width: 1024, height: 1024 } },
+    ],
+  },
   { id: "2", slug: "nuke", name: "Nuke", layers: [] },
 ];
 vi.mock("@/lib/maps", () => ({
@@ -39,8 +46,8 @@ import { MapList } from "./map-list";
 import { MapPageContent } from "./map-page-content";
 
 describe("MapList", () => {
-  it("links to every map", async () => {
-    render(await MapList());
+  it("links to every map and shows its radar, if there is one", async () => {
+    const { container } = render(await MapList());
 
     expect(screen.getByRole("link", { name: "Mirage" })).toHaveAttribute(
       "href",
@@ -50,6 +57,9 @@ describe("MapList", () => {
       "href",
       "/maps/nuke",
     );
+    const images = container.querySelectorAll("img");
+    expect(images).toHaveLength(1);
+    expect(images[0]).toHaveAttribute("src", "/radar/mirage.png");
   });
 });
 

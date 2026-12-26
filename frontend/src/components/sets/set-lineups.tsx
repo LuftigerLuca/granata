@@ -114,7 +114,7 @@ export function SetLineups({
           {lineups.map((lineup, index) => (
             <li
               key={lineup.id}
-              className="flex items-center gap-1 rounded-lg border py-2 pr-2 pl-4"
+              className="flex items-center gap-1 rounded-lg border bg-card py-2 pr-2 pl-4"
             >
               <GrenadeIcon type={lineup.grenadeType} />
               <div className="min-w-0 grow px-2">

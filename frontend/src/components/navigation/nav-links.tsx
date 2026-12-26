@@ -36,8 +36,11 @@ export function NavList({ pathname }: { pathname?: string }) {
               href={href}
               aria-current={pathname === href ? "page" : inside || undefined}
               className={cn(
-                buttonVariants({ variant: inside ? "secondary" : "ghost" }),
-                "px-2.5",
+                buttonVariants({ variant: "ghost" }),
+                "px-2.5 font-heading text-base font-semibold tracking-wide uppercase",
+                // The bar tells the area apart without the color, too.
+                inside &&
+                  "bg-secondary text-primary shadow-[inset_0_-2px_0_var(--primary)] hover:text-primary dark:hover:bg-secondary",
               )}
             >
               {name}

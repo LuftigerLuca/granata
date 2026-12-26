@@ -35,7 +35,7 @@ type MarkerKind = "throw" | "target" | "guess";
 const MARKER_STYLES: Record<MarkerKind, string> = {
   throw: "fill-primary stroke-background",
   target: "fill-transparent stroke-primary",
-  guess: "fill-destructive stroke-background",
+  guess: "fill-foreground stroke-background",
 };
 
 export interface MapMarker {
@@ -323,7 +323,7 @@ export function RadarMap({
           </TabsList>
         </Tabs>
       )}
-      <div className="relative aspect-square w-full overflow-hidden rounded-lg border bg-muted">
+      <div className="relative aspect-square w-full overflow-hidden rounded-lg border bg-radar">
         <svg
           ref={attachWheel}
           role="application"
@@ -357,7 +357,7 @@ export function RadarMap({
                 x2={to.x}
                 y2={to.y}
                 className="stroke-primary"
-                strokeWidth={2}
+                strokeWidth={2.5}
                 strokeLinecap="round"
                 vectorEffect="non-scaling-stroke"
               />

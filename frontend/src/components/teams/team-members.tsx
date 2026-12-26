@@ -54,7 +54,7 @@ export function TeamMembers({ team, members }: TeamMembersProps) {
         {members.map(({ userId, username, role }) => (
           <li
             key={userId}
-            className="flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3"
+            className="flex flex-wrap items-center gap-3 rounded-lg border bg-card px-4 py-3"
           >
             <span className="min-w-0 grow font-medium break-all">
               {username}

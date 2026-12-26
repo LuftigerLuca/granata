@@ -50,9 +50,7 @@ export async function SetContent({
           >
             Sets
           </Link>
-          <h1 className="text-2xl font-semibold tracking-tight break-words">
-            {set.name}
-          </h1>
+          <h1 className="normal-case break-words">{set.name}</h1>
         </div>
         {set.editable && (
           <Link
@@ -117,7 +115,7 @@ export async function EditSetContent({
   }
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Edit set</h1>
+      <h1>Edit set</h1>
       <Link href={`/sets/${set.id}`} className="text-sm underline">
         Back to the set
       </Link>

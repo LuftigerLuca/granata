@@ -93,7 +93,9 @@ describe("LineupMap", () => {
     expect(marker("Throw position of Window")).toBeInTheDocument();
     expect(container.querySelectorAll("[data-line]")).toHaveLength(1);
     const card = within(preview());
-    expect(card.getByText("Smoke · T · Jump throw")).toBeInTheDocument();
+    expect(card.getByText(/^Smoke ·/)).toHaveTextContent(
+      "Smoke · T · Jump throw",
+    );
     expect(card.getByText("mid")).toBeInTheDocument();
     expect(card.getByRole("img")).toHaveAttribute(
       "src",
@@ -107,7 +109,9 @@ describe("LineupMap", () => {
     await userEvent.click(marker("Short (Flash)"));
 
     expect(card.queryByText("Window")).not.toBeInTheDocument();
-    expect(card.getByText("Flash · CT · Standing")).toBeInTheDocument();
+    expect(card.getByText(/^Flash ·/)).toHaveTextContent(
+      "Flash · CT · Standing",
+    );
     expect(card.queryByRole("img")).not.toBeInTheDocument();
     expect(card.queryByRole("list")).not.toBeInTheDocument();
   });

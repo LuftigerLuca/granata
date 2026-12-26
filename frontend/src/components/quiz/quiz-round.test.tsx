@@ -77,7 +77,9 @@ describe("QuizRound", () => {
     render(<QuizRound questions={[vent]} />);
 
     expect(screen.getByText("Question 1 of 1")).toBeInTheDocument();
-    expect(screen.getByText("Nuke · Smoke · CT")).toBeInTheDocument();
+    expect(screen.getByText(/^Nuke · Smoke/)).toHaveTextContent(
+      "Nuke · Smoke · CT",
+    );
     expect(button("Target")).toBeInTheDocument();
     expect(screen.queryByLabelText("Throw position")).not.toBeInTheDocument();
     expect(button("Check")).toBeDisabled();

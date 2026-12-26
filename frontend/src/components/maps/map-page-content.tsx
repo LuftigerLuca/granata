@@ -29,7 +29,7 @@ export async function MapPageContent({
   ]);
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">{map.name}</h1>
+      <h1>{map.name}</h1>
       <nav aria-label="Maps" className="w-full max-w-6xl">
         <ul className="flex flex-wrap justify-center gap-1">
           {maps.map(({ slug, name }) => (

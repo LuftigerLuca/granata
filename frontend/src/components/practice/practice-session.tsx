@@ -5,17 +5,13 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { FormError } from "@/components/auth/form-error";
 import { LineupDetails } from "@/components/lineups/lineup-details";
+import { SideName } from "@/components/lineups/side-name";
 import { RadarMap, type MapLayer } from "@/components/radar-map/radar-map";
 import { Button } from "@/components/ui/button";
 import { callApi } from "@/lib/api/call";
 import { createApiClient } from "@/lib/api/client";
 import { focusHeading } from "@/lib/focus";
-import {
-  GRENADE_TYPES,
-  REVIEW_GRADES,
-  SIDES,
-  valuesOf,
-} from "@/lib/lineups/options";
+import { GRENADE_TYPES, REVIEW_GRADES, valuesOf } from "@/lib/lineups/options";
 import type { Lineup } from "@/lib/lineups/schema";
 
 type Grade = keyof typeof REVIEW_GRADES;
@@ -109,13 +105,13 @@ function Flashcard({
           key={String(revealed)}
           ref={focusHeading}
           tabIndex={-1}
-          className="text-xl font-semibold break-words outline-none"
+          className="normal-case break-words outline-none"
         >
           {lineup.title}
         </h2>
         <p className="text-sm text-muted-foreground">
           {map.name} · {GRENADE_TYPES[lineup.grenadeType]} ·{" "}
-          {SIDES[lineup.side]}
+          <SideName side={lineup.side} />
         </p>
       </div>
       {revealed ? (
@@ -194,11 +190,7 @@ function Summary({
   return (
     <div className="flex w-full max-w-lg flex-col gap-6">
       <div className="text-center">
-        <h2
-          ref={focusHeading}
-          tabIndex={-1}
-          className="text-xl font-semibold outline-none"
-        >
+        <h2 ref={focusHeading} tabIndex={-1} className="outline-none">
           Session complete
         </h2>
         <p className="text-muted-foreground">

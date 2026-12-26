@@ -163,7 +163,7 @@ export function FilterButton({
       size="sm"
       variant="outline"
       aria-pressed={pressed}
-      className="aria-pressed:border-primary aria-pressed:bg-muted"
+      className="aria-pressed:border-primary aria-pressed:bg-primary/15 dark:aria-pressed:border-primary dark:aria-pressed:bg-primary/15"
       {...props}
     />
   );

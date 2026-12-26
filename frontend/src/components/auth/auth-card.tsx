@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { GrenadeIcon } from "@/components/lineups/grenade-symbol";
 import {
   Card,
   CardContent,
@@ -18,9 +19,14 @@ export function AuthCard({
 }) {
   return (
     <main className="flex flex-1 items-center justify-center p-6">
-      <Card className="w-full max-w-sm">
+      <Card className="w-full max-w-sm border-t-2 border-primary">
         <CardHeader>
-          <CardTitle>{title}</CardTitle>
+          <CardTitle>
+            <h1 className="flex items-center gap-2">
+              <GrenadeIcon type="he" />
+              {title}
+            </h1>
+          </CardTitle>
           <CardDescription>{description}</CardDescription>
         </CardHeader>
         <CardContent>{children}</CardContent>

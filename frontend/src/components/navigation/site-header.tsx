@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { LogoutButton } from "@/components/auth/logout-button";
+import { GrenadeIcon } from "@/components/lineups/grenade-symbol";
 import { NavLinks, NavList } from "@/components/navigation/nav-links";
 import { buttonVariants } from "@/components/ui/button";
 import { findCurrentUser } from "@/lib/auth/session";
@@ -9,7 +10,7 @@ import { cn } from "@/lib/utils";
 /** The way to every area of the app and out of it, on top of all pages behind the login. */
 export function SiteHeader() {
   return (
-    <header className="border-b px-4 py-2 sm:px-6">
+    <header className="border-b bg-card px-4 py-2 sm:px-6">
       <a
         href="#content"
         className={cn(
@@ -20,7 +21,11 @@ export function SiteHeader() {
         Skip to content
       </a>
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2">
-        <Link href="/" className="font-semibold tracking-tight">
+        <Link
+          href="/"
+          className="flex items-center gap-2 font-heading text-xl font-bold tracking-wider uppercase"
+        >
+          <GrenadeIcon type="he" />
           Granata
         </Link>
         {/* Below the name and the account on a small screen, between them on a large one. */}
