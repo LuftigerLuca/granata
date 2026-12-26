@@ -25,10 +25,17 @@ interface ShareLinkProps {
   id: string;
   /** The token of the current link, or undefined while it is private. */
   token?: string;
+  /** Whether it is a set that a team can see. */
+  inTeam?: boolean;
 }
 
 /** Lets the owner create, copy and revoke the link of a lineup or a set. */
-export function ShareLink({ kind, id, token: stored }: ShareLinkProps) {
+export function ShareLink({
+  kind,
+  id,
+  token: stored,
+  inTeam = false,
+}: ShareLinkProps) {
   const router = useRouter();
   const inputId = useId();
   const origin = useOrigin();
@@ -90,6 +97,7 @@ export function ShareLink({ kind, id, token: stored }: ShareLinkProps) {
             </div>
             <FieldDescription>
               Everybody with an account can open this {noun} with the link.
+              {inTeam && " It only shows your own lineups."}
             </FieldDescription>
           </Field>
           <p role="status" className="text-sm empty:hidden">
@@ -107,9 +115,11 @@ export function ShareLink({ kind, id, token: stored }: ShareLinkProps) {
       ) : (
         <>
           <p className="text-sm text-muted-foreground">
-            {kind === "sets"
-              ? "This set is private. Only you can see it."
-              : "This lineup has no link. Others only see it in a set that you share."}
+            {inTeam
+              ? "This set has no link. Only your team can see it."
+              : kind === "sets"
+                ? "This set is private. Only you can see it."
+                : "This lineup has no link. Others only see it in a set that you share."}
           </p>
           <Button
             variant="outline"

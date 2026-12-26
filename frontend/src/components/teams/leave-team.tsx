@@ -20,7 +20,7 @@ export function LeaveTeam({ team, userId }: { team: Team; userId: string }) {
       <ConfirmAction
         trigger="Delete team"
         title="Delete this team?"
-        description={`“${team.name}” is deleted for good, for all of its members.`}
+        description={`“${team.name}” is deleted for good, for all of its members. Everybody keeps their own sets and lineups.`}
         action="Delete"
         onConfirm={() =>
           callApi(() =>
@@ -35,7 +35,7 @@ export function LeaveTeam({ team, userId }: { team: Team; userId: string }) {
     <ConfirmAction
       trigger="Leave team"
       title="Leave this team?"
-      description={`Only the owner of “${team.name}” can add you again.`}
+      description={`Only the owner of “${team.name}” can add you again. Your sets and lineups leave the team with you.`}
       action="Leave"
       onConfirm={() =>
         callApi(() =>

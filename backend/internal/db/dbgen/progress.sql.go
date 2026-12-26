@@ -62,8 +62,10 @@ SELECT m.slug AS map_slug, l.grenade_type,
     count(*) FILTER (WHERE p.due_on <= $1::date OR (p.due_on IS NULL AND p.status = 'learning')) AS due_count
 FROM lineups l
 JOIN maps m ON m.id = l.map_id
-LEFT JOIN lineup_progress p ON p.lineup_id = l.id AND p.user_id = l.owner_id
-WHERE l.owner_id = $2 AND m.active
+LEFT JOIN lineup_progress p ON p.lineup_id = l.id AND p.user_id = $2
+WHERE m.active AND (l.owner_id = $2 OR (
+    p.status <> 'new' AND EXISTS (SELECT 1 FROM team_lineups v WHERE v.user_id = $2 AND v.lineup_id = l.id)
+))
 GROUP BY m.id, l.grenade_type
 ORDER BY m.sort_order, m.name, l.grenade_type
 `
@@ -82,8 +84,9 @@ type SummarizeProgressRow struct {
 	DueCount      int64
 }
 
-// One row for each map and grenade type that the user has lineups for. Due counts the
-// same lineups as ListDueLineups.
+// One row for each map and grenade type that the user has lineups for: their own and
+// those of their teams that they started to learn. Due counts the same lineups as
+// ListDueLineups.
 func (q *Queries) SummarizeProgress(ctx context.Context, arg SummarizeProgressParams) ([]SummarizeProgressRow, error) {
 	rows, err := q.db.Query(ctx, summarizeProgress, arg.Today, arg.UserID)
 	if err != nil {
@@ -113,25 +116,26 @@ func (q *Queries) SummarizeProgress(ctx context.Context, arg SummarizeProgressPa
 
 const updateProgress = `-- name: UpdateProgress :one
 INSERT INTO lineup_progress AS p (user_id, lineup_id, status, favorite)
-SELECT l.owner_id, l.id,
-    coalesce($1::learning_status, 'new'), coalesce($2::boolean, false)
-FROM lineups l WHERE l.id = $3 AND l.owner_id = $4
+SELECT $1::uuid, l.id,
+    coalesce($2::learning_status, 'new'), coalesce($3::boolean, false)
+FROM lineups l WHERE l.id = $4
+  AND (l.owner_id = $1::uuid OR EXISTS (SELECT 1 FROM team_lineups v WHERE v.user_id = $1::uuid AND v.lineup_id = l.id))
 ON CONFLICT (user_id, lineup_id) DO UPDATE SET
-    status = coalesce($1::learning_status, p.status),
-    favorite = coalesce($2::boolean, p.favorite),
-    repetitions = CASE WHEN $1::learning_status = 'new' THEN 0 ELSE p.repetitions END,
-    interval_days = CASE WHEN $1::learning_status = 'new' THEN 0 ELSE p.interval_days END,
-    ease = CASE WHEN $1::learning_status = 'new' THEN 2.5 ELSE p.ease END,
-    due_on = CASE WHEN $1::learning_status = 'new' THEN NULL ELSE p.due_on END,
+    status = coalesce($2::learning_status, p.status),
+    favorite = coalesce($3::boolean, p.favorite),
+    repetitions = CASE WHEN $2::learning_status = 'new' THEN 0 ELSE p.repetitions END,
+    interval_days = CASE WHEN $2::learning_status = 'new' THEN 0 ELSE p.interval_days END,
+    ease = CASE WHEN $2::learning_status = 'new' THEN 2.5 ELSE p.ease END,
+    due_on = CASE WHEN $2::learning_status = 'new' THEN NULL ELSE p.due_on END,
     updated_at = now()
 RETURNING p.status, p.favorite, p.due_on
 `
 
 type UpdateProgressParams struct {
+	UserID   uuid.UUID
 	Status   NullLearningStatus
 	Favorite pgtype.Bool
 	LineupID uuid.UUID
-	UserID   uuid.UUID
 }
 
 type UpdateProgressRow struct {
@@ -140,13 +144,13 @@ type UpdateProgressRow struct {
 	DueOn    pgtype.Date
 }
 
-// NULL leaves a value as it is. The status new also clears the schedule. No row is stored for a lineup of somebody else.
+// NULL leaves a value as it is. The status new also clears the schedule. No row is stored for a lineup that the user cannot read.
 func (q *Queries) UpdateProgress(ctx context.Context, arg UpdateProgressParams) (UpdateProgressRow, error) {
 	row := q.db.QueryRow(ctx, updateProgress,
+		arg.UserID,
 		arg.Status,
 		arg.Favorite,
 		arg.LineupID,
-		arg.UserID,
 	)
 	var i UpdateProgressRow
 	err := row.Scan(&i.Status, &i.Favorite, &i.DueOn)

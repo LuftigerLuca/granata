@@ -131,9 +131,12 @@ func (s *Service) Rename(ctx context.Context, user, id uuid.UUID, name string) e
 	})
 }
 
-// Delete removes a team that the user owns.
+// Delete removes a team that the user owns. Its sets are private again.
 func (s *Service) Delete(ctx context.Context, user, id uuid.UUID) error {
 	return s.asOwner(ctx, user, id, func(q *dbgen.Queries) error {
+		if err := q.SeparateMembers(ctx, id); err != nil {
+			return fmt.Errorf("clean up sets: %w", err)
+		}
 		return wrap("delete team", q.DeleteTeam(ctx, id))
 	})
 }
@@ -188,7 +191,7 @@ func (s *Service) SetRole(ctx context.Context, user, id, member uuid.UUID, role 
 }
 
 // RemoveMember takes a member out of a team. The owner can remove everybody else, the
-// other members only themselves.
+// other members only themselves. The sets and lineups of the member leave the team as well.
 func (s *Service) RemoveMember(ctx context.Context, user, id, member uuid.UUID) error {
 	return s.change(ctx, user, id, func(q *dbgen.Queries, role dbgen.TeamRole) error {
 		isOwner := role == dbgen.TeamRoleOwner
@@ -197,6 +200,9 @@ func (s *Service) RemoveMember(ctx context.Context, user, id, member uuid.UUID) 
 			return ErrOwner
 		case !isOwner && member != user:
 			return ErrForbidden
+		}
+		if err := q.SeparateMember(ctx, dbgen.SeparateMemberParams{TeamID: id, UserID: member}); err != nil {
+			return fmt.Errorf("clean up sets: %w", err)
 		}
 		removed, err := q.RemoveTeamMember(ctx, dbgen.RemoveTeamMemberParams{TeamID: id, UserID: member})
 		return oneRow("remove member", removed, err)

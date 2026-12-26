@@ -3,6 +3,7 @@ package lineups
 import (
 	"context"
 	"crypto/rand"
+	"slices"
 
 	"github.com/google/uuid"
 
@@ -58,7 +59,7 @@ func (s *Service) SetShare(ctx context.Context, owner, id uuid.UUID) (string, er
 }
 
 // ShareSet returns the token of a set of the owner and creates it if needed. It covers
-// the lineups that are in the set at the time of reading.
+// the lineups of the owner that are in the set at the time of reading.
 func (s *Service) ShareSet(ctx context.Context, owner, id uuid.UUID) (string, error) {
 	token, err := s.q.ShareSet(ctx, dbgen.ShareSetParams{ID: id, OwnerID: owner, Token: rand.Text()})
 	if err != nil {
@@ -89,7 +90,7 @@ func (s *Service) SharedLineup(ctx context.Context, viewer uuid.UUID, token stri
 	return Share{Owner: found.OwnerName, LibraryID: found.LibraryID}, lineup, nil
 }
 
-// SharedSet returns the set of a token and its lineups.
+// SharedSet returns the set of a token and those of its lineups that belong to its owner.
 func (s *Service) SharedSet(ctx context.Context, viewer uuid.UUID, token string) (Share, Set, []Lineup, error) {
 	if !isText(token) {
 		return Share{}, Set{}, nil, ErrNotFound
@@ -102,9 +103,12 @@ func (s *Service) SharedSet(ctx context.Context, viewer uuid.UUID, token string)
 	if err != nil {
 		return Share{}, Set{}, nil, err
 	}
+	// The link is the decision of the owner, so it does not show what others added.
+	lineups = slices.DeleteFunc(lineups, func(l Lineup) bool { return l.OwnerID != found.OwnerID })
 	for i := range lineups {
 		lineups[i].Progress = nil // it is the owner's
 	}
+	set.LineupCount, set.Team, set.Editable = len(lineups), SetTeam{}, false
 	return Share{Owner: found.OwnerName, LibraryID: found.LibraryID}, set, lineups, nil
 }
 

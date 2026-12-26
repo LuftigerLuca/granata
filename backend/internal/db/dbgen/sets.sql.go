@@ -35,9 +35,8 @@ func (q *Queries) AddSetLineup(ctx context.Context, arg AddSetLineupParams) (uui
 }
 
 const createSet = `-- name: CreateSet :one
-
 INSERT INTO lineup_sets (owner_id, name, description) VALUES ($1, $2, $3)
-RETURNING id, name, description, copied_from_owner, created_at, updated_at, 0::bigint AS lineup_count
+RETURNING id
 `
 
 type CreateSetParams struct {
@@ -46,93 +45,100 @@ type CreateSetParams struct {
 	Description string
 }
 
-type CreateSetRow struct {
-	ID              uuid.UUID
-	Name            string
-	Description     string
-	CopiedFromOwner pgtype.Text
-	CreatedAt       pgtype.Timestamptz
-	UpdatedAt       pgtype.Timestamptz
-	LineupCount     int64
-}
-
-// The queries that return a set have the same columns, so that they share one conversion.
-func (q *Queries) CreateSet(ctx context.Context, arg CreateSetParams) (CreateSetRow, error) {
+func (q *Queries) CreateSet(ctx context.Context, arg CreateSetParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, createSet, arg.OwnerID, arg.Name, arg.Description)
-	var i CreateSetRow
-	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.Description,
-		&i.CopiedFromOwner,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.LineupCount,
-	)
-	return i, err
-}
-
-const deleteSet = `-- name: DeleteSet :one
-DELETE FROM lineup_sets WHERE id = $1 AND owner_id = $2
-RETURNING id
-`
-
-type DeleteSetParams struct {
-	ID      uuid.UUID
-	OwnerID uuid.UUID
-}
-
-func (q *Queries) DeleteSet(ctx context.Context, arg DeleteSetParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, deleteSet, arg.ID, arg.OwnerID)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
 }
 
+const deleteSet = `-- name: DeleteSet :exec
+DELETE FROM lineup_sets WHERE id = $1
+`
+
+func (q *Queries) DeleteSet(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteSet, id)
+	return err
+}
+
+const dropLineupsOfOthers = `-- name: DropLineupsOfOthers :exec
+DELETE FROM lineup_set_items i USING lineup_sets s, lineups l
+WHERE s.id = $1 AND i.set_id = s.id AND l.id = i.lineup_id
+  AND l.owner_id <> s.owner_id AND s.team_id IS DISTINCT FROM $2::uuid
+`
+
+type DropLineupsOfOthersParams struct {
+	SetID  uuid.UUID
+	TeamID uuid.NullUUID
+}
+
+// When a set changes its team, the lineups of the other members leave it.
+func (q *Queries) DropLineupsOfOthers(ctx context.Context, arg DropLineupsOfOthersParams) error {
+	_, err := q.db.Exec(ctx, dropLineupsOfOthers, arg.SetID, arg.TeamID)
+	return err
+}
+
 const getSet = `-- name: GetSet :one
-SELECT s.id, s.name, s.description, s.copied_from_owner, s.created_at, s.updated_at,
+SELECT s.id, s.owner_id, s.name, s.description, s.copied_from_owner, s.created_at, s.updated_at,
+    u.username AS owner_name, s.team_id, t.name AS team_name, m.role AS team_role,
     (SELECT count(*) FROM lineup_set_items i WHERE i.set_id = s.id) AS lineup_count
 FROM lineup_sets s
-WHERE s.id = $1 AND s.owner_id = $2
+JOIN users u ON u.id = s.owner_id
+LEFT JOIN teams t ON t.id = s.team_id
+LEFT JOIN team_members m ON m.team_id = s.team_id AND m.user_id = $1
+WHERE s.id = $2 AND (s.owner_id = $1 OR m.user_id IS NOT NULL)
 `
 
 type GetSetParams struct {
-	ID      uuid.UUID
-	OwnerID uuid.UUID
+	ViewerID uuid.UUID
+	ID       uuid.UUID
 }
 
 type GetSetRow struct {
 	ID              uuid.UUID
+	OwnerID         uuid.UUID
 	Name            string
 	Description     string
 	CopiedFromOwner pgtype.Text
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
+	OwnerName       string
+	TeamID          uuid.NullUUID
+	TeamName        pgtype.Text
+	TeamRole        NullTeamRole
 	LineupCount     int64
 }
 
+// The viewer is the owner of the set or a member of its team. ListSets has the same
+// columns, so that both share one conversion.
 func (q *Queries) GetSet(ctx context.Context, arg GetSetParams) (GetSetRow, error) {
-	row := q.db.QueryRow(ctx, getSet, arg.ID, arg.OwnerID)
+	row := q.db.QueryRow(ctx, getSet, arg.ViewerID, arg.ID)
 	var i GetSetRow
 	err := row.Scan(
 		&i.ID,
+		&i.OwnerID,
 		&i.Name,
 		&i.Description,
 		&i.CopiedFromOwner,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.OwnerName,
+		&i.TeamID,
+		&i.TeamName,
+		&i.TeamRole,
 		&i.LineupCount,
 	)
 	return i, err
 }
 
 const listLineupsOfSet = `-- name: ListLineupsOfSet :many
-SELECT l.id, l.owner_id, l.map_id, l.throw_layer_id, l.target_layer_id, l.title, l.description, l.grenade_type, l.side, l.technique, l.strength, l.throw_x, l.throw_y, l.throw_z, l.target_x, l.target_y, l.target_z, l.pitch, l.yaw, l.created_at, l.updated_at, l.share_token, l.copied_from_id, l.copied_from_owner, m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug
+SELECT l.id, l.owner_id, l.map_id, l.throw_layer_id, l.target_layer_id, l.title, l.description, l.grenade_type, l.side, l.technique, l.strength, l.throw_x, l.throw_y, l.throw_z, l.target_x, l.target_y, l.target_z, l.pitch, l.yaw, l.created_at, l.updated_at, l.share_token, l.copied_from_id, l.copied_from_owner, m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug, u.username AS owner_name
 FROM lineup_set_items i
 JOIN lineups l ON l.id = i.lineup_id
 JOIN maps m ON m.id = l.map_id
 JOIN map_layers tl ON tl.id = l.throw_layer_id
 JOIN map_layers gl ON gl.id = l.target_layer_id
+JOIN users u ON u.id = l.owner_id
 WHERE i.set_id = $1
 ORDER BY i.position
 `
@@ -142,6 +148,7 @@ type ListLineupsOfSetRow struct {
 	MapSlug         string
 	ThrowLayerSlug  string
 	TargetLayerSlug string
+	OwnerName       string
 }
 
 func (q *Queries) ListLineupsOfSet(ctx context.Context, setID uuid.UUID) ([]ListLineupsOfSetRow, error) {
@@ -181,6 +188,7 @@ func (q *Queries) ListLineupsOfSet(ctx context.Context, setID uuid.UUID) ([]List
 			&i.MapSlug,
 			&i.ThrowLayerSlug,
 			&i.TargetLayerSlug,
+			&i.OwnerName,
 		); err != nil {
 			return nil, err
 		}
@@ -217,25 +225,34 @@ func (q *Queries) ListSetLineupIDs(ctx context.Context, setID uuid.UUID) ([]uuid
 }
 
 const listSets = `-- name: ListSets :many
-SELECT s.id, s.name, s.description, s.copied_from_owner, s.created_at, s.updated_at,
+SELECT s.id, s.owner_id, s.name, s.description, s.copied_from_owner, s.created_at, s.updated_at,
+    u.username AS owner_name, s.team_id, t.name AS team_name, m.role AS team_role,
     (SELECT count(*) FROM lineup_set_items i WHERE i.set_id = s.id) AS lineup_count
 FROM lineup_sets s
-WHERE s.owner_id = $1
+JOIN users u ON u.id = s.owner_id
+LEFT JOIN teams t ON t.id = s.team_id
+LEFT JOIN team_members m ON m.team_id = s.team_id AND m.user_id = $1
+WHERE s.owner_id = $1 OR m.user_id IS NOT NULL
 ORDER BY s.created_at DESC, s.id
 `
 
 type ListSetsRow struct {
 	ID              uuid.UUID
+	OwnerID         uuid.UUID
 	Name            string
 	Description     string
 	CopiedFromOwner pgtype.Text
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
+	OwnerName       string
+	TeamID          uuid.NullUUID
+	TeamName        pgtype.Text
+	TeamRole        NullTeamRole
 	LineupCount     int64
 }
 
-func (q *Queries) ListSets(ctx context.Context, ownerID uuid.UUID) ([]ListSetsRow, error) {
-	rows, err := q.db.Query(ctx, listSets, ownerID)
+func (q *Queries) ListSets(ctx context.Context, viewerID uuid.UUID) ([]ListSetsRow, error) {
+	rows, err := q.db.Query(ctx, listSets, viewerID)
 	if err != nil {
 		return nil, err
 	}
@@ -245,11 +262,16 @@ func (q *Queries) ListSets(ctx context.Context, ownerID uuid.UUID) ([]ListSetsRo
 		var i ListSetsRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.OwnerID,
 			&i.Name,
 			&i.Description,
 			&i.CopiedFromOwner,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.OwnerName,
+			&i.TeamID,
+			&i.TeamName,
+			&i.TeamRole,
 			&i.LineupCount,
 		); err != nil {
 			return nil, err
@@ -263,39 +285,87 @@ func (q *Queries) ListSets(ctx context.Context, ownerID uuid.UUID) ([]ListSetsRo
 }
 
 const lockSet = `-- name: LockSet :one
-SELECT id FROM lineup_sets WHERE id = $1 AND owner_id = $2 FOR UPDATE
+SELECT s.owner_id, m.role FROM lineup_sets s
+LEFT JOIN team_members m ON m.team_id = s.team_id AND m.user_id = $1
+WHERE s.id = $2 AND (s.owner_id = $1 OR m.user_id IS NOT NULL)
+FOR UPDATE OF s
 `
 
 type LockSetParams struct {
-	ID      uuid.UUID
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+type LockSetRow struct {
 	OwnerID uuid.UUID
+	Role    NullTeamRole
 }
 
-// Serializes changes to the lineups of a set; for anybody but the owner no row matches.
-func (q *Queries) LockSet(ctx context.Context, arg LockSetParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, lockSet, arg.ID, arg.OwnerID)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
+// Makes changes of a set wait for each other. No row matches for somebody who cannot see it.
+func (q *Queries) LockSet(ctx context.Context, arg LockSetParams) (LockSetRow, error) {
+	row := q.db.QueryRow(ctx, lockSet, arg.UserID, arg.ID)
+	var i LockSetRow
+	err := row.Scan(&i.OwnerID, &i.Role)
+	return i, err
 }
 
-const removeSetLineup = `-- name: RemoveSetLineup :one
-DELETE FROM lineup_set_items i USING lineup_sets s
-WHERE i.set_id = $1 AND i.lineup_id = $2 AND s.id = i.set_id AND s.owner_id = $3
-RETURNING i.lineup_id
+const lockTeamOfSet = `-- name: LockTeamOfSet :exec
+SELECT t.id FROM teams t JOIN lineup_sets s ON s.team_id = t.id WHERE s.id = $1 FOR SHARE OF t
+`
+
+// Keeps the members of the team of a set until the end of the transaction (LockTeam waits).
+func (q *Queries) LockTeamOfSet(ctx context.Context, setID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockTeamOfSet, setID)
+	return err
+}
+
+const lockTeamToShare = `-- name: LockTeamToShare :one
+SELECT m.role FROM teams t JOIN team_members m ON m.team_id = t.id
+WHERE t.id = $1 AND m.user_id = $2 FOR SHARE OF t
+`
+
+type LockTeamToShareParams struct {
+	TeamID uuid.UUID
+	UserID uuid.UUID
+}
+
+// The same for a team of the user, whose role it returns.
+func (q *Queries) LockTeamToShare(ctx context.Context, arg LockTeamToShareParams) (TeamRole, error) {
+	row := q.db.QueryRow(ctx, lockTeamToShare, arg.TeamID, arg.UserID)
+	var role TeamRole
+	err := row.Scan(&role)
+	return role, err
+}
+
+const removeSetLineup = `-- name: RemoveSetLineup :execrows
+DELETE FROM lineup_set_items WHERE set_id = $1 AND lineup_id = $2
 `
 
 type RemoveSetLineupParams struct {
 	SetID    uuid.UUID
 	LineupID uuid.UUID
-	OwnerID  uuid.UUID
 }
 
-func (q *Queries) RemoveSetLineup(ctx context.Context, arg RemoveSetLineupParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, removeSetLineup, arg.SetID, arg.LineupID, arg.OwnerID)
-	var lineup_id uuid.UUID
-	err := row.Scan(&lineup_id)
-	return lineup_id, err
+func (q *Queries) RemoveSetLineup(ctx context.Context, arg RemoveSetLineupParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeSetLineup, arg.SetID, arg.LineupID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setTeamOfSet = `-- name: SetTeamOfSet :exec
+UPDATE lineup_sets SET team_id = $1::uuid, updated_at = now() WHERE id = $2
+`
+
+type SetTeamOfSetParams struct {
+	TeamID uuid.NullUUID
+	SetID  uuid.UUID
+}
+
+func (q *Queries) SetTeamOfSet(ctx context.Context, arg SetTeamOfSetParams) error {
+	_, err := q.db.Exec(ctx, setTeamOfSet, arg.TeamID, arg.SetID)
+	return err
 }
 
 const sortSetLineups = `-- name: SortSetLineups :exec
@@ -314,47 +384,17 @@ func (q *Queries) SortSetLineups(ctx context.Context, arg SortSetLineupsParams) 
 	return err
 }
 
-const updateSet = `-- name: UpdateSet :one
-UPDATE lineup_sets s SET name = $1, description = $2, updated_at = now()
-WHERE s.id = $3 AND s.owner_id = $4
-RETURNING s.id, s.name, s.description, s.copied_from_owner, s.created_at, s.updated_at,
-    (SELECT count(*) FROM lineup_set_items i WHERE i.set_id = s.id) AS lineup_count
+const updateSet = `-- name: UpdateSet :exec
+UPDATE lineup_sets SET name = $1, description = $2, updated_at = now() WHERE id = $3
 `
 
 type UpdateSetParams struct {
 	Name        string
 	Description string
 	ID          uuid.UUID
-	OwnerID     uuid.UUID
 }
 
-type UpdateSetRow struct {
-	ID              uuid.UUID
-	Name            string
-	Description     string
-	CopiedFromOwner pgtype.Text
-	CreatedAt       pgtype.Timestamptz
-	UpdatedAt       pgtype.Timestamptz
-	LineupCount     int64
-}
-
-// Only the owner can change a set: for anybody else no row matches.
-func (q *Queries) UpdateSet(ctx context.Context, arg UpdateSetParams) (UpdateSetRow, error) {
-	row := q.db.QueryRow(ctx, updateSet,
-		arg.Name,
-		arg.Description,
-		arg.ID,
-		arg.OwnerID,
-	)
-	var i UpdateSetRow
-	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.Description,
-		&i.CopiedFromOwner,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.LineupCount,
-	)
-	return i, err
+func (q *Queries) UpdateSet(ctx context.Context, arg UpdateSetParams) error {
+	_, err := q.db.Exec(ctx, updateSet, arg.Name, arg.Description, arg.ID)
+	return err
 }

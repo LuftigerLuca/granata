@@ -21,14 +21,17 @@ var (
 	setBody       = `{"name":"A execute","description":"Fast."}`
 	orderBody     = `{"lineupIds":["` + lineupID.String() + `"]}`
 
+	setTeamBody = `{"teamId":"` + teamID.String() + `"}`
+
 	testSet = lineups.Set{
 		ID:          setID,
 		SetInput:    lineups.SetInput{Name: "A execute", Description: "Fast."},
 		LineupCount: 1,
+		Editable:    true,
 		CreatedAt:   lineupMadeAt,
 		UpdatedAt:   lineupMadeAt,
 	}
-	setJSON = `{"createdAt":"2031-02-03T04:05:06Z","description":"Fast.","id":"` + setID.String() + `","lineupCount":1,"name":"A execute","updatedAt":"2031-02-03T04:05:06Z"}`
+	setJSON = `{"createdAt":"2031-02-03T04:05:06Z","description":"Fast.","editable":true,"id":"` + setID.String() + `","lineupCount":1,"name":"A execute","updatedAt":"2031-02-03T04:05:06Z"}`
 )
 
 func (f *fakeLineups) CreateSet(_ context.Context, owner uuid.UUID, in lineups.SetInput) (lineups.Set, error) {
@@ -39,6 +42,14 @@ func (f *fakeLineups) CreateSet(_ context.Context, owner uuid.UUID, in lineups.S
 func (f *fakeLineups) UpdateSet(_ context.Context, owner, id uuid.UUID, in lineups.SetInput) (lineups.Set, error) {
 	f.owner, f.id, f.setInput = owner, id, in
 	return testSet, f.err
+}
+
+func (f *fakeLineups) ShareSetWithTeam(_ context.Context, owner, id uuid.UUID, team uuid.NullUUID) error {
+	f.owner, f.id = owner, id
+	if team.Valid {
+		f.order = []uuid.UUID{team.UUID}
+	}
+	return f.err
 }
 
 func (f *fakeLineups) DeleteSet(_ context.Context, owner, id uuid.UUID) error {
@@ -53,6 +64,9 @@ func (f *fakeLineups) ListSets(_ context.Context, owner uuid.UUID) ([]lineups.Se
 
 func (f *fakeLineups) GetSet(_ context.Context, owner, id uuid.UUID) (lineups.Set, []lineups.Lineup, error) {
 	f.owner, f.id = owner, id
+	if f.set != nil {
+		return *f.set, []lineups.Lineup{*f.lineup}, f.err
+	}
 	return testSet, []lineups.Lineup{testLineup}, f.err
 }
 
@@ -85,11 +99,13 @@ func TestSetEndpoints(t *testing.T) {
 		"create without a description": {
 			method: http.MethodPost, path: "/sets", body: `{"name":"X"}`, status: http.StatusCreated, answer: setJSON, input: lineups.SetInput{Name: "X"},
 		},
-		"update": {method: http.MethodPut, path: setPath, body: setBody, status: http.StatusOK, answer: setJSON, id: setID, input: testSet.SetInput},
-		"delete": {method: http.MethodDelete, path: setPath, status: http.StatusNoContent, id: setID},
-		"sort":   {method: http.MethodPut, path: setPath + "/lineups", body: orderBody, status: http.StatusNoContent, id: setID, lineups: []uuid.UUID{lineupID}},
-		"add":    {method: http.MethodPut, path: setLineupPath, status: http.StatusNoContent, id: setID, lineups: []uuid.UUID{lineupID}},
-		"remove": {method: http.MethodDelete, path: setLineupPath, status: http.StatusNoContent, id: setID, lineups: []uuid.UUID{lineupID}},
+		"update":            {method: http.MethodPut, path: setPath, body: setBody, status: http.StatusOK, answer: setJSON, id: setID, input: testSet.SetInput},
+		"delete":            {method: http.MethodDelete, path: setPath, status: http.StatusNoContent, id: setID},
+		"sort":              {method: http.MethodPut, path: setPath + "/lineups", body: orderBody, status: http.StatusNoContent, id: setID, lineups: []uuid.UUID{lineupID}},
+		"add":               {method: http.MethodPut, path: setLineupPath, status: http.StatusNoContent, id: setID, lineups: []uuid.UUID{lineupID}},
+		"share with a team": {method: http.MethodPut, path: setPath + "/team", body: setTeamBody, status: http.StatusNoContent, id: setID, lineups: []uuid.UUID{teamID}},
+		"take back":         {method: http.MethodDelete, path: setPath + "/team", status: http.StatusNoContent, id: setID},
+		"remove":            {method: http.MethodDelete, path: setLineupPath, status: http.StatusNoContent, id: setID, lineups: []uuid.UUID{lineupID}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := &fakeLineups{}
@@ -119,6 +135,19 @@ func TestGetSet(t *testing.T) {
 	checkTestLineup(t, got.Lineups[0])
 	if f.owner != testUser.ID || f.id != setID {
 		t.Errorf("asked for %v of %v, want the id of the path and the logged-in user", f.id, f.owner)
+	}
+}
+
+func TestContentOfATeamSaysWhoseItIs(t *testing.T) {
+	set, lineup := testSet, testLineup
+	set.Owner, set.Team, set.Editable = "bobby", lineups.SetTeam{ID: teamID, Name: "Five Stack"}, false
+	lineup.Owner = "carol"
+	f := &fakeLineups{set: &set, lineup: &lineup}
+	rec := send(newLineupServer(f, &fakeAuth{}), http.MethodGet, setPath, "", true)
+	for _, want := range []string{`"owner":"bobby"`, `"team":{"id":"` + teamID.String() + `","name":"Five Stack"}`, `"editable":false`, `"owner":"carol"`} {
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("answer = %s, want it to have %s", rec.Body, want)
+		}
 	}
 }
 

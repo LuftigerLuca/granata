@@ -380,9 +380,12 @@ type Lineup struct {
 
 	// Media The screenshots in display order.
 	Media []LineupMedia `json:"media"`
-	Pitch float64       `json:"pitch"`
 
-	// Progress How far you are with your own lineup. Absent in shared content.
+	// Owner The username of the owner. Absent for your own lineups and in shared content.
+	Owner *string `json:"owner,omitempty"`
+	Pitch float64 `json:"pitch"`
+
+	// Progress How far you are with the lineup. Absent in shared content.
 	Progress *LineupProgress `json:"progress,omitempty"`
 	Side     TeamSide        `json:"side"`
 
@@ -497,13 +500,22 @@ type LineupReview struct {
 // LineupSet A named collection of lineups.
 type LineupSet struct {
 	// CopiedFrom The username of the user whose shared set this is a copy of. Absent when it is not a copy.
-	CopiedFrom  *string            `json:"copiedFrom,omitempty"`
-	CreatedAt   time.Time          `json:"createdAt"`
-	Description string             `json:"description"`
+	CopiedFrom  *string   `json:"copiedFrom,omitempty"`
+	CreatedAt   time.Time `json:"createdAt"`
+	Description string    `json:"description"`
+
+	// Editable Whether you can change the set and its lineups.
+	Editable    bool               `json:"editable"`
 	Id          openapi_types.UUID `json:"id"`
 	LineupCount int                `json:"lineupCount"`
 	Name        string             `json:"name"`
-	UpdatedAt   time.Time          `json:"updatedAt"`
+
+	// Owner The username of the owner. Absent for your own sets and in shared content.
+	Owner *string `json:"owner,omitempty"`
+
+	// Team The team that the set is shared with. Absent for a private set.
+	Team      *LineupSetTeam `json:"team,omitempty"`
+	UpdatedAt time.Time      `json:"updatedAt"`
 }
 
 // LineupSetDetails defines model for LineupSetDetails.
@@ -529,6 +541,17 @@ type LineupSetInput struct {
 // LineupSetOrder defines model for LineupSetOrder.
 type LineupSetOrder struct {
 	LineupIds []openapi_types.UUID `json:"lineupIds"`
+}
+
+// LineupSetTeam defines model for LineupSetTeam.
+type LineupSetTeam struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
+
+// LineupSetTeamInput defines model for LineupSetTeamInput.
+type LineupSetTeamInput struct {
+	TeamId openapi_types.UUID `json:"teamId"`
 }
 
 // LoginRequest defines model for LoginRequest.
@@ -1063,6 +1086,20 @@ type ShareSetParams struct {
 	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
 }
 
+// UnsetSetTeamParams defines parameters for UnsetSetTeam.
+type UnsetSetTeamParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// SetSetTeamParams defines parameters for SetSetTeam.
+type SetSetTeamParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
 // GetSharedLineupParams defines parameters for GetSharedLineup.
 type GetSharedLineupParams struct {
 	// GranataSession The session token. Optional in the contract so that a missing cookie is
@@ -1204,6 +1241,9 @@ type UpdateSetJSONRequestBody = LineupSetInput
 // SortSetJSONRequestBody defines body for SortSet for application/json ContentType.
 type SortSetJSONRequestBody = LineupSetOrder
 
+// SetSetTeamJSONRequestBody defines body for SetSetTeam for application/json ContentType.
+type SetSetTeamJSONRequestBody = LineupSetTeamInput
+
 // CreateTeamJSONRequestBody defines body for CreateTeam for application/json ContentType.
 type CreateTeamJSONRequestBody = TeamInput
 
@@ -1344,6 +1384,12 @@ type ServerInterface interface {
 	// ShareSet Share a set by link
 	// (PUT /sets/{id}/share)
 	ShareSet(w http.ResponseWriter, r *http.Request, id SetId, params ShareSetParams)
+	// UnsetSetTeam Take a set back from its team
+	// (DELETE /sets/{id}/team)
+	UnsetSetTeam(w http.ResponseWriter, r *http.Request, id SetId, params UnsetSetTeamParams)
+	// SetSetTeam Share a set with a team
+	// (PUT /sets/{id}/team)
+	SetSetTeam(w http.ResponseWriter, r *http.Request, id SetId, params SetSetTeamParams)
 	// GetSharedLineup A lineup that somebody shared
 	// (GET /shared/lineups/{token})
 	GetSharedLineup(w http.ResponseWriter, r *http.Request, token ShareToken, params GetSharedLineupParams)
@@ -3164,6 +3210,94 @@ func (siw *ServerInterfaceWrapper) ShareSet(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// UnsetSetTeam operation middleware
+func (siw *ServerInterfaceWrapper) UnsetSetTeam(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id SetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UnsetSetTeamParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnsetSetTeam(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetSetTeam operation middleware
+func (siw *ServerInterfaceWrapper) SetSetTeam(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id SetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SetSetTeamParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSetTeam(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSharedLineup operation middleware
 func (siw *ServerInterfaceWrapper) GetSharedLineup(w http.ResponseWriter, r *http.Request) {
 
@@ -4000,6 +4134,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/lineups/{id}/share", wrapper.UnshareLineup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lineups/{id}/share", wrapper.GetLineupShare)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/lineups/{id}/share", wrapper.ShareLineup)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/sets/{id}/team", wrapper.UnsetSetTeam)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/sets/{id}/team", wrapper.SetSetTeam)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/sets/{id}/share", wrapper.UnshareSet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sets/{id}/share", wrapper.GetSetShare)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/sets/{id}/share", wrapper.ShareSet)
@@ -6024,6 +6160,20 @@ func (response DeleteSet401JSONResponse) VisitDeleteSetResponse(w http.ResponseW
 	return err
 }
 
+type DeleteSet403JSONResponse Error
+
+func (response DeleteSet403JSONResponse) VisitDeleteSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteSet404JSONResponse Error
 
 func (response DeleteSet404JSONResponse) VisitDeleteSetResponse(w http.ResponseWriter) error {
@@ -6155,6 +6305,20 @@ func (response UpdateSet401JSONResponse) VisitUpdateSetResponse(w http.ResponseW
 	return err
 }
 
+type UpdateSet403JSONResponse Error
+
+func (response UpdateSet403JSONResponse) VisitUpdateSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UpdateSet404JSONResponse Error
 
 func (response UpdateSet404JSONResponse) VisitUpdateSetResponse(w http.ResponseWriter) error {
@@ -6211,6 +6375,20 @@ func (response SortSet401JSONResponse) VisitSortSetResponse(w http.ResponseWrite
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SortSet403JSONResponse Error
+
+func (response SortSet403JSONResponse) VisitSortSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -6275,6 +6453,20 @@ func (response RemoveSetLineup401JSONResponse) VisitRemoveSetLineupResponse(w ht
 	return err
 }
 
+type RemoveSetLineup403JSONResponse Error
+
+func (response RemoveSetLineup403JSONResponse) VisitRemoveSetLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RemoveSetLineup404JSONResponse Error
 
 func (response RemoveSetLineup404JSONResponse) VisitRemoveSetLineupResponse(w http.ResponseWriter) error {
@@ -6331,6 +6523,20 @@ func (response AddSetLineup401JSONResponse) VisitAddSetLineupResponse(w http.Res
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddSetLineup403JSONResponse Error
+
+func (response AddSetLineup403JSONResponse) VisitAddSetLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -6541,6 +6747,153 @@ func (response ShareSet401JSONResponse) VisitShareSetResponse(w http.ResponseWri
 type ShareSet404JSONResponse Error
 
 func (response ShareSet404JSONResponse) VisitShareSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnsetSetTeamRequestObject struct {
+	Id     SetId `json:"id"`
+	Params UnsetSetTeamParams
+}
+
+type UnsetSetTeamResponseObject interface {
+	VisitUnsetSetTeamResponse(w http.ResponseWriter) error
+}
+
+type UnsetSetTeam204Response struct {
+}
+
+func (response UnsetSetTeam204Response) VisitUnsetSetTeamResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UnsetSetTeam400JSONResponse Error
+
+func (response UnsetSetTeam400JSONResponse) VisitUnsetSetTeamResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnsetSetTeam401JSONResponse Error
+
+func (response UnsetSetTeam401JSONResponse) VisitUnsetSetTeamResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnsetSetTeam403JSONResponse Error
+
+func (response UnsetSetTeam403JSONResponse) VisitUnsetSetTeamResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnsetSetTeam404JSONResponse Error
+
+func (response UnsetSetTeam404JSONResponse) VisitUnsetSetTeamResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetSetTeamRequestObject struct {
+	Id     SetId `json:"id"`
+	Params SetSetTeamParams
+	Body   *SetSetTeamJSONRequestBody
+}
+
+type SetSetTeamResponseObject interface {
+	VisitSetSetTeamResponse(w http.ResponseWriter) error
+}
+
+type SetSetTeam204Response struct {
+}
+
+func (response SetSetTeam204Response) VisitSetSetTeamResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetSetTeam400JSONResponse Error
+
+func (response SetSetTeam400JSONResponse) VisitSetSetTeamResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetSetTeam401JSONResponse Error
+
+func (response SetSetTeam401JSONResponse) VisitSetSetTeamResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetSetTeam403JSONResponse Error
+
+func (response SetSetTeam403JSONResponse) VisitSetSetTeamResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetSetTeam404JSONResponse Error
+
+func (response SetSetTeam404JSONResponse) VisitSetSetTeamResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -7686,6 +8039,12 @@ type StrictServerInterface interface {
 	// ShareSet Share a set by link
 	// (PUT /sets/{id}/share)
 	ShareSet(ctx context.Context, request ShareSetRequestObject) (ShareSetResponseObject, error)
+	// UnsetSetTeam Take a set back from its team
+	// (DELETE /sets/{id}/team)
+	UnsetSetTeam(ctx context.Context, request UnsetSetTeamRequestObject) (UnsetSetTeamResponseObject, error)
+	// SetSetTeam Share a set with a team
+	// (PUT /sets/{id}/team)
+	SetSetTeam(ctx context.Context, request SetSetTeamRequestObject) (SetSetTeamResponseObject, error)
 	// GetSharedLineup A lineup that somebody shared
 	// (GET /shared/lineups/{token})
 	GetSharedLineup(ctx context.Context, request GetSharedLineupRequestObject) (GetSharedLineupResponseObject, error)
@@ -8963,6 +9322,67 @@ func (sh *strictHandler) ShareSet(w http.ResponseWriter, r *http.Request, id Set
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ShareSetResponseObject); ok {
 		if err := validResponse.VisitShareSetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnsetSetTeam operation middleware
+func (sh *strictHandler) UnsetSetTeam(w http.ResponseWriter, r *http.Request, id SetId, params UnsetSetTeamParams) {
+	var request UnsetSetTeamRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UnsetSetTeam(ctx, request.(UnsetSetTeamRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnsetSetTeam")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnsetSetTeamResponseObject); ok {
+		if err := validResponse.VisitUnsetSetTeamResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetSetTeam operation middleware
+func (sh *strictHandler) SetSetTeam(w http.ResponseWriter, r *http.Request, id SetId, params SetSetTeamParams) {
+	var request SetSetTeamRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body SetSetTeamJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetSetTeam(ctx, request.(SetSetTeamRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetSetTeam")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetSetTeamResponseObject); ok {
+		if err := validResponse.VisitSetSetTeamResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

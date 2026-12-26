@@ -81,7 +81,8 @@ const findSharedSetMedia = `-- name: FindSharedSetMedia :one
 SELECT m.lineup_id, s.owner_id
 FROM lineup_sets s
 JOIN lineup_set_items i ON i.set_id = s.id
-JOIN lineup_media m ON m.lineup_id = i.lineup_id
+JOIN lineups l ON l.id = i.lineup_id AND l.owner_id = s.owner_id
+JOIN lineup_media m ON m.lineup_id = l.id
 WHERE s.share_token = $1::text AND m.id = $2
 `
 
@@ -95,7 +96,8 @@ type FindSharedSetMediaRow struct {
 	OwnerID  uuid.UUID
 }
 
-// The lineup that a screenshot belongs to, if it is in the shared set.
+// The lineup that a screenshot belongs to, if it is in the shared set. A link does not
+// show what other members of a team added.
 func (q *Queries) FindSharedSetMedia(ctx context.Context, arg FindSharedSetMediaParams) (FindSharedSetMediaRow, error) {
 	row := q.db.QueryRow(ctx, findSharedSetMedia, arg.Token, arg.MediaID)
 	var i FindSharedSetMediaRow

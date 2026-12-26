@@ -27,8 +27,14 @@ const maps = [
   { slug: "nuke", name: "Nuke" },
 ];
 
-const ui = (lineups: Lineup[], library: Lineup[]) => (
-  <SetLineups setId="7" lineups={lineups} library={library} maps={maps} />
+const ui = (lineups: Lineup[], library: Lineup[], editable = true) => (
+  <SetLineups
+    setId="7"
+    lineups={lineups}
+    library={library}
+    maps={maps}
+    editable={editable}
+  />
 );
 const button = (name: string) => screen.getByRole("button", { name });
 const select = () => screen.getByRole("combobox", { name: "Add a lineup" });
@@ -50,6 +56,16 @@ describe("the lineups of a set", () => {
       "href",
       "/lineups/c",
     );
+  });
+
+  it("can only be read without the right to edit", () => {
+    render(ui([{ ...a, owner: "bobby" }], [b], false));
+
+    expect(screen.getByRole("listitem")).toHaveTextContent(
+      "Lineup aMirage · by bobbyprogress of Lineup a",
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
   });
 
   it("can be moved up and down, except at the ends", async () => {

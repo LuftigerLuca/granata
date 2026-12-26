@@ -1,7 +1,10 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { DeleteSet } from "@/components/sets/delete-set";
 import { SetForm } from "@/components/sets/set-form";
 import { SetLineups } from "@/components/sets/set-lineups";
+import { SetLinks } from "@/components/sets/set-links";
+import { SetTeam } from "@/components/sets/set-team";
 import { CopiedFrom } from "@/components/shares/copied-from";
 import { ShareLink } from "@/components/shares/share-link";
 import { buttonVariants } from "@/components/ui/button";
@@ -9,10 +12,12 @@ import { NO_FILTERS } from "@/lib/lineups/filters";
 import { getLineups } from "@/lib/lineups/queries";
 import { getMaps } from "@/lib/maps";
 import { getSet, getSets } from "@/lib/sets/queries";
+import type { LineupSet } from "@/lib/sets/schema";
 import { getShareToken } from "@/lib/shares/queries";
+import { getTeams } from "@/lib/teams/queries";
 import { cn } from "@/lib/utils";
 
-/** The visitor's sets as links. Reads the session, so it needs a Suspense boundary. */
+/** The sets of the visitor and of their teams as links. Reads the session, so it needs a Suspense boundary. */
 export async function SetList() {
   const sets = await getSets();
   if (sets.length === 0) {
@@ -20,25 +25,7 @@ export async function SetList() {
       <p className="text-sm text-muted-foreground">You have no sets yet.</p>
     );
   }
-  return (
-    <ul className="grid gap-2">
-      {sets.map((set) => (
-        <li key={set.id}>
-          <Link
-            href={`/sets/${set.id}`}
-            className="block rounded-lg border px-4 py-3 hover:bg-muted"
-          >
-            <span className="block font-medium break-words">{set.name}</span>
-            <span className="text-sm text-muted-foreground">
-              {set.lineupCount === 1
-                ? "1 lineup"
-                : `${set.lineupCount} lineups`}
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
+  return <SetLinks sets={sets} />;
 }
 
 /** One set with its lineups. Reads the session, so it needs a Suspense boundary. */
@@ -48,11 +35,10 @@ export async function SetContent({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [{ set, lineups }, library, maps, token] = await Promise.all([
+  const [{ set, lineups }, library, maps] = await Promise.all([
     getSet(id),
     getLineups(undefined, NO_FILTERS),
     getMaps(),
-    getShareToken("sets", id),
   ]);
   return (
     <>
@@ -68,13 +54,20 @@ export async function SetContent({
             {set.name}
           </h1>
         </div>
-        <Link
-          href={`/sets/${set.id}/edit`}
-          className={cn(buttonVariants({ variant: "outline" }))}
-        >
-          Edit
-        </Link>
+        {set.editable && (
+          <Link
+            href={`/sets/${set.id}/edit`}
+            className={cn(buttonVariants({ variant: "outline" }))}
+          >
+            Edit
+          </Link>
+        )}
       </div>
+      {set.owner && (
+        <p className="text-sm break-words text-muted-foreground">
+          {`Set of ${set.owner} in “${set.team?.name}”`}
+        </p>
+      )}
       <CopiedFrom owner={set.copiedFrom} />
       {set.description && (
         <p className="whitespace-pre-line break-words">{set.description}</p>
@@ -84,8 +77,29 @@ export async function SetContent({
         lineups={lineups}
         library={library}
         maps={maps}
+        editable={set.editable}
       />
-      <ShareLink kind="sets" id={set.id} token={token} />
+      {!set.owner && <SetSharing set={set} />}
+    </>
+  );
+}
+
+/** Who else can see the set, which only its owner decides. */
+async function SetSharing({ set }: { set: LineupSet }) {
+  const [teams, token] = await Promise.all([
+    getTeams(),
+    getShareToken("sets", set.id),
+  ]);
+  return (
+    <>
+      {/* A set that changed its team starts over. */}
+      <SetTeam key={set.team?.id} set={set} teams={teams} />
+      <ShareLink
+        kind="sets"
+        id={set.id}
+        token={token}
+        inTeam={set.team !== undefined}
+      />
     </>
   );
 }
@@ -98,6 +112,9 @@ export async function EditSetContent({
 }) {
   const { id } = await params;
   const { set } = await getSet(id);
+  if (!set.editable) {
+    notFound();
+  }
   return (
     <>
       <h1 className="text-2xl font-semibold tracking-tight">Edit set</h1>
@@ -106,7 +123,7 @@ export async function EditSetContent({
       </Link>
       {/* A changed set starts a fresh form instead of showing old values. */}
       <SetForm key={`${set.id} ${set.updatedAt}`} set={set} />
-      <DeleteSet set={set} />
+      {!set.owner && <DeleteSet set={set} />}
     </>
   );
 }

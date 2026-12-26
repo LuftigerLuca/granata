@@ -66,6 +66,7 @@ type Lineups interface {
 	CreateSet(ctx context.Context, owner uuid.UUID, in lineups.SetInput) (lineups.Set, error)
 	UpdateSet(ctx context.Context, owner, id uuid.UUID, in lineups.SetInput) (lineups.Set, error)
 	DeleteSet(ctx context.Context, owner, id uuid.UUID) error
+	ShareSetWithTeam(ctx context.Context, owner, id uuid.UUID, team uuid.NullUUID) error
 	ListSets(ctx context.Context, owner uuid.UUID) ([]lineups.Set, error)
 	GetSet(ctx context.Context, owner, id uuid.UUID) (lineups.Set, []lineups.Lineup, error)
 	AddToSet(ctx context.Context, owner, set, lineup uuid.UUID) error
@@ -622,6 +623,7 @@ func toAPILineup(l lineups.Lineup) api.Lineup {
 		Target: api.GamePosition{X: l.Target.X, Y: l.Target.Y, Z: l.Target.Z},
 		Pitch:  l.Pitch, Yaw: l.Yaw,
 		Tags:       l.Tags,
+		Owner:      optional(l.Owner),
 		CopiedFrom: optional(l.CopiedFrom),
 		Progress:   progress,
 		Media:      media,

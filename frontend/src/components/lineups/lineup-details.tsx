@@ -74,6 +74,7 @@ export function LineupDetails({ lineup, map, sharedPath }: LineupDetailsProps) {
             <Fact term="Target">
               {describe(lineup.target, lineup.targetLayer)}
             </Fact>
+            {lineup.owner && <Fact term="Owner">{lineup.owner}</Fact>}
             {lineup.copiedFrom && (
               <Fact term="Copied from">{lineup.copiedFrom}</Fact>
             )}
@@ -98,7 +99,7 @@ export function LineupDetails({ lineup, map, sharedPath }: LineupDetailsProps) {
         <h2 className="text-lg font-semibold">Screenshots</h2>
         {lineup.media.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            {sharedPath
+            {sharedPath || lineup.owner
               ? "There are no screenshots."
               : "There are no screenshots yet. You can add them when you edit the lineup."}
           </p>

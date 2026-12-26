@@ -75,6 +75,8 @@ type fakeLineups struct {
 	grade    srs.Grade
 	limit    int
 	setInput lineups.SetInput
+	set      *lineups.Set // GetSet answers with these if they are set
+	lineup   *lineups.Lineup
 	order    []uuid.UUID
 
 	notCopied  bool   // whether shared content is missing in the library
@@ -154,6 +156,8 @@ var lineupEndpoints = []endpoint{
 	{"delete set", http.MethodDelete, setPath, ""},
 	{"sort set", http.MethodPut, setPath + "/lineups", orderBody},
 	{"add to set", http.MethodPut, setLineupPath, ""},
+	{"share set with team", http.MethodPut, setPath + "/team", setTeamBody},
+	{"take set back", http.MethodDelete, setPath + "/team", ""},
 	{"remove from set", http.MethodDelete, setLineupPath, ""},
 	{"create", http.MethodPost, "/lineups", lineupBody},
 	{"create several", http.MethodPost, "/lineups/batch", "[" + lineupBody + "]"},

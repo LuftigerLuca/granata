@@ -17,6 +17,7 @@ const set = {
   name: "A execute",
   description: "Fast.",
   lineupCount: 0,
+  editable: true,
   createdAt: "",
   updatedAt: "",
 };

@@ -44,13 +44,15 @@ func (q *Queries) GetSchedule(ctx context.Context, arg GetScheduleParams) (GetSc
 }
 
 const listDueLineups = `-- name: ListDueLineups :many
-SELECT l.id, l.owner_id, l.map_id, l.throw_layer_id, l.target_layer_id, l.title, l.description, l.grenade_type, l.side, l.technique, l.strength, l.throw_x, l.throw_y, l.throw_z, l.target_x, l.target_y, l.target_z, l.pitch, l.yaw, l.created_at, l.updated_at, l.share_token, l.copied_from_id, l.copied_from_owner, m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug
+SELECT l.id, l.owner_id, l.map_id, l.throw_layer_id, l.target_layer_id, l.title, l.description, l.grenade_type, l.side, l.technique, l.strength, l.throw_x, l.throw_y, l.throw_z, l.target_x, l.target_y, l.target_z, l.pitch, l.yaw, l.created_at, l.updated_at, l.share_token, l.copied_from_id, l.copied_from_owner, m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug, u.username AS owner_name
 FROM lineup_progress p
-JOIN lineups l ON l.id = p.lineup_id AND l.owner_id = p.user_id
+JOIN lineups l ON l.id = p.lineup_id
+JOIN users u ON u.id = l.owner_id
 JOIN maps m ON m.id = l.map_id
 JOIN map_layers tl ON tl.id = l.throw_layer_id
 JOIN map_layers gl ON gl.id = l.target_layer_id
 WHERE p.user_id = $1 AND m.active
+  AND (l.owner_id = $1 OR EXISTS (SELECT 1 FROM team_lineups v WHERE v.user_id = $1 AND v.lineup_id = l.id))
   AND (p.due_on <= $2::date OR (p.due_on IS NULL AND p.status = 'learning'))
 ORDER BY p.due_on NULLS LAST, l.created_at, l.id
 LIMIT $3::bigint
@@ -67,6 +69,7 @@ type ListDueLineupsRow struct {
 	MapSlug         string
 	ThrowLayerSlug  string
 	TargetLayerSlug string
+	OwnerName       string
 }
 
 // Due are the lineups whose day has come, the longest overdue first, and then those
@@ -109,6 +112,7 @@ func (q *Queries) ListDueLineups(ctx context.Context, arg ListDueLineupsParams) 
 			&i.MapSlug,
 			&i.ThrowLayerSlug,
 			&i.TargetLayerSlug,
+			&i.OwnerName,
 		); err != nil {
 			return nil, err
 		}
@@ -118,6 +122,25 @@ func (q *Queries) ListDueLineups(ctx context.Context, arg ListDueLineupsParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockLineupToReview = `-- name: LockLineupToReview :one
+SELECT l.id FROM lineups l WHERE l.id = $1
+  AND (l.owner_id = $2 OR EXISTS (SELECT 1 FROM team_lineups v WHERE v.user_id = $2 AND v.lineup_id = l.id))
+FOR NO KEY UPDATE
+`
+
+type LockLineupToReviewParams struct {
+	LineupID uuid.UUID
+	UserID   uuid.UUID
+}
+
+// Makes the reviews of a lineup wait for each other.
+func (q *Queries) LockLineupToReview(ctx context.Context, arg LockLineupToReviewParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockLineupToReview, arg.LineupID, arg.UserID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const storeReview = `-- name: StoreReview :one

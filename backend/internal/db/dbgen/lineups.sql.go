@@ -160,17 +160,19 @@ func (q *Queries) DeleteMedia(ctx context.Context, arg DeleteMediaParams) (strin
 }
 
 const getLineup = `-- name: GetLineup :one
-SELECT l.id, l.owner_id, l.map_id, l.throw_layer_id, l.target_layer_id, l.title, l.description, l.grenade_type, l.side, l.technique, l.strength, l.throw_x, l.throw_y, l.throw_z, l.target_x, l.target_y, l.target_z, l.pitch, l.yaw, l.created_at, l.updated_at, l.share_token, l.copied_from_id, l.copied_from_owner, m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug
+SELECT l.id, l.owner_id, l.map_id, l.throw_layer_id, l.target_layer_id, l.title, l.description, l.grenade_type, l.side, l.technique, l.strength, l.throw_x, l.throw_y, l.throw_z, l.target_x, l.target_y, l.target_z, l.pitch, l.yaw, l.created_at, l.updated_at, l.share_token, l.copied_from_id, l.copied_from_owner, m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug, u.username AS owner_name
 FROM lineups l
 JOIN maps m ON m.id = l.map_id
 JOIN map_layers tl ON tl.id = l.throw_layer_id
 JOIN map_layers gl ON gl.id = l.target_layer_id
-WHERE l.id = $1 AND l.owner_id = $2
+JOIN users u ON u.id = l.owner_id
+WHERE l.id = $1
+  AND (l.owner_id = $2 OR EXISTS (SELECT 1 FROM team_lineups v WHERE v.user_id = $2 AND v.lineup_id = l.id))
 `
 
 type GetLineupParams struct {
-	ID      uuid.UUID
-	OwnerID uuid.UUID
+	ID       uuid.UUID
+	ViewerID uuid.UUID
 }
 
 type GetLineupRow struct {
@@ -178,10 +180,12 @@ type GetLineupRow struct {
 	MapSlug         string
 	ThrowLayerSlug  string
 	TargetLayerSlug string
+	OwnerName       string
 }
 
+// Members of a team can read the lineups in its sets, like in every query with team_lineups.
 func (q *Queries) GetLineup(ctx context.Context, arg GetLineupParams) (GetLineupRow, error) {
-	row := q.db.QueryRow(ctx, getLineup, arg.ID, arg.OwnerID)
+	row := q.db.QueryRow(ctx, getLineup, arg.ID, arg.ViewerID)
 	var i GetLineupRow
 	err := row.Scan(
 		&i.Lineup.ID,
@@ -211,6 +215,7 @@ func (q *Queries) GetLineup(ctx context.Context, arg GetLineupParams) (GetLineup
 		&i.MapSlug,
 		&i.ThrowLayerSlug,
 		&i.TargetLayerSlug,
+		&i.OwnerName,
 	)
 	return i, err
 }
@@ -219,28 +224,30 @@ const getMediaPath = `-- name: GetMediaPath :one
 SELECT m.storage_path
 FROM lineup_media m
 JOIN lineups l ON l.id = m.lineup_id
-WHERE m.id = $1 AND l.id = $2 AND l.owner_id = $3
+WHERE m.id = $1 AND l.id = $2
+  AND (l.owner_id = $3 OR EXISTS (SELECT 1 FROM team_lineups v WHERE v.user_id = $3 AND v.lineup_id = l.id))
 `
 
 type GetMediaPathParams struct {
 	MediaID  uuid.UUID
 	LineupID uuid.UUID
-	OwnerID  uuid.UUID
+	ViewerID uuid.UUID
 }
 
 func (q *Queries) GetMediaPath(ctx context.Context, arg GetMediaPathParams) (string, error) {
-	row := q.db.QueryRow(ctx, getMediaPath, arg.MediaID, arg.LineupID, arg.OwnerID)
+	row := q.db.QueryRow(ctx, getMediaPath, arg.MediaID, arg.LineupID, arg.ViewerID)
 	var storage_path string
 	err := row.Scan(&storage_path)
 	return storage_path, err
 }
 
 const listLineups = `-- name: ListLineups :many
-SELECT l.id, l.owner_id, l.map_id, l.throw_layer_id, l.target_layer_id, l.title, l.description, l.grenade_type, l.side, l.technique, l.strength, l.throw_x, l.throw_y, l.throw_z, l.target_x, l.target_y, l.target_z, l.pitch, l.yaw, l.created_at, l.updated_at, l.share_token, l.copied_from_id, l.copied_from_owner, m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug
+SELECT l.id, l.owner_id, l.map_id, l.throw_layer_id, l.target_layer_id, l.title, l.description, l.grenade_type, l.side, l.technique, l.strength, l.throw_x, l.throw_y, l.throw_z, l.target_x, l.target_y, l.target_z, l.pitch, l.yaw, l.created_at, l.updated_at, l.share_token, l.copied_from_id, l.copied_from_owner, m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug, u.username AS owner_name
 FROM lineups l
 JOIN maps m ON m.id = l.map_id
 JOIN map_layers tl ON tl.id = l.throw_layer_id
 JOIN map_layers gl ON gl.id = l.target_layer_id
+JOIN users u ON u.id = l.owner_id
 WHERE l.owner_id = $1
   AND ($2::text = '' OR m.slug = $2::text)
   AND (cardinality($3::text[]) = 0 OR l.grenade_type::text = ANY($3::text[]))
@@ -272,6 +279,7 @@ type ListLineupsRow struct {
 	MapSlug         string
 	ThrowLayerSlug  string
 	TargetLayerSlug string
+	OwnerName       string
 }
 
 // An empty filter matches everything. A lineup needs all of the tags, so the list
@@ -322,6 +330,7 @@ func (q *Queries) ListLineups(ctx context.Context, arg ListLineupsParams) ([]Lis
 			&i.MapSlug,
 			&i.ThrowLayerSlug,
 			&i.TargetLayerSlug,
+			&i.OwnerName,
 		); err != nil {
 			return nil, err
 		}

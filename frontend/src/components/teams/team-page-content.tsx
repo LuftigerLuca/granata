@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { SetLinks } from "@/components/sets/set-links";
 import { AddMember } from "@/components/teams/add-member";
 import { LeaveTeam } from "@/components/teams/leave-team";
 import { TeamForm } from "@/components/teams/team-form";
 import { TeamMembers } from "@/components/teams/team-members";
 import { getCurrentUser } from "@/lib/auth/session";
+import { getSets } from "@/lib/sets/queries";
 import { getTeam, getTeams } from "@/lib/teams/queries";
 import { TEAM_ROLES } from "@/lib/teams/schema";
 
@@ -37,17 +39,19 @@ export async function TeamList() {
   );
 }
 
-/** One team with its members. Reads the session, so it needs a Suspense boundary. */
+/** One team with its sets and members. Reads the session, so it needs a Suspense boundary. */
 export async function TeamContent({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [{ team, members }, user] = await Promise.all([
+  const [{ team, members }, user, sets] = await Promise.all([
     getTeam(id),
     getCurrentUser(),
+    getSets(),
   ]);
+  const shared = sets.filter((set) => set.team?.id === team.id);
   return (
     <>
       <div>
@@ -58,6 +62,16 @@ export async function TeamContent({
           {team.name}
         </h1>
       </div>
+      <section aria-label="Sets" className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold">Sets</h2>
+        {shared.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            There are no sets yet. The owner of a set can share it on its page.
+          </p>
+        ) : (
+          <SetLinks sets={shared} />
+        )}
+      </section>
       <section aria-label="Members" className="flex flex-col gap-4">
         <h2 className="text-lg font-semibold">Members</h2>
         <TeamMembers team={team} members={members} />

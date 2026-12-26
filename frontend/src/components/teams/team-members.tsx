@@ -83,7 +83,7 @@ export function TeamMembers({ team, members }: TeamMembersProps) {
                   triggerLabel={`Remove ${username}`}
                   variant="outline"
                   title={`Remove ${username}?`}
-                  description={`${username} is not in “${team.name}” anymore. You can add the user again.`}
+                  description={`${username} is not in “${team.name}” anymore. Their sets and lineups leave the team, too. You can add the user again.`}
                   action="Remove"
                   onConfirm={() =>
                     callApi(() =>
