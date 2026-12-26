@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { FormError } from "@/components/auth/form-error";
+import { SideName } from "@/components/lineups/side-name";
 import {
   RadarMap,
   type MapLayer,
@@ -14,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { callApi } from "@/lib/api/call";
 import { createApiClient } from "@/lib/api/client";
 import { focusHeading } from "@/lib/focus";
-import { GRENADE_TYPES, SIDES, valuesOf } from "@/lib/lineups/options";
+import { GRENADE_TYPES, valuesOf } from "@/lib/lineups/options";
 import type { Lineup } from "@/lib/lineups/schema";
 import { GRADES, rateGuess, RATINGS, type Score } from "@/lib/quiz/score";
 
@@ -119,21 +120,21 @@ function Question({
           key={String(checked)}
           ref={focusHeading}
           tabIndex={-1}
-          className="text-xl font-semibold break-words outline-none"
+          className="normal-case break-words outline-none"
         >
           {lineup.title}
         </h2>
         <p className="text-sm text-muted-foreground">
           {map.name} · {GRENADE_TYPES[lineup.grenadeType]} ·{" "}
-          {SIDES[lineup.side]}
+          <SideName side={lineup.side} />
         </p>
       </div>
       {solution ? (
         <div className="text-center">
           <p className="font-medium">{describe(solution.score)}</p>
           <p className="text-sm text-muted-foreground">
-            The red dot is your guess, the line leads to the throw position. The
-            ring is the target.
+            The white dot is your guess, the line leads to the throw position.
+            The ring is the target.
           </p>
         </div>
       ) : (
@@ -200,11 +201,7 @@ function Summary({
 }) {
   return (
     <div className="flex w-full max-w-lg flex-col gap-6">
-      <h2
-        ref={focusHeading}
-        tabIndex={-1}
-        className="text-center text-xl font-semibold outline-none"
-      >
+      <h2 ref={focusHeading} tabIndex={-1} className="text-center outline-none">
         Round complete
       </h2>
       <dl className="grid grid-cols-3 gap-2 text-center">

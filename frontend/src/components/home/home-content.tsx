@@ -32,9 +32,7 @@ export async function HomeContent() {
       </div>
       <section aria-labelledby="latest-sets" className="flex flex-col gap-3">
         <div className="flex items-baseline justify-between gap-4">
-          <h2 id="latest-sets" className="text-lg font-semibold">
-            Latest sets
-          </h2>
+          <h2 id="latest-sets">Latest sets</h2>
           <Link href="/sets" className="text-sm underline">
             {sets.length === 0 ? "Create a set" : "All sets"}
           </Link>

@@ -9,7 +9,7 @@ export function SetLinks({ sets }: { sets: LineupSet[] }) {
         <li key={set.id}>
           <Link
             href={`/sets/${set.id}`}
-            className="block rounded-lg border px-4 py-3 hover:bg-muted"
+            className="block rounded-lg border bg-card px-4 py-3 transition-colors hover:border-primary/60 hover:bg-muted"
           >
             <span className="block font-medium break-words">{set.name}</span>
             <span className="text-sm break-words text-muted-foreground">

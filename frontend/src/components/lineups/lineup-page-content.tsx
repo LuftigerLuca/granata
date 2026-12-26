@@ -21,9 +21,7 @@ export async function NewLineupContent({
   const map = await getMap(slug);
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">
-        New lineup on {map.name}
-      </h1>
+      <h1>New lineup on {map.name}</h1>
       <LineupForm key={map.slug} map={map} />
     </>
   );
@@ -53,9 +51,7 @@ export async function LineupContent({
           >
             {map.name}
           </Link>
-          <h1 className="text-2xl font-semibold tracking-tight break-words">
-            {lineup.title}
-          </h1>
+          <h1 className="normal-case break-words">{lineup.title}</h1>
         </div>
         <div className="flex items-center gap-3">
           <LineupProgress lineup={lineup} />
@@ -93,7 +89,7 @@ export async function EditLineupContent({
   const map = await getMap(lineup.map);
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Edit lineup</h1>
+      <h1>Edit lineup</h1>
       <Link href={`/lineups/${lineup.id}`} className="text-sm underline">
         Back to the lineup
       </Link>

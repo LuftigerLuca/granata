@@ -93,7 +93,11 @@ function ProgressControls({
           aria-pressed={current.favorite}
           onClick={() => change({ favorite: !current.favorite })}
         >
-          <Star className={current.favorite ? "fill-current" : undefined} />
+          <Star
+            className={
+              current.favorite ? "fill-primary text-primary" : undefined
+            }
+          />
         </Button>
       </div>
       <FormError message={error} />

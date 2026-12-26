@@ -26,9 +26,7 @@ function SharedHeading({
     <div className="flex w-full max-w-6xl flex-wrap items-center justify-between gap-4">
       <div className="min-w-0">
         <p className="text-sm text-muted-foreground">{children}</p>
-        <h1 className="text-2xl font-semibold tracking-tight break-words">
-          {title}
-        </h1>
+        <h1 className="normal-case break-words">{title}</h1>
       </div>
       {action}
     </div>
@@ -115,7 +113,7 @@ export async function SharedSetContent({
             <li key={lineup.id}>
               <Link
                 href={`${sharedPath("sets", token)}/lineups/${lineup.id}`}
-                className="flex items-center gap-3 rounded-lg border px-4 py-3 hover:bg-muted"
+                className="flex items-center gap-3 rounded-lg border bg-card px-4 py-3 transition-colors hover:border-primary/60 hover:bg-muted"
               >
                 <GrenadeIcon type={lineup.grenadeType} />
                 <span className="min-w-0">

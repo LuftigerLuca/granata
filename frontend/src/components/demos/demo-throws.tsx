@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ThrowReview } from "@/components/demos/throw-review";
 import { GrenadeIcon } from "@/components/lineups/grenade-symbol";
+import { SideName } from "@/components/lineups/side-name";
 import { FilterButton, toggle } from "@/components/lineups/lineup-filters";
 import {
   RadarMap,
@@ -22,12 +23,7 @@ import {
   throwLabel,
   type DemoThrow,
 } from "@/lib/demos/throws";
-import {
-  GRENADE_TYPES,
-  SIDES,
-  TECHNIQUES,
-  valuesOf,
-} from "@/lib/lineups/options";
+import { GRENADE_TYPES, TECHNIQUES, valuesOf } from "@/lib/lineups/options";
 import type { LineupFormValues } from "@/lib/lineups/schema";
 
 interface DemoThrowsProps {
@@ -197,7 +193,7 @@ export function DemoThrows({ map, throws }: DemoThrowsProps) {
             <ul className="flex max-h-[36rem] flex-col gap-2 overflow-y-auto">
               {shown.map((t) => (
                 <li key={t.id}>
-                  <label className="flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 hover:bg-muted">
+                  <label className="flex cursor-pointer items-center gap-3 rounded-lg border bg-card px-3 py-2 transition-colors hover:border-primary/60 hover:bg-muted">
                     <Checkbox
                       aria-label={throwLabel(t)}
                       checked={picked.includes(t.id)}
@@ -209,7 +205,7 @@ export function DemoThrows({ map, throws }: DemoThrowsProps) {
                         {t.player}
                       </span>
                       <span className="block text-sm text-muted-foreground">
-                        Round {t.round} · {SIDES[t.side]} ·{" "}
+                        Round {t.round} · <SideName side={t.side} /> ·{" "}
                         {TECHNIQUES[t.technique]}
                       </span>
                     </span>

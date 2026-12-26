@@ -50,7 +50,7 @@ export function SetTeam({ set, teams }: SetTeamProps) {
 
   return (
     <section aria-label="Team" className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">Team</h2>
+      <h2>Team</h2>
       {set.team ? (
         <>
           <p className="text-sm text-muted-foreground">

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { GrenadeIcon } from "@/components/lineups/grenade-symbol";
 import { LineupProgress } from "@/components/lineups/lineup-progress";
+import { SideName } from "@/components/lineups/side-name";
 import {
   RadarMap,
   type MapLayer,
@@ -21,7 +22,7 @@ import {
 } from "@/components/ui/card";
 import { groupLandings } from "@/lib/lineups/landings";
 import { mediaUrl } from "@/lib/lineups/media";
-import { GRENADE_TYPES, SIDES, TECHNIQUES } from "@/lib/lineups/options";
+import { GRENADE_TYPES, TECHNIQUES } from "@/lib/lineups/options";
 import type { Lineup } from "@/lib/lineups/schema";
 import { cn } from "@/lib/utils";
 
@@ -125,7 +126,7 @@ export function LineupMap({ map, lineups, filtered }: LineupMapProps) {
         </section>
         <section aria-label="Your lineups" className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-4">
-            <h2 className="text-lg font-semibold">Your lineups</h2>
+            <h2>Your lineups</h2>
             <Link
               href={`/maps/${map.slug}/lineups/new`}
               className={buttonVariants()}
@@ -144,7 +145,7 @@ export function LineupMap({ map, lineups, filtered }: LineupMapProps) {
               {lineups.map((lineup) => (
                 <li
                   key={lineup.id}
-                  className="flex items-center gap-2 rounded-lg border pr-2"
+                  className="flex items-center gap-2 rounded-lg border bg-card pr-2 transition-colors hover:border-primary/60"
                 >
                   <Link
                     href={`/lineups/${lineup.id}`}
@@ -171,8 +172,8 @@ function LineupPreview({ lineup, level }: { lineup: Lineup; level?: string }) {
       <CardHeader>
         <CardTitle className="break-words">{lineup.title}</CardTitle>
         <CardDescription>
-          {GRENADE_TYPES[lineup.grenadeType]} · {SIDES[lineup.side]} ·{" "}
-          {TECHNIQUES[lineup.technique]}
+          {GRENADE_TYPES[lineup.grenadeType]} · <SideName side={lineup.side} />{" "}
+          · {TECHNIQUES[lineup.technique]}
           {level && ` · thrown from ${level}`}
         </CardDescription>
       </CardHeader>

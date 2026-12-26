@@ -78,7 +78,9 @@ describe("PracticeSession", () => {
 
     expect(screen.getByText("Lineup 1 of 1")).toBeInTheDocument();
     expect(heading("Vent smoke")).toHaveFocus();
-    expect(screen.getByText("Nuke · Smoke · CT")).toBeInTheDocument();
+    expect(screen.getByText(/^Nuke · Smoke/)).toHaveTextContent(
+      "Nuke · Smoke · CT",
+    );
     expect(screen.getByRole("tab", { name: "Lower" })).toHaveAttribute(
       "aria-selected",
       "true",

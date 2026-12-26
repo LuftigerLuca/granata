@@ -5,14 +5,10 @@ import {
   type MapLayer,
   type MapMarker,
 } from "@/components/radar-map/radar-map";
+import { SideName } from "@/components/lineups/side-name";
 import { Badge } from "@/components/ui/badge";
 import { mediaUrl } from "@/lib/lineups/media";
-import {
-  GRENADE_TYPES,
-  SIDES,
-  STRENGTHS,
-  TECHNIQUES,
-} from "@/lib/lineups/options";
+import { GRENADE_TYPES, STRENGTHS, TECHNIQUES } from "@/lib/lineups/options";
 import type { Lineup } from "@/lib/lineups/schema";
 
 interface LineupDetailsProps {
@@ -63,7 +59,9 @@ export function LineupDetails({ lineup, map, sharedPath }: LineupDetailsProps) {
         <div className="flex flex-col gap-6">
           <dl className="grid grid-cols-2 gap-4">
             <Fact term="Grenade">{GRENADE_TYPES[lineup.grenadeType]}</Fact>
-            <Fact term="Side">{SIDES[lineup.side]}</Fact>
+            <Fact term="Side">
+              <SideName side={lineup.side} />
+            </Fact>
             <Fact term="Technique">{TECHNIQUES[lineup.technique]}</Fact>
             <Fact term="Throw strength">{STRENGTHS[lineup.strength]}</Fact>
             <Fact term="Pitch">{lineup.pitch}°</Fact>
@@ -96,7 +94,7 @@ export function LineupDetails({ lineup, map, sharedPath }: LineupDetailsProps) {
         </div>
       </div>
       <section aria-label="Screenshots" className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Screenshots</h2>
+        <h2>Screenshots</h2>
         {lineup.media.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {sharedPath || lineup.owner

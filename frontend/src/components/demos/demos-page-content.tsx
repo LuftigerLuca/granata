@@ -30,9 +30,7 @@ export async function DemoContent({
         <Link href="/demos" className="text-sm text-muted-foreground underline">
           Your demos
         </Link>
-        <h1 className="text-2xl font-semibold tracking-tight break-all">
-          {demo.fileName}
-        </h1>
+        <h1 className="normal-case break-all">{demo.fileName}</h1>
       </div>
       <DemoThrows key={demo.id} map={map} throws={throws} />
     </>

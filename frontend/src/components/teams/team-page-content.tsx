@@ -23,7 +23,7 @@ export async function TeamList() {
         <li key={team.id}>
           <Link
             href={`/teams/${team.id}`}
-            className="block rounded-lg border px-4 py-3 hover:bg-muted"
+            className="block rounded-lg border bg-card px-4 py-3 transition-colors hover:border-primary/60 hover:bg-muted"
           >
             <span className="block font-medium break-words">{team.name}</span>
             <span className="text-sm text-muted-foreground">
@@ -58,12 +58,10 @@ export async function TeamContent({
         <Link href="/teams" className="text-sm text-muted-foreground underline">
           Teams
         </Link>
-        <h1 className="text-2xl font-semibold tracking-tight break-words">
-          {team.name}
-        </h1>
+        <h1 className="normal-case break-words">{team.name}</h1>
       </div>
       <section aria-label="Sets" className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold">Sets</h2>
+        <h2>Sets</h2>
         {shared.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             There are no sets yet. The owner of a set can share it on its page.
@@ -73,17 +71,17 @@ export async function TeamContent({
         )}
       </section>
       <section aria-label="Members" className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold">Members</h2>
+        <h2>Members</h2>
         <TeamMembers team={team} members={members} />
       </section>
       {team.role === "owner" && (
         <>
           <section aria-label="Add a member" className="flex flex-col gap-4">
-            <h2 className="text-lg font-semibold">Add a member</h2>
+            <h2>Add a member</h2>
             <AddMember teamId={team.id} />
           </section>
           <section aria-label="Settings" className="flex flex-col gap-4">
-            <h2 className="text-lg font-semibold">Settings</h2>
+            <h2>Settings</h2>
             {/* A renamed team starts a fresh form. */}
             <TeamForm key={team.name} team={team} />
           </section>

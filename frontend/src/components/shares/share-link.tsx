@@ -78,7 +78,7 @@ export function ShareLink({
 
   return (
     <section aria-label="Sharing" className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">Sharing</h2>
+      <h2>Sharing</h2>
       <FormError message={error} />
       {token ? (
         <>
