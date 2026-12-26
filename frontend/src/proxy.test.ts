@@ -38,9 +38,9 @@ describe("proxy", () => {
     expect(response.headers.get("x-middleware-next")).toBe("1");
   });
 
-  it("does not run for the API proxy and static assets", () => {
+  it("does not run for the API proxy, static assets and icons", () => {
     expect(config.matcher).toEqual([
-      "/((?!api|_next/static|_next/image|favicon.ico).*)",
+      "/((?!api|_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png).*)",
     ]);
   });
 });
