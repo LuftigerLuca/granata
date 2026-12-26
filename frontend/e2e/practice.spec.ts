@@ -26,7 +26,7 @@ test("a complete session, from the start page to the summary", async ({
   await register(page, uniqueUsername(), createInvitationCode());
   await learn(page, "Window smoke", "Jungle smoke");
   await page.goto("/");
-  await page.getByRole("link", { name: "Practice your lineups" }).click();
+  await page.getByRole("link", { name: "Practice 2 due lineups" }).click();
 
   await expect(page.getByText("Lineup 1 of 2")).toBeVisible();
   await expect(

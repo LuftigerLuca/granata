@@ -8,6 +8,13 @@ function backendUrl() {
   return process.env.BACKEND_URL ?? "http://localhost:8080";
 }
 
+function connect(token: string, fetchImpl?: typeof fetch) {
+  return {
+    client: createApiClient({ baseUrl: backendUrl(), fetch: fetchImpl }),
+    headers: { cookie: `${SESSION_COOKIE}=${token}` },
+  };
+}
+
 /**
  * An API client for the backend that sends the session of the visitor along, or
  * sends the visitor to the login page when there is no session cookie. It reads
@@ -18,10 +25,21 @@ export async function authenticatedClient(fetchImpl?: typeof fetch) {
   if (!token) {
     redirect("/login");
   }
-  return {
-    client: createApiClient({ baseUrl: backendUrl(), fetch: fetchImpl }),
-    headers: { cookie: `${SESSION_COOKIE}=${token}` },
-  };
+  return connect(token, fetchImpl);
+}
+
+/**
+ * The logged-in user, or undefined. For what is next to a page and must not decide where
+ * the visitor goes: a shared page sends them to the login with a way back. Reads cookies,
+ * too.
+ */
+export async function findCurrentUser(fetchImpl?: typeof fetch) {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) {
+    return undefined;
+  }
+  const { client, headers } = connect(token, fetchImpl);
+  return (await client.GET("/auth/me", { headers })).data;
 }
 
 /**

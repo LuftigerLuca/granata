@@ -15,7 +15,7 @@ test("an owner builds a team and a member leaves it", async ({
   await register(other, member, createInvitationCode());
   await register(page, owner, createInvitationCode());
 
-  await page.getByRole("link", { name: "Your teams" }).click();
+  await page.getByRole("link", { name: "Teams", exact: true }).click();
   await expect(page.getByText("You are in no team yet.")).toBeVisible();
   await page
     .getByRole("textbox", { name: "Name", exact: true })
@@ -42,7 +42,7 @@ test("an owner builds a team and a member leaves it", async ({
 
   await other.goto("/teams");
   await other.getByRole("link", { name: /Five Stack/ }).click();
-  await expect(other.getByRole("listitem")).toHaveText([
+  await expect(other.getByRole("main").getByRole("listitem")).toHaveText([
     `${owner}Owner`,
     `${member}Can edit`,
   ]);
@@ -58,7 +58,9 @@ test("an owner builds a team and a member leaves it", async ({
   await other.close();
 
   await page.reload();
-  await expect(page.getByRole("listitem")).toHaveText([`${owner}Owner`]);
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveText([
+    `${owner}Owner`,
+  ]);
   await page.getByRole("button", { name: "Delete team" }).click();
   await page
     .getByRole("alertdialog")

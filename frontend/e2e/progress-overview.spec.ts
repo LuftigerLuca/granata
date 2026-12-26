@@ -22,7 +22,7 @@ test("the overview counts the lineups and follows a review", async ({
     data: { status: "learning" },
   });
   await page.goto("/");
-  await page.getByRole("link", { name: "Your progress" }).click();
+  await page.getByRole("link", { name: "Progress", exact: true }).click();
 
   await expect(page.getByText("0 of 2 lineups known").first()).toBeVisible();
   const row = page

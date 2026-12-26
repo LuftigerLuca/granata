@@ -13,7 +13,7 @@ test("a round of the quiz on a phone, counted as a review", async ({
 }) => {
   await register(page, uniqueUsername(), createInvitationCode());
   await createLineup(page, { title: "Window smoke" });
-  await page.getByRole("link", { name: "Map quiz" }).click();
+  await page.getByRole("link", { name: "Quiz", exact: true }).click();
 
   await expect(page.getByText("Question 1 of 1")).toBeVisible();
   const check = page.getByRole("button", { name: "Check" });
