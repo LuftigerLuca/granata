@@ -41,24 +41,34 @@ test.describe("when logged in", () => {
     await expect(page.getByRole("tablist")).toHaveCount(0);
   });
 
-  test("the lineups are markers that open a preview and lead to the lineup", async ({
+  test("the landing points show the throw positions and lead to the lineup", async ({
     page,
   }) => {
     await createLineup(page, { title: "Window smoke", grenadeType: "smoke" });
+    // It lands at the same spot, a few units beside the first one.
+    await createLineup(page, {
+      title: "Window from T spawn",
+      throw: { x: 1100, y: -200 },
+      target: { x: -1180, y: -620 },
+    });
     await createLineup(page, {
       title: "Short flash",
       grenadeType: "flash",
       throw: { x: 200, y: 200 },
+      target: { x: -500, y: -1500 },
     });
     await createLineup(page, { title: "Vent smoke", map: "nuke" });
 
     await page.goto("/maps/mirage");
     const svg = page.getByRole("application", { name: "Mirage radar" });
     await expect(svg.locator("[data-marker]")).toHaveCount(2);
-    const smoke = page.getByRole("button", { name: "Window smoke (Smoke)" });
+    const smoke = page.getByRole("button", {
+      name: "Window from T spawn, Window smoke (Smoke)",
+    });
     const flash = page.getByRole("button", { name: "Short flash (Flash)" });
-    await expect(smoke.locator("circle")).toHaveCount(1);
-    await expect(flash.locator("polygon")).toHaveCount(1);
+    await expect(smoke.locator("[data-grenade=smoke]")).toHaveCount(1);
+    await expect(smoke.locator("[data-count]")).toHaveText("2");
+    await expect(flash.locator("[data-grenade=flash]")).toHaveCount(1);
 
     await flash.click();
 
@@ -66,9 +76,18 @@ test.describe("when logged in", () => {
     await expect(preview).toContainText("Short flash");
     await expect(flash).toHaveAttribute("aria-pressed", "true");
     await expect(svg.locator("line")).toHaveCount(1);
+    await expect(
+      page.getByRole("button", { name: "Throw position of Short flash" }),
+    ).toBeVisible();
 
     await smoke.click();
     await expect(preview).not.toContainText("Short flash");
+    await expect(svg.locator("line")).toHaveCount(2);
+    await page
+      .getByRole("button", { name: "Throw position of Window smoke" })
+      .click();
+    await expect(svg.locator("line")).toHaveCount(1);
+    await expect(preview).not.toContainText("Window from T spawn");
     await preview.getByRole("link", { name: "Open Window smoke" }).click();
 
     await expect(page).toHaveURL(/\/lineups\/[0-9a-f-]+$/);
@@ -136,7 +155,7 @@ test.describe("when logged in", () => {
     await createLineup(page, {
       title: "Vent smoke",
       map: "nuke",
-      throwLayer: "lower",
+      targetLayer: "lower",
     });
     await page.goto("/maps/nuke");
     const marker = page.getByRole("button", { name: "Vent smoke (Smoke)" });
@@ -153,7 +172,10 @@ test.describe("when logged in", () => {
       "href",
       "/radar/nuke_lower.png",
     );
-    await expect(marker).toBeVisible();
+    await marker.click();
+    await expect(page.getByRole("region", { name: "Preview" })).toContainText(
+      "thrown from Upper",
+    );
   });
 });
 

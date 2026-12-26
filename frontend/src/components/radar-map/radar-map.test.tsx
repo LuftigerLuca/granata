@@ -159,7 +159,10 @@ describe("markers and lines", () => {
     const smoke = screen.getByRole("button", { name: "Marker a" });
     expect(smoke.querySelector("circle")).toHaveAttribute("cx", "100");
     const he = screen.getByRole("button", { name: "Marker b" });
-    expect(he.querySelector("polygon")).toHaveAttribute("data-grenade", "he");
+    expect(he.querySelector("[data-grenade]")).toHaveAttribute(
+      "data-grenade",
+      "he",
+    );
   });
 
   it("places markers at the pixel of their game position", () => {
@@ -260,6 +263,30 @@ describe("markers and lines", () => {
     expect(names()).toEqual(["Marker b"]);
     await userEvent.click(screen.getByRole("tab", { name: "Lower" }));
     expect(names()).toEqual(["On lower", "Marker b"]);
+  });
+
+  it("shows a marker faintly on the other layers when it asks for it", async () => {
+    renderMap({
+      layers: nuke,
+      markers: [marker("a", 1, -1, { layer: "lower", everyLayer: true })],
+    });
+    const a = screen.getByRole("button", { name: "Marker a" });
+    expect(a).toHaveClass("opacity-50");
+
+    await userEvent.click(screen.getByRole("tab", { name: "Lower" }));
+    expect(a).not.toHaveClass("opacity-50");
+  });
+
+  it("counts what a marker stands for, from two on", () => {
+    const { svg } = renderMap({
+      markers: [
+        marker("a", 1, -1, { count: 1 }),
+        marker("b", 2, -2, { count: 2 }),
+      ],
+    });
+
+    expect(svg.querySelectorAll("[data-count]")).toHaveLength(1);
+    expect(svg.querySelector('[data-marker="b"] text')).toHaveTextContent("2");
   });
 
   it("reports a clicked marker, with the mouse and the keyboard, but not as a click on the map", () => {

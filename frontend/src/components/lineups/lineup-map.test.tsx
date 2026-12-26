@@ -60,13 +60,14 @@ const short = lineup("2", {
   side: "ct",
   technique: "standing",
   throw: { x: 300, y: -100 },
+  target: { x: 800, y: -200 },
 });
 
 const preview = () => screen.getByRole("region", { name: "Preview" });
 const marker = (name: string) => screen.getByRole("button", { name });
 
 describe("LineupMap", () => {
-  it("marks every lineup with the symbol of its grenade", () => {
+  it("marks where the grenades land with their picture, and no throw position", () => {
     render(<LineupMap map={map} lineups={[window, short]} />);
 
     expect(
@@ -75,10 +76,13 @@ describe("LineupMap", () => {
     expect(
       marker("Short (Flash)").querySelector("[data-grenade]"),
     ).toHaveAttribute("data-grenade", "flash");
-    expect(preview()).toHaveTextContent("Select a marker");
+    expect(
+      screen.queryByRole("button", { name: /^Throw position/ }),
+    ).toBeNull();
+    expect(preview()).toHaveTextContent("Select where a grenade lands");
   });
 
-  it("previews the clicked lineup with its target and a link", async () => {
+  it("shows where the clicked lineup is thrown from, with a preview and a link", async () => {
     const { container } = render(
       <LineupMap map={map} lineups={[window, short]} />,
     );
@@ -86,7 +90,7 @@ describe("LineupMap", () => {
     await userEvent.click(marker("Window (Smoke)"));
 
     expect(marker("Window (Smoke)")).toHaveAttribute("aria-pressed", "true");
-    expect(marker("Target of Window")).toBeInTheDocument();
+    expect(marker("Throw position of Window")).toBeInTheDocument();
     expect(container.querySelectorAll("[data-line]")).toHaveLength(1);
     const card = within(preview());
     expect(card.getByText("Smoke · T · Jump throw")).toBeInTheDocument();
@@ -108,33 +112,67 @@ describe("LineupMap", () => {
     expect(card.queryByRole("list")).not.toBeInTheDocument();
   });
 
-  it("keeps the preview on a click on the target and closes it on the map", async () => {
+  it("closes the preview on a click on the map", async () => {
     render(<LineupMap map={map} lineups={[window]} />);
     await userEvent.click(marker("Window (Smoke)"));
-
-    await userEvent.click(marker("Target of Window"));
     expect(preview()).toHaveTextContent("Open lineup");
 
     fireEvent.click(screen.getByRole("application"));
-    expect(preview()).toHaveTextContent("Select a marker");
+
+    expect(preview()).toHaveTextContent("Select where a grenade lands");
     expect(marker("Window (Smoke)")).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.queryByRole("button", { name: /^Throw position/ }),
+    ).toBeNull();
   });
 
-  it("previews all lineups from the same spot together", async () => {
-    const twin = lineup("3", { title: "Connector" });
-    const otherLevel = lineup("4", { title: "Below", throwLayer: "lower" });
-    const otherRow = lineup("5", { title: "Beside", throw: { x: 100, y: -9 } });
-    render(
-      <LineupMap map={map} lineups={[window, twin, otherLevel, otherRow]} />,
+  it("offers all throw positions of a spot and picks one of them", async () => {
+    const twin = lineup("3", {
+      title: "Connector",
+      throw: { x: 200, y: -300 },
+      target: { x: 510, y: -500 },
+    });
+    const { container } = render(
+      <LineupMap map={map} lineups={[window, twin, short]} />,
     );
-
-    await userEvent.click(marker("Connector (Smoke)"));
-
-    expect(
+    const landing = marker("Window, Connector (Smoke)");
+    const links = () =>
       within(preview())
         .getAllByRole("link")
-        .map((link) => link.getAttribute("href")),
-    ).toEqual(["/lineups/1", "/lineups/3"]);
+        .map((link) => link.getAttribute("href"));
+
+    await userEvent.click(landing);
+    expect(links()).toEqual(["/lineups/1", "/lineups/3"]);
+    expect(container.querySelectorAll("[data-line]")).toHaveLength(2);
+
+    await userEvent.click(marker("Throw position of Connector"));
+    expect(links()).toEqual(["/lineups/3"]);
+    expect(container.querySelectorAll("[data-line]")).toHaveLength(1);
+    expect(marker("Throw position of Connector")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    // The others stay on the map to compare them.
+    expect(marker("Throw position of Window")).toBeInTheDocument();
+
+    await userEvent.click(landing);
+    expect(links()).toEqual(["/lineups/1", "/lineups/3"]);
+  });
+
+  it("names the level when it is thrown from another one", async () => {
+    const lower = { ...layer, id: "2", slug: "lower", name: "Lower" };
+    const vent = lineup("6", { title: "Vent", throwLayer: "lower" });
+    render(
+      <LineupMap map={{ ...map, layers: [layer, lower] }} lineups={[vent]} />,
+    );
+
+    await userEvent.click(marker("Vent (Smoke)"));
+
+    expect(marker("Throw position of Vent on Lower")).toHaveClass("opacity-50");
+    expect(preview()).toHaveTextContent("Jump throw · thrown from Lower");
+    // The landing point stays visible on the level of the throw.
+    await userEvent.click(screen.getByRole("tab", { name: "Lower" }));
+    expect(marker("Vent (Smoke)")).toHaveClass("opacity-50");
   });
 
   it("lists the lineups and leads to a new one", () => {

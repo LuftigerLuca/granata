@@ -25,6 +25,7 @@ import {
   zoomAt,
   type View,
 } from "@/lib/radar/view";
+import { cn } from "@/lib/utils";
 
 export type MapLayer = components["schemas"]["MapLayer"];
 type RadarLayer = MapLayer & { radar: NonNullable<MapLayer["radar"]> };
@@ -47,9 +48,13 @@ export interface MapMarker {
    */
   position: { x: number; y: number; z?: number };
   layer?: string;
+  /** Shows the marker faintly on the other layers, too, instead of not at all. */
+  everyLayer?: boolean;
   kind?: MarkerKind;
   /** Draws the marker as the symbol of this grenade type instead of its kind. */
   grenade?: components["schemas"]["GrenadeType"];
+  /** How many things the marker stands for; shown from 2 on. */
+  count?: number;
   /** Highlights the marker, for maps where several can be selected. */
   selected?: boolean;
 }
@@ -169,7 +174,7 @@ export function RadarMap({
 
   const layer = radarLayers.find((l) => l.slug === slug) ?? radarLayers[0];
   const transform = createTransform(layer.radar);
-  const shown = markers.filter(({ position, layer: markerLayer }) => {
+  const isOnLayer = ({ position, layer: markerLayer }: MapMarker) => {
     if (markerLayer !== undefined) {
       return markerLayer === layer.slug;
     }
@@ -177,7 +182,8 @@ export function RadarMap({
       position.z === undefined ||
       radarLayers[selectLayer(radarLayers, position.z)].slug === layer.slug
     );
-  });
+  };
+  const shown = markers.filter((m) => m.everyLayer || isOnLayer(m));
   const markerRadius = view.size / 64;
 
   /** The marker under the pointer if markers can be moved. */
@@ -360,7 +366,9 @@ export function RadarMap({
           {shown.map((marker) => {
             const pixel = toPixel(transform, marker.position);
             const selected = marker.selected ?? marker.id === selectedMarkerId;
-            const radius = markerRadius * (selected ? 1.4 : 1);
+            // The pictures of the grenades need more room than a dot.
+            const radius =
+              markerRadius * (selected ? 1.4 : 1) * (marker.grenade ? 1.4 : 1);
             return (
               <g
                 key={marker.id}
@@ -369,11 +377,11 @@ export function RadarMap({
                 tabIndex={0}
                 aria-label={marker.label}
                 aria-pressed={selected}
-                className={
-                  onMarkerMove
-                    ? "cursor-grab outline-none"
-                    : "cursor-pointer outline-none"
-                }
+                className={cn(
+                  "group outline-none",
+                  onMarkerMove ? "cursor-grab" : "cursor-pointer",
+                  !isOnLayer(marker) && "opacity-50",
+                )}
                 onClick={(event) => {
                   event.stopPropagation();
                   onMarkerClick?.(marker);
@@ -403,6 +411,37 @@ export function RadarMap({
                     vectorEffect="non-scaling-stroke"
                   />
                 )}
+                {marker.count !== undefined && marker.count > 1 && (
+                  <g data-count={marker.count}>
+                    <circle
+                      cx={pixel.x + radius}
+                      cy={pixel.y - radius}
+                      r={markerRadius * 1.05}
+                      className="fill-primary stroke-background"
+                      strokeWidth={1}
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    <text
+                      x={pixel.x + radius}
+                      y={pixel.y - radius}
+                      fontSize={markerRadius * 1.5}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      className="fill-primary-foreground font-medium"
+                    >
+                      {marker.count}
+                    </text>
+                  </g>
+                )}
+                {/* Catches clicks in the gaps of a picture and shows the keyboard focus. */}
+                <circle
+                  cx={pixel.x}
+                  cy={pixel.y}
+                  r={radius * 1.2}
+                  className="fill-transparent group-focus-visible:stroke-ring"
+                  strokeWidth={3}
+                  vectorEffect="non-scaling-stroke"
+                />
               </g>
             );
           })}
