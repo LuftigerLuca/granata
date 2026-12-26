@@ -384,7 +384,7 @@ paths:
     get:
       operationId: listSets
       summary: Your sets
-      description: The sets of the logged-in user, the newest first.
+      description: The sets of the logged-in user and of their teams, the newest first.
       tags: [sets]
       security:
         - sessionCookie: []
@@ -442,7 +442,7 @@ paths:
     get:
       operationId: getSet
       summary: One of your sets with its lineups
-      description: Another user's set is answered like one that does not exist.
+      description: Your own or one of your teams. Any other set is answered like one that does not exist.
       tags: [sets]
       security:
         - sessionCookie: []
@@ -477,7 +477,7 @@ paths:
     put:
       operationId: updateSet
       summary: Change the name and the description of a set
-      description: Only the owner can do this. The lineups of the set stay as they are.
+      description: The owner and the members of its team who can edit can do this. The lineups of the set stay as they are.
       tags: [sets]
       security:
         - sessionCookie: []
@@ -505,6 +505,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You can see the set, but not change it like this (`forbidden`).
           content:
             application/json:
               schema:
@@ -540,6 +546,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "403":
+          description: You can see the set, but not change it like this (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: There is no set with this id among yours (`not_found`).
           content:
@@ -550,7 +562,7 @@ paths:
     put:
       operationId: sortSet
       summary: Sort the lineups of a set
-      description: Only the owner can do this. The order has to name every lineup of the set once.
+      description: The owner and the members of its team who can edit can do this. The order has to name every lineup of the set once.
       tags: [sets]
       security:
         - sessionCookie: []
@@ -574,6 +586,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You can see the set, but not change it like this (`forbidden`).
           content:
             application/json:
               schema:
@@ -611,6 +629,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "403":
+          description: You can see the set, but not change it like this (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: There is no set or no lineup with this id among yours (`not_found`).
           content:
@@ -626,7 +650,7 @@ paths:
     delete:
       operationId: removeSetLineup
       summary: Take a lineup out of a set
-      description: Only the owner can do this. The lineup itself stays.
+      description: The owner and the members of its team who can edit can do this. The lineup itself stays.
       tags: [sets]
       security:
         - sessionCookie: []
@@ -645,6 +669,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You can see the set, but not change it like this (`forbidden`).
           content:
             application/json:
               schema:
@@ -701,7 +731,7 @@ paths:
     get:
       operationId: getLineup
       summary: One of your lineups
-      description: Another user's lineup is answered like one that does not exist.
+      description: Your own or one in a set of your teams. Any other lineup is answered like one that does not exist.
       tags: [lineups]
       security:
         - sessionCookie: []
@@ -872,7 +902,7 @@ paths:
     get:
       operationId: getLineupMedia
       summary: The image file of a screenshot
-      description: Only the owner of the lineup can read it.
+      description: For everybody who can read the lineup.
       tags: [lineups]
       security:
         - sessionCookie: []
@@ -945,7 +975,7 @@ paths:
     patch:
       operationId: updateLineupProgress
       summary: Change how far you are with a lineup
-      description: Only for your own lineups. A value that is left out stays as it is.
+      description: For every lineup that you can read; the progress is your own. A value that is left out stays as it is.
       tags: [learning]
       security:
         - sessionCookie: []
@@ -1059,7 +1089,8 @@ paths:
       operationId: listDueLineups
       summary: The lineups to review today
       description: |
-        Your lineups whose day has come, the longest overdue first, and then those
+        Your lineups and those of your teams whose day has come, the longest overdue
+        first, and then those
         with the status `learning` that were never reviewed. Lineups on maps that are
         not active are left out.
       tags: [learning]
@@ -1190,6 +1221,87 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: There is no lineup with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /sets/{id}/team:
+    put:
+      operationId: setSetTeam
+      summary: Share a set with a team
+      description: Only the owner can do this. The members see the set and its lineups, and those who can edit change it. When the set was in another team, the lineups of other members leave it.
+      tags: [sets]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SetId"
+        - $ref: "#/components/parameters/SessionCookie"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LineupSetTeamInput"
+      responses:
+        "204":
+          description: Done.
+        "400":
+          description: An id or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You do not own the set, or you can only view the content of the team (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: You have no set or no team with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: unsetSetTeam
+      summary: Take a set back from its team
+      description: Only the owner can do this. The lineups of other members leave the set.
+      tags: [sets]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SetId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "204":
+          description: Done.
+        "400":
+          description: An id or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You do not own the set (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: You have no set with this id (`not_found`).
           content:
             application/json:
               schema:
@@ -2398,8 +2510,11 @@ components:
         copiedFrom:
           type: string
           description: The username of the user whose shared lineup this is a copy of. Absent when it is not a copy.
+        owner:
+          type: string
+          description: The username of the owner. Absent for your own lineups and in shared content.
         progress:
-          description: How far you are with your own lineup. Absent in shared content.
+          description: How far you are with the lineup. Absent in shared content.
           allOf:
             - $ref: "#/components/schemas/LineupProgress"
         createdAt:
@@ -2423,7 +2538,7 @@ components:
     LineupSet:
       description: A named collection of lineups.
       type: object
-      required: [id, name, description, lineupCount, createdAt, updatedAt]
+      required: [id, name, description, lineupCount, editable, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -2434,6 +2549,16 @@ components:
           type: string
         lineupCount:
           type: integer
+        owner:
+          type: string
+          description: The username of the owner. Absent for your own sets and in shared content.
+        team:
+          description: The team that the set is shared with. Absent for a private set.
+          allOf:
+            - $ref: "#/components/schemas/LineupSetTeam"
+        editable:
+          type: boolean
+          description: Whether you can change the set and its lineups.
         copiedFrom:
           type: string
           description: The username of the user whose shared set this is a copy of. Absent when it is not a copy.
@@ -2443,6 +2568,22 @@ components:
         updatedAt:
           type: string
           format: date-time
+    LineupSetTeam:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    LineupSetTeamInput:
+      type: object
+      required: [teamId]
+      properties:
+        teamId:
+          type: string
+          format: uuid
     LineupSetDetails:
       type: object
       required: [set, lineups]

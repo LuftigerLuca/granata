@@ -23,22 +23,26 @@ RETURNING id;
 -- name: DeleteLineup :exec
 DELETE FROM lineups WHERE id = $1 AND owner_id = $2;
 
+-- Members of a team can read the lineups in its sets, like in every query with team_lineups.
 -- name: GetLineup :one
-SELECT sqlc.embed(l), m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug
+SELECT sqlc.embed(l), m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug, u.username AS owner_name
 FROM lineups l
 JOIN maps m ON m.id = l.map_id
 JOIN map_layers tl ON tl.id = l.throw_layer_id
 JOIN map_layers gl ON gl.id = l.target_layer_id
-WHERE l.id = $1 AND l.owner_id = $2;
+JOIN users u ON u.id = l.owner_id
+WHERE l.id = @id
+  AND (l.owner_id = @viewer_id OR EXISTS (SELECT 1 FROM team_lineups v WHERE v.user_id = @viewer_id AND v.lineup_id = l.id));
 
 -- An empty filter matches everything. A lineup needs all of the tags, so the list
 -- of tags must not have duplicates.
 -- name: ListLineups :many
-SELECT sqlc.embed(l), m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug
+SELECT sqlc.embed(l), m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug, u.username AS owner_name
 FROM lineups l
 JOIN maps m ON m.id = l.map_id
 JOIN map_layers tl ON tl.id = l.throw_layer_id
 JOIN map_layers gl ON gl.id = l.target_layer_id
+JOIN users u ON u.id = l.owner_id
 WHERE l.owner_id = @owner_id
   AND (@map::text = '' OR m.slug = @map::text)
   AND (cardinality(@grenade_types::text[]) = 0 OR l.grenade_type::text = ANY(@grenade_types::text[]))
@@ -99,7 +103,8 @@ RETURNING id;
 SELECT m.storage_path
 FROM lineup_media m
 JOIN lineups l ON l.id = m.lineup_id
-WHERE m.id = @media_id AND l.id = @lineup_id AND l.owner_id = @owner_id;
+WHERE m.id = @media_id AND l.id = @lineup_id
+  AND (l.owner_id = @viewer_id OR EXISTS (SELECT 1 FROM team_lineups v WHERE v.user_id = @viewer_id AND v.lineup_id = l.id));
 
 -- name: ListMediaPaths :many
 SELECT storage_path FROM lineup_media WHERE lineup_id = $1;

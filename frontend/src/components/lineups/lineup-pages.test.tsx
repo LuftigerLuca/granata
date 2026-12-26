@@ -5,10 +5,16 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/lineups/queries", () => ({
   getLineup: async (id: string) => ({
     id,
+    owner: id === "8" ? "alice" : undefined,
     map: "nuke",
     title: "Vent smoke",
     media: [{ id: "m1" }],
   }),
+}));
+vi.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new Error("not found");
+  },
 }));
 vi.mock("@/lib/maps", () => ({
   getMap: async (slug: string) => ({ slug, name: `Map ${slug}`, layers: [] }),
@@ -103,6 +109,23 @@ describe("LineupContent", () => {
     expect(
       screen.getByText("share lineups 7 with token of lineups 7"),
     ).toBeInTheDocument();
+  });
+});
+
+describe("the lineup of another member of a team", () => {
+  const params = Promise.resolve({ id: "8" });
+
+  it("can be read and learned, but not changed or shared", async () => {
+    render(await LineupContent({ params }));
+
+    expect(screen.getByText(/^details of Vent smoke/)).toBeInTheDocument();
+    expect(screen.getByText("progress of Vent smoke")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
+    expect(screen.queryByText(/^share/)).toBeNull();
+  });
+
+  it("has no form", async () => {
+    await expect(EditLineupContent({ params })).rejects.toThrow("not found");
   });
 });
 

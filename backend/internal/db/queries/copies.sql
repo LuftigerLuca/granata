@@ -35,12 +35,13 @@ FROM lineup_sets s JOIN users u ON u.id = s.owner_id
 WHERE s.id = @source_id
 RETURNING id;
 
--- The lineups of a set in order, each with the copy that the user already has. The lock
+-- The lineups of the owner of a set in order, each with the copy that the user already has. The lock
 -- keeps them from being deleted until the end of the transaction.
 -- name: LockSetLineupsToCopy :many
 SELECT l.id, c.id AS copy_id
 FROM lineup_set_items i
-JOIN lineups l ON l.id = i.lineup_id
+JOIN lineup_sets s ON s.id = i.set_id
+JOIN lineups l ON l.id = i.lineup_id AND l.owner_id = s.owner_id
 LEFT JOIN lineups c ON c.owner_id = @owner_id AND c.copied_from_id = l.id
 WHERE i.set_id = @set_id
 ORDER BY i.position

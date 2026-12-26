@@ -228,7 +228,7 @@ export interface paths {
         };
         /**
          * Your sets
-         * @description The sets of the logged-in user, the newest first.
+         * @description The sets of the logged-in user and of their teams, the newest first.
          */
         get: operations["listSets"];
         put?: never;
@@ -249,12 +249,12 @@ export interface paths {
         };
         /**
          * One of your sets with its lineups
-         * @description Another user's set is answered like one that does not exist.
+         * @description Your own or one of your teams. Any other set is answered like one that does not exist.
          */
         get: operations["getSet"];
         /**
          * Change the name and the description of a set
-         * @description Only the owner can do this. The lineups of the set stay as they are.
+         * @description The owner and the members of its team who can edit can do this. The lineups of the set stay as they are.
          */
         put: operations["updateSet"];
         post?: never;
@@ -278,7 +278,7 @@ export interface paths {
         get?: never;
         /**
          * Sort the lineups of a set
-         * @description Only the owner can do this. The order has to name every lineup of the set once.
+         * @description The owner and the members of its team who can edit can do this. The order has to name every lineup of the set once.
          */
         put: operations["sortSet"];
         post?: never;
@@ -304,7 +304,7 @@ export interface paths {
         post?: never;
         /**
          * Take a lineup out of a set
-         * @description Only the owner can do this. The lineup itself stays.
+         * @description The owner and the members of its team who can edit can do this. The lineup itself stays.
          */
         delete: operations["removeSetLineup"];
         options?: never;
@@ -341,7 +341,7 @@ export interface paths {
         };
         /**
          * One of your lineups
-         * @description Another user's lineup is answered like one that does not exist.
+         * @description Your own or one in a set of your teams. Any other lineup is answered like one that does not exist.
          */
         get: operations["getLineup"];
         /**
@@ -391,7 +391,7 @@ export interface paths {
         };
         /**
          * The image file of a screenshot
-         * @description Only the owner of the lineup can read it.
+         * @description For everybody who can read the lineup.
          */
         get: operations["getLineupMedia"];
         put?: never;
@@ -418,7 +418,7 @@ export interface paths {
         head?: never;
         /**
          * Change how far you are with a lineup
-         * @description Only for your own lineups. A value that is left out stays as it is.
+         * @description For every lineup that you can read; the progress is your own. A value that is left out stays as it is.
          */
         patch: operations["updateLineupProgress"];
         trace?: never;
@@ -474,7 +474,8 @@ export interface paths {
         };
         /**
          * The lineups to review today
-         * @description Your lineups whose day has come, the longest overdue first, and then those
+         * @description Your lineups and those of your teams whose day has come, the longest overdue
+         *     first, and then those
          *     with the status `learning` that were never reviewed. Lineups on maps that are
          *     not active are left out.
          */
@@ -510,6 +511,30 @@ export interface paths {
          * @description The token stops working right away and for good; sharing again creates a new one.
          */
         delete: operations["unshareLineup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sets/{id}/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Share a set with a team
+         * @description Only the owner can do this. The members see the set and its lineups, and those who can edit change it. When the set was in another team, the lineups of other members leave it.
+         */
+        put: operations["setSetTeam"];
+        post?: never;
+        /**
+         * Take a set back from its team
+         * @description Only the owner can do this. The lineups of other members leave the set.
+         */
+        delete: operations["unsetSetTeam"];
         options?: never;
         head?: never;
         patch?: never;
@@ -991,7 +1016,9 @@ export interface components {
             media: components["schemas"]["LineupMedia"][];
             /** @description The username of the user whose shared lineup this is a copy of. Absent when it is not a copy. */
             copiedFrom?: string;
-            /** @description How far you are with your own lineup. Absent in shared content. */
+            /** @description The username of the owner. Absent for your own lineups and in shared content. */
+            owner?: string;
+            /** @description How far you are with the lineup. Absent in shared content. */
             progress?: components["schemas"]["LineupProgress"];
             /** Format: date-time */
             createdAt: string;
@@ -1015,12 +1042,27 @@ export interface components {
             name: string;
             description: string;
             lineupCount: number;
+            /** @description The username of the owner. Absent for your own sets and in shared content. */
+            owner?: string;
+            /** @description The team that the set is shared with. Absent for a private set. */
+            team?: components["schemas"]["LineupSetTeam"];
+            /** @description Whether you can change the set and its lineups. */
+            editable: boolean;
             /** @description The username of the user whose shared set this is a copy of. Absent when it is not a copy. */
             copiedFrom?: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        LineupSetTeam: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        LineupSetTeamInput: {
+            /** Format: uuid */
+            teamId: string;
         };
         LineupSetDetails: {
             set: components["schemas"]["LineupSet"];
@@ -1968,6 +2010,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description You can see the set, but not change it like this (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description There is no set with this id among yours (`not_found`). */
             404: {
                 headers: {
@@ -2015,6 +2066,15 @@ export interface operations {
             };
             /** @description There is no valid session (`unauthenticated`). */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see the set, but not change it like this (`forbidden`). */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2080,6 +2140,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description You can see the set, but not change it like this (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description There is no set with this id among yours (`not_found`). */
             404: {
                 headers: {
@@ -2129,6 +2198,15 @@ export interface operations {
             };
             /** @description There is no valid session (`unauthenticated`). */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see the set, but not change it like this (`forbidden`). */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2194,6 +2272,15 @@ export interface operations {
             };
             /** @description There is no valid session (`unauthenticated`). */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You can see the set, but not change it like this (`forbidden`). */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2991,6 +3078,136 @@ export interface operations {
                 };
             };
             /** @description There is no lineup with this id among yours (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setSetTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the set. */
+                id: components["parameters"]["SetId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineupSetTeamInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An id or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You do not own the set, or you can only view the content of the team (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You have no set or no team with this id (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    unsetSetTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the set. */
+                id: components["parameters"]["SetId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An id or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You do not own the set (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You have no set with this id (`not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;

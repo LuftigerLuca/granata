@@ -88,6 +88,15 @@ describe("ShareLink", () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
+  it("says what the team and the link show of a shared set", () => {
+    const { unmount } = render(<ShareLink kind="sets" id="7" inTeam />);
+    expect(screen.getByText(/Only your team can see it/)).toBeInTheDocument();
+    unmount();
+
+    render(<ShareLink kind="sets" id="7" token="abc" inTeam />);
+    expect(screen.getByText(/only shows your own lineups/)).toBeInTheDocument();
+  });
+
   it("can be rendered on the server, which does not know the address", () => {
     expect(
       renderToString(<ShareLink kind="sets" id="7" token="abc" />),

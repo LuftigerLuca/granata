@@ -137,6 +137,23 @@ describe("LineupDetails", () => {
     expect(screen.getByText("There are no screenshots.")).toBeVisible();
   });
 
+  it("names the owner when it is somebody else", () => {
+    render(
+      <LineupDetails
+        lineup={{
+          ...lineup,
+          throwLayer: "default",
+          owner: "bobby",
+          media: [],
+        }}
+        map={mirage}
+      />,
+    );
+
+    expect(fact("Owner")).toHaveTextContent("bobby");
+    expect(screen.getByText("There are no screenshots.")).toBeVisible();
+  });
+
   it("leaves out what the lineup does not have", () => {
     render(
       <LineupDetails

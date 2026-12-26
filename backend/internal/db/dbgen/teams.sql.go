@@ -210,6 +210,35 @@ func (q *Queries) RenameTeam(ctx context.Context, arg RenameTeamParams) error {
 	return err
 }
 
+const separateMember = `-- name: SeparateMember :exec
+DELETE FROM lineup_set_items i USING lineup_sets s, lineups l
+WHERE s.team_id = $1::uuid AND i.set_id = s.id AND l.id = i.lineup_id
+  AND l.owner_id <> s.owner_id AND $2::uuid IN (l.owner_id, s.owner_id)
+`
+
+type SeparateMemberParams struct {
+	TeamID uuid.UUID
+	UserID uuid.UUID
+}
+
+// Before a member leaves: the lineups of the member leave the sets of the others, and
+// theirs leave the sets of the member.
+func (q *Queries) SeparateMember(ctx context.Context, arg SeparateMemberParams) error {
+	_, err := q.db.Exec(ctx, separateMember, arg.TeamID, arg.UserID)
+	return err
+}
+
+const separateMembers = `-- name: SeparateMembers :exec
+DELETE FROM lineup_set_items i USING lineup_sets s, lineups l
+WHERE s.team_id = $1::uuid AND i.set_id = s.id AND l.id = i.lineup_id AND l.owner_id <> s.owner_id
+`
+
+// The same for all members, before a team is deleted.
+func (q *Queries) SeparateMembers(ctx context.Context, teamID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, separateMembers, teamID)
+	return err
+}
+
 const setTeamRole = `-- name: SetTeamRole :execrows
 UPDATE team_members SET role = $1 WHERE team_id = $2 AND user_id = $3
 `

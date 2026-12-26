@@ -26,10 +26,18 @@ interface SetLineupsProps {
   /** All lineups of the visitor, to add from. */
   library: Lineup[];
   maps: { slug: string; name: string }[];
+  /** Whether the visitor can change the set. */
+  editable: boolean;
 }
 
-/** The lineups of a set, which can be sorted, taken out and added. Changes take effect right away. */
-export function SetLineups({ setId, lineups, library, maps }: SetLineupsProps) {
+/** The lineups of a set, which those who can edit it sort, take out and add. Changes take effect right away. */
+export function SetLineups({
+  setId,
+  lineups,
+  library,
+  maps,
+  editable,
+}: SetLineupsProps) {
   const router = useRouter();
   const id = useId();
   const [error, setError] = useState<string | null>(null);
@@ -118,90 +126,100 @@ export function SetLineups({ setId, lineups, library, maps }: SetLineupsProps) {
                 </Link>
                 <p className="text-sm text-muted-foreground">
                   {maps.find((map) => map.slug === lineup.map)?.name}
+                  {lineup.owner && ` · by ${lineup.owner}`}
                 </p>
                 <LineupProgress lineup={lineup} />
               </div>
-              {/* Not disabled while busy, because that would take the focus away. */}
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`Move ${lineup.title} up`}
-                disabled={index === 0}
-                onClick={() => move(index, index - 1)}
-              >
-                <ArrowUp />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`Move ${lineup.title} down`}
-                disabled={index === lineups.length - 1}
-                onClick={() => move(index, index + 1)}
-              >
-                <ArrowDown />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`Remove ${lineup.title} from the set`}
-                onClick={() => remove(lineup.id)}
-              >
-                <X />
-              </Button>
+              {editable && (
+                <>
+                  {" "}
+                  {/* Not disabled while busy, because that would take the focus away. */}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Move ${lineup.title} up`}
+                    disabled={index === 0}
+                    onClick={() => move(index, index - 1)}
+                  >
+                    <ArrowUp />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Move ${lineup.title} down`}
+                    disabled={index === lineups.length - 1}
+                    onClick={() => move(index, index + 1)}
+                  >
+                    <ArrowDown />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Remove ${lineup.title} from the set`}
+                    onClick={() => remove(lineup.id)}
+                  >
+                    <X />
+                  </Button>
+                </>
+              )}
             </li>
           ))}
         </ol>
       )}
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void add(next);
-        }}
-      >
-        <Field>
-          <FieldLabel htmlFor={id}>Add a lineup</FieldLabel>
-          <div className="flex gap-2">
-            <NativeSelect
-              id={id}
-              className="min-w-0 grow"
-              value={next}
-              disabled={full || available.length === 0}
-              onChange={(event) => setChosen(event.target.value)}
-            >
-              <NativeSelectOption value="">Choose a lineup</NativeSelectOption>
-              {maps.map((map) => {
-                const onMap = available.filter((l) => l.map === map.slug);
-                return (
-                  onMap.length > 0 && (
-                    <NativeSelectOptGroup key={map.slug} label={map.name}>
-                      {onMap.map((lineup) => (
-                        <NativeSelectOption key={lineup.id} value={lineup.id}>
-                          {lineup.title}
-                        </NativeSelectOption>
-                      ))}
-                    </NativeSelectOptGroup>
-                  )
-                );
-              })}
-            </NativeSelect>
-            <Button type="submit" disabled={full || next === ""}>
-              Add
-            </Button>
-          </div>
-          {full && (
-            <FieldDescription>
-              {`A set can have ${MAX_SET_LINEUPS} lineups.`}
-            </FieldDescription>
-          )}
-          {!full && available.length === 0 && (
-            <FieldDescription>
-              {library.length === 0
-                ? "You have no lineups yet. Create them on the page of a map."
-                : "All of your lineups are in this set."}
-            </FieldDescription>
-          )}
-        </Field>
-      </form>
+      {editable && (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void add(next);
+          }}
+        >
+          <Field>
+            <FieldLabel htmlFor={id}>Add a lineup</FieldLabel>
+            <div className="flex gap-2">
+              <NativeSelect
+                id={id}
+                className="min-w-0 grow"
+                value={next}
+                disabled={full || available.length === 0}
+                onChange={(event) => setChosen(event.target.value)}
+              >
+                <NativeSelectOption value="">
+                  Choose a lineup
+                </NativeSelectOption>
+                {maps.map((map) => {
+                  const onMap = available.filter((l) => l.map === map.slug);
+                  return (
+                    onMap.length > 0 && (
+                      <NativeSelectOptGroup key={map.slug} label={map.name}>
+                        {onMap.map((lineup) => (
+                          <NativeSelectOption key={lineup.id} value={lineup.id}>
+                            {lineup.title}
+                          </NativeSelectOption>
+                        ))}
+                      </NativeSelectOptGroup>
+                    )
+                  );
+                })}
+              </NativeSelect>
+              <Button type="submit" disabled={full || next === ""}>
+                Add
+              </Button>
+            </div>
+            {full && (
+              <FieldDescription>
+                {`A set can have ${MAX_SET_LINEUPS} lineups.`}
+              </FieldDescription>
+            )}
+            {!full && available.length === 0 && (
+              <FieldDescription>
+                {library.length === 0
+                  ? "You have no lineups yet. Create them on the page of a map."
+                  : "All of your lineups are in this set."}
+              </FieldDescription>
+            )}
+          </Field>
+        </form>
+      )}
     </section>
   );
 }

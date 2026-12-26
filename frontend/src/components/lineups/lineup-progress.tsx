@@ -16,7 +16,7 @@ import type { Lineup } from "@/lib/lineups/schema";
 
 type Progress = NonNullable<Lineup["progress"]>;
 
-/** How far the visitor is with a lineup, and the ways to change it. Nothing for a lineup of somebody else. */
+/** How far the visitor is with a lineup, and the ways to change it. Nothing for a lineup shared by link. */
 export function LineupProgress({ lineup }: { lineup: Lineup }) {
   return (
     lineup.progress && (

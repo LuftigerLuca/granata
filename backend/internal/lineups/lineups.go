@@ -87,10 +87,12 @@ type Input struct {
 type Lineup struct {
 	ID      uuid.UUID
 	OwnerID uuid.UUID
+	// Owner is the name of the owner, empty when it is the one who reads the lineup.
+	Owner string
 	Input
 	// CopiedFrom is the name of the user whose shared lineup this is a copy of, or empty.
 	CopiedFrom string
-	// Progress is how far the owner is with it; nil when somebody else reads it.
+	// Progress is how far the reader is with it; nil in content shared by link.
 	Progress *Progress
 	// Media are the screenshots in display order.
 	Media     []Media
@@ -213,9 +215,9 @@ func (s *Service) Update(ctx context.Context, owner, id uuid.UUID, in Input) (Li
 	})
 }
 
-// Get returns a lineup of the owner.
-func (s *Service) Get(ctx context.Context, owner, id uuid.UUID) (Lineup, error) {
-	row, err := s.q.GetLineup(ctx, dbgen.GetLineupParams{ID: id, OwnerID: owner})
+// Get returns a lineup that the viewer owns or that is in a set of one of their teams.
+func (s *Service) Get(ctx context.Context, viewer, id uuid.UUID) (Lineup, error) {
+	row, err := s.q.GetLineup(ctx, dbgen.GetLineupParams{ID: id, ViewerID: viewer})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Lineup{}, ErrNotFound
 	}
@@ -230,11 +232,11 @@ func (s *Service) Get(ctx context.Context, owner, id uuid.UUID) (Lineup, error) 
 	if err != nil {
 		return Lineup{}, err
 	}
-	progress, err := progressOf(ctx, s.q, owner, []uuid.UUID{id})
+	progress, err := progressOf(ctx, s.q, viewer, []uuid.UUID{id})
 	if err != nil {
 		return Lineup{}, err
 	}
-	return toLineup(row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tagNames(tags), media[id], progress[id]), nil
+	return toLineup(viewer, row.OwnerName, row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tagNames(tags), media[id], progress[id]), nil
 }
 
 // List returns a page of the owner's lineups that match the filter, the newest first.
@@ -273,8 +275,8 @@ func (s *Service) page(ctx context.Context, owner uuid.UUID, rows []dbgen.ListLi
 	return Page{Lineups: lineups, HasMore: hasMore}, nil
 }
 
-// complete adds the tags, the media and the progress of the owner to the lineups.
-func (s *Service) complete(ctx context.Context, owner uuid.UUID, rows []dbgen.ListLineupsRow) ([]Lineup, error) {
+// complete adds the tags, the media and the progress of the viewer to the lineups.
+func (s *Service) complete(ctx context.Context, viewer uuid.UUID, rows []dbgen.ListLineupsRow) ([]Lineup, error) {
 	ids := make([]uuid.UUID, len(rows))
 	for i, row := range rows {
 		ids[i] = row.Lineup.ID
@@ -287,7 +289,7 @@ func (s *Service) complete(ctx context.Context, owner uuid.UUID, rows []dbgen.Li
 	if err != nil {
 		return nil, err
 	}
-	progress, err := progressOf(ctx, s.q, owner, ids)
+	progress, err := progressOf(ctx, s.q, viewer, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -298,7 +300,7 @@ func (s *Service) complete(ctx context.Context, owner uuid.UUID, rows []dbgen.Li
 	}
 	lineups := make([]Lineup, len(rows))
 	for i, row := range rows {
-		lineups[i] = toLineup(row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, byLineup[row.Lineup.ID], media[row.Lineup.ID], progress[row.Lineup.ID])
+		lineups[i] = toLineup(viewer, row.OwnerName, row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, byLineup[row.Lineup.ID], media[row.Lineup.ID], progress[row.Lineup.ID])
 	}
 	return lineups, nil
 }
@@ -408,7 +410,7 @@ func finish(ctx context.Context, q *dbgen.Queries, owner, id uuid.UUID, tags []s
 			return Lineup{}, fmt.Errorf("attach tag: %w", err)
 		}
 	}
-	row, err := q.GetLineup(ctx, dbgen.GetLineupParams{ID: id, OwnerID: owner})
+	row, err := q.GetLineup(ctx, dbgen.GetLineupParams{ID: id, ViewerID: owner})
 	if err != nil {
 		return Lineup{}, fmt.Errorf("read lineup: %w", err)
 	}
@@ -420,14 +422,18 @@ func finish(ctx context.Context, q *dbgen.Queries, owner, id uuid.UUID, tags []s
 	if err != nil {
 		return Lineup{}, err
 	}
-	return toLineup(row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tags, media[id], progress[id]), nil
+	return toLineup(owner, row.OwnerName, row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tags, media[id], progress[id]), nil
 }
 
-func toLineup(l dbgen.Lineup, mapSlug, throwLayer, targetLayer string, tags []string, media []Media, progress *Progress) Lineup {
+func toLineup(viewer uuid.UUID, ownerName string, l dbgen.Lineup, mapSlug, throwLayer, targetLayer string, tags []string, media []Media, progress *Progress) Lineup {
 	if tags == nil {
 		tags = []string{}
 	}
+	if l.OwnerID == viewer {
+		ownerName = ""
+	}
 	return Lineup{
+		Owner:   ownerName,
 		ID:      l.ID,
 		OwnerID: l.OwnerID,
 		Input: Input{

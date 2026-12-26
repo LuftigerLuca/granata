@@ -7,6 +7,8 @@ const api = { POST: vi.fn(), PUT: vi.fn(), DELETE: vi.fn() };
 const router = { push: vi.fn(), refresh: vi.fn() };
 const getTeams = vi.fn();
 const getTeam = vi.fn();
+const getSets = vi.fn();
+vi.mock("@/lib/sets/queries", () => ({ getSets: () => getSets() }));
 vi.mock("@/lib/api/client", () => ({ createApiClient: () => api }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/lib/teams/queries", () => ({
@@ -50,6 +52,7 @@ async function renderTeam(role: Team["role"]) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  getSets.mockResolvedValue([]);
   for (const method of Object.values(api)) {
     method.mockResolvedValue(works);
   }
@@ -205,6 +208,25 @@ describe("the page of a team for its owner", () => {
       params: { path: { id: "7" } },
     });
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/teams"));
+  });
+});
+
+describe("the sets of a team", () => {
+  it("are linked, without the other sets of the visitor", async () => {
+    getSets.mockResolvedValue([
+      { id: "1", name: "A execute", lineupCount: 2, team: { id: "7" } },
+      { id: "2", name: "Private", lineupCount: 0 },
+    ]);
+    await renderTeam("viewer");
+
+    const sets = within(screen.getByRole("region", { name: "Sets" }));
+    expect(sets.getByRole("link")).toHaveAttribute("href", "/sets/1");
+  });
+
+  it("can be none", async () => {
+    await renderTeam("viewer");
+
+    expect(screen.getByText(/There are no sets yet/)).toBeInTheDocument();
   });
 });
 

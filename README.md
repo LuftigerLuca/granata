@@ -36,9 +36,12 @@ The app is private for now: access is invitation-only.
 - Upload a CS2 demo (`.dem`) and pick grenade throws from it
 - Position, angles, trajectory and landing point are extracted, so lineups need no manual input
 
+### Teams
+- Teams with roles for reading and editing
+- Sets shared with a team, built from the lineups of its members
+
 ### Later
 - Export from a practice server
-- Teams with shared sets
 
 ## Tech stack
 

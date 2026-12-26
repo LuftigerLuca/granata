@@ -1,0 +1,31 @@
+import Link from "next/link";
+import type { LineupSet } from "@/lib/sets/schema";
+
+/** Sets as links, with their size, team and owner. */
+export function SetLinks({ sets }: { sets: LineupSet[] }) {
+  return (
+    <ul className="grid gap-2">
+      {sets.map((set) => (
+        <li key={set.id}>
+          <Link
+            href={`/sets/${set.id}`}
+            className="block rounded-lg border px-4 py-3 hover:bg-muted"
+          >
+            <span className="block font-medium break-words">{set.name}</span>
+            <span className="text-sm break-words text-muted-foreground">
+              {[
+                set.lineupCount === 1
+                  ? "1 lineup"
+                  : `${set.lineupCount} lineups`,
+                set.team?.name,
+                set.owner && `by ${set.owner}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}

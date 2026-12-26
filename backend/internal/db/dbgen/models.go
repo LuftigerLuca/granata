@@ -611,6 +611,7 @@ type LineupSet struct {
 	ShareToken      pgtype.Text
 	CopiedFromID    uuid.NullUUID
 	CopiedFromOwner pgtype.Text
+	TeamID          uuid.NullUUID
 }
 
 type LineupSetItem struct {
@@ -665,6 +666,11 @@ type Team struct {
 	ID        uuid.UUID
 	Name      string
 	CreatedAt pgtype.Timestamptz
+}
+
+type TeamLineup struct {
+	UserID   uuid.UUID
+	LineupID uuid.UUID
 }
 
 type TeamMember struct {

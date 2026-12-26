@@ -132,7 +132,8 @@ func (q *Queries) LockMediaToCopy(ctx context.Context, lineupID uuid.UUID) ([]Lo
 const lockSetLineupsToCopy = `-- name: LockSetLineupsToCopy :many
 SELECT l.id, c.id AS copy_id
 FROM lineup_set_items i
-JOIN lineups l ON l.id = i.lineup_id
+JOIN lineup_sets s ON s.id = i.set_id
+JOIN lineups l ON l.id = i.lineup_id AND l.owner_id = s.owner_id
 LEFT JOIN lineups c ON c.owner_id = $1 AND c.copied_from_id = l.id
 WHERE i.set_id = $2
 ORDER BY i.position
@@ -149,7 +150,7 @@ type LockSetLineupsToCopyRow struct {
 	CopyID uuid.NullUUID
 }
 
-// The lineups of a set in order, each with the copy that the user already has. The lock
+// The lineups of the owner of a set in order, each with the copy that the user already has. The lock
 // keeps them from being deleted until the end of the transaction.
 func (q *Queries) LockSetLineupsToCopy(ctx context.Context, arg LockSetLineupsToCopyParams) ([]LockSetLineupsToCopyRow, error) {
 	rows, err := q.db.Query(ctx, lockSetLineupsToCopy, arg.OwnerID, arg.SetID)

@@ -39,3 +39,15 @@ UPDATE team_members SET role = @role WHERE team_id = @team_id AND user_id = @use
 
 -- name: RemoveTeamMember :execrows
 DELETE FROM team_members WHERE team_id = @team_id AND user_id = @user_id;
+
+-- Before a member leaves: the lineups of the member leave the sets of the others, and
+-- theirs leave the sets of the member.
+-- name: SeparateMember :exec
+DELETE FROM lineup_set_items i USING lineup_sets s, lineups l
+WHERE s.team_id = @team_id::uuid AND i.set_id = s.id AND l.id = i.lineup_id
+  AND l.owner_id <> s.owner_id AND @user_id::uuid IN (l.owner_id, s.owner_id);
+
+-- The same for all members, before a team is deleted.
+-- name: SeparateMembers :exec
+DELETE FROM lineup_set_items i USING lineup_sets s, lineups l
+WHERE s.team_id = @team_id::uuid AND i.set_id = s.id AND l.id = i.lineup_id AND l.owner_id <> s.owner_id;

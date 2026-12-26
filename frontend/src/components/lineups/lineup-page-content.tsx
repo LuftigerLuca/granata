@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { LineupDetails } from "@/components/lineups/lineup-details";
 import { LineupForm } from "@/components/lineups/lineup-form";
 import { LineupMedia } from "@/components/lineups/lineup-media";
@@ -35,11 +36,13 @@ export async function LineupContent({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [lineup, token] = await Promise.all([
-    getLineup(id),
-    getShareToken("lineups", id),
+  const lineup = await getLineup(id);
+  // Only the owner can change and share it; the others see it in a set of a team.
+  const own = !lineup.owner;
+  const [map, token] = await Promise.all([
+    getMap(lineup.map),
+    own ? getShareToken("lineups", id) : undefined,
   ]);
-  const map = await getMap(lineup.map);
   return (
     <>
       <div className="flex w-full max-w-6xl flex-wrap items-center justify-between gap-4">
@@ -56,18 +59,22 @@ export async function LineupContent({
         </div>
         <div className="flex items-center gap-3">
           <LineupProgress lineup={lineup} />
-          <Link
-            href={`/lineups/${lineup.id}/edit`}
-            className={cn(buttonVariants({ variant: "outline" }))}
-          >
-            Edit
-          </Link>
+          {own && (
+            <Link
+              href={`/lineups/${lineup.id}/edit`}
+              className={cn(buttonVariants({ variant: "outline" }))}
+            >
+              Edit
+            </Link>
+          )}
         </div>
       </div>
       <LineupDetails lineup={lineup} map={map} />
-      <div className="w-full max-w-6xl">
-        <ShareLink kind="lineups" id={lineup.id} token={token} />
-      </div>
+      {own && (
+        <div className="w-full max-w-6xl">
+          <ShareLink kind="lineups" id={lineup.id} token={token} />
+        </div>
+      )}
     </>
   );
 }
@@ -80,6 +87,9 @@ export async function EditLineupContent({
 }) {
   const { id } = await params;
   const lineup = await getLineup(id);
+  if (lineup.owner) {
+    notFound();
+  }
   const map = await getMap(lineup.map);
   return (
     <>
