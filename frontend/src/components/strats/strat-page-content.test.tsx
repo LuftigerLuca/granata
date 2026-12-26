@@ -71,7 +71,14 @@ describe("StratList", () => {
   it("links the strats with their map, side, size and owner", async () => {
     getStrats.mockResolvedValue([
       strat,
-      { ...strat, id: "8", side: "t", phaseCount: 2, owner: "bob" },
+      {
+        ...strat,
+        id: "8",
+        side: "t",
+        phaseCount: 2,
+        owner: "bob",
+        live: true,
+      },
     ]);
     await list({ map: "nuke" });
 
@@ -79,7 +86,7 @@ describe("StratList", () => {
     const links = screen.getAllByRole("link");
     expect(links.map((l) => l.textContent)).toEqual([
       "RampNuke · CT · 1 phase",
-      "RampNuke · T · 2 phases · by bob",
+      "RampLiveNuke · T · 2 phases · by bob",
     ]);
     expect(links[1]).toHaveAttribute("href", "/strats/8");
   });

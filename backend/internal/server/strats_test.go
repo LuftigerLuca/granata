@@ -13,6 +13,7 @@ import (
 
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
+	"github.com/LuftigerLuca/granata/backend/internal/live"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
 	"github.com/LuftigerLuca/granata/backend/internal/stratplan"
 	"github.com/LuftigerLuca/granata/backend/internal/strats"
@@ -28,7 +29,7 @@ var (
 		Version: 3, PhaseCount: 2, Editable: true, CreatedAt: lineupMadeAt, UpdatedAt: lineupMadeAt,
 	}
 	stratJSON = `{"createdAt":"2031-02-03T04:05:06Z","description":"Fast.","editable":true,"id":"` + stratID.String() +
-		`","map":"mirage","name":"A execute","phaseCount":2,"side":"t","updatedAt":"2031-02-03T04:05:06Z","version":3}`
+		`","live":false,"map":"mirage","name":"A execute","phaseCount":2,"side":"t","updatedAt":"2031-02-03T04:05:06Z","version":3}`
 
 	throwID  = uuid.MustParse("99999999-9999-9999-9999-999999999999")
 	testPlan = stratplan.Plan{
@@ -69,6 +70,8 @@ var (
 type fakeStrats struct {
 	err   error
 	title string // the title of the lineup in the plan
+	// foreign makes the strat belong to somebody else.
+	foreign bool
 
 	user, id uuid.UUID
 	filter   strats.Filter
@@ -98,7 +101,9 @@ func (f *fakeStrats) List(_ context.Context, viewer uuid.UUID, filter strats.Fil
 
 func (f *fakeStrats) Get(_ context.Context, viewer, id uuid.UUID) (strats.Strat, stratplan.Plan, error) {
 	f.user, f.id = viewer, id
-	return testStrat, f.plan(), f.err
+	strat := testStrat
+	strat.Editable = !f.foreign
+	return strat, f.plan(), f.err
 }
 
 func (f *fakeStrats) Update(_ context.Context, owner, id uuid.UUID, in strats.Update) (strats.Strat, stratplan.Plan, error) {
@@ -117,7 +122,7 @@ func (f *fakeStrats) Copy(_ context.Context, user, source uuid.UUID) (strats.Str
 }
 
 func newStratServer(f *fakeStrats, a *fakeAuth) http.Handler {
-	return server.New(fakePinger{}, a, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, f, server.Options{})
+	return server.New(fakePinger{}, a, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, f, live.NewHub(), server.Options{})
 }
 
 func TestStratEndpoints(t *testing.T) {

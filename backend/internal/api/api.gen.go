@@ -461,6 +461,44 @@ type LineupSetOrder struct {
 	LineupIds []openapi_types.UUID `json:"lineupIds"`
 }
 
+// LiveSession The state of a live session, as sent in the events of a strat.
+type LiveSession struct {
+	GuestsDraw bool `json:"guestsDraw"`
+
+	// Phase The id of the phase that the owner shows. The strat may not be saved with this phase yet.
+	Phase openapi_types.UUID `json:"phase"`
+
+	// Sketches At most 100, the oldest first. A further one replaces the oldest.
+	Sketches []LiveSketch `json:"sketches"`
+
+	// Version The version of the strat. A higher one than before means that the strat has to be loaded again.
+	Version int `json:"version"`
+
+	// Viewers The usernames of everybody who watches, without the owner.
+	Viewers []string `json:"viewers"`
+}
+
+// LiveSketch defines model for LiveSketch.
+type LiveSketch struct {
+	// Author The username of whoever drew it.
+	Author string             `json:"author"`
+	Id     openapi_types.UUID `json:"id"`
+
+	// Mine Whether you drew it.
+	Mine   bool               `json:"mine"`
+	Phase  openapi_types.UUID `json:"phase"`
+	Points []StratPoint       `json:"points"`
+}
+
+// LiveView What the owner of a strat shows in a live session.
+type LiveView struct {
+	// GuestsDraw Whether others can draw as well.
+	GuestsDraw bool `json:"guestsDraw"`
+
+	// Phase The id of the phase that everybody sees.
+	Phase openapi_types.UUID `json:"phase"`
+}
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	Password string `json:"password"`
@@ -519,6 +557,14 @@ type NewLineupSet struct {
 	//
 	// Example: Mirage A execute
 	Name string `json:"name"`
+}
+
+// NewLiveSketch defines model for NewLiveSketch.
+type NewLiveSketch struct {
+	Phase openapi_types.UUID `json:"phase"`
+
+	// Points 2 to 100 points.
+	Points []StratPoint `json:"points"`
 }
 
 // NewStrat defines model for NewStrat.
@@ -621,6 +667,9 @@ type Strat struct {
 	// Editable Whether you can change the strat.
 	Editable bool               `json:"editable"`
 	Id       openapi_types.UUID `json:"id"`
+
+	// Live Whether the owner presents the strat right now.
+	Live bool `json:"live"`
 
 	// Map The slug of the map.
 	//
@@ -1182,6 +1231,41 @@ type CopyStratParams struct {
 	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
 }
 
+// EndLiveStratParams defines parameters for EndLiveStrat.
+type EndLiveStratParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// WatchStratParams defines parameters for WatchStrat.
+type WatchStratParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// PresentStratParams defines parameters for PresentStrat.
+type PresentStratParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// ClearLiveSketchesParams defines parameters for ClearLiveSketches.
+type ClearLiveSketchesParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// SketchOnStratParams defines parameters for SketchOnStrat.
+type SketchOnStratParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
 // ListTagsParams defines parameters for ListTags.
 type ListTagsParams struct {
 	// Map Only what is on the map with this slug. An unknown map has nothing.
@@ -1227,6 +1311,12 @@ type CreateStratJSONRequestBody = NewStrat
 
 // UpdateStratJSONRequestBody defines body for UpdateStrat for application/json ContentType.
 type UpdateStratJSONRequestBody = StratInput
+
+// PresentStratJSONRequestBody defines body for PresentStrat for application/json ContentType.
+type PresentStratJSONRequestBody = LiveView
+
+// SketchOnStratJSONRequestBody defines body for SketchOnStrat for application/json ContentType.
+type SketchOnStratJSONRequestBody = NewLiveSketch
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -1383,6 +1473,21 @@ type ServerInterface interface {
 	// CopyStrat Copy a strat
 	// (POST /strats/{id}/copy)
 	CopyStrat(w http.ResponseWriter, r *http.Request, id StratId, params CopyStratParams)
+	// EndLiveStrat End the live session of a strat
+	// (DELETE /strats/{id}/live)
+	EndLiveStrat(w http.ResponseWriter, r *http.Request, id StratId, params EndLiveStratParams)
+	// WatchStrat Follow the live session of a strat
+	// (GET /strats/{id}/live)
+	WatchStrat(w http.ResponseWriter, r *http.Request, id StratId, params WatchStratParams)
+	// PresentStrat Start or lead the live session of a strat
+	// (PUT /strats/{id}/live)
+	PresentStrat(w http.ResponseWriter, r *http.Request, id StratId, params PresentStratParams)
+	// ClearLiveSketches Remove lines from a live session
+	// (DELETE /strats/{id}/live/sketches)
+	ClearLiveSketches(w http.ResponseWriter, r *http.Request, id StratId, params ClearLiveSketchesParams)
+	// SketchOnStrat Draw a line in a live session
+	// (POST /strats/{id}/live/sketches)
+	SketchOnStrat(w http.ResponseWriter, r *http.Request, id StratId, params SketchOnStratParams)
 	// ListTags The tags of the lineups
 	// (GET /tags)
 	ListTags(w http.ResponseWriter, r *http.Request, params ListTagsParams)
@@ -3601,6 +3706,226 @@ func (siw *ServerInterfaceWrapper) CopyStrat(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// EndLiveStrat operation middleware
+func (siw *ServerInterfaceWrapper) EndLiveStrat(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id StratId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params EndLiveStratParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndLiveStrat(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WatchStrat operation middleware
+func (siw *ServerInterfaceWrapper) WatchStrat(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id StratId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params WatchStratParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WatchStrat(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PresentStrat operation middleware
+func (siw *ServerInterfaceWrapper) PresentStrat(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id StratId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PresentStratParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PresentStrat(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ClearLiveSketches operation middleware
+func (siw *ServerInterfaceWrapper) ClearLiveSketches(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id StratId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ClearLiveSketchesParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClearLiveSketches(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SketchOnStrat operation middleware
+func (siw *ServerInterfaceWrapper) SketchOnStrat(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id StratId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SketchOnStratParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SketchOnStrat(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTags operation middleware
 func (siw *ServerInterfaceWrapper) ListTags(w http.ResponseWriter, r *http.Request) {
 
@@ -3794,6 +4119,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/strats/{id}", wrapper.DeleteStrat)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/strats/{id}", wrapper.GetStrat)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/strats/{id}", wrapper.UpdateStrat)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/strats/{id}/live", wrapper.EndLiveStrat)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/strats/{id}/live", wrapper.WatchStrat)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/strats/{id}/live", wrapper.PresentStrat)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/strats/{id}/live/sketches", wrapper.ClearLiveSketches)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/strats/{id}/live/sketches", wrapper.SketchOnStrat)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/strats/{id}/copy", wrapper.CopyStrat)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/lineups/batch", wrapper.CreateLineups)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/lineups/{id}", wrapper.DeleteLineup)
@@ -7074,6 +7404,404 @@ func (response CopyStrat404JSONResponse) VisitCopyStratResponse(w http.ResponseW
 	return err
 }
 
+type EndLiveStratRequestObject struct {
+	Id     StratId `json:"id"`
+	Params EndLiveStratParams
+}
+
+type EndLiveStratResponseObject interface {
+	VisitEndLiveStratResponse(w http.ResponseWriter) error
+}
+
+type EndLiveStrat204Response struct {
+}
+
+func (response EndLiveStrat204Response) VisitEndLiveStratResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type EndLiveStrat400JSONResponse Error
+
+func (response EndLiveStrat400JSONResponse) VisitEndLiveStratResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndLiveStrat401JSONResponse Error
+
+func (response EndLiveStrat401JSONResponse) VisitEndLiveStratResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndLiveStrat403JSONResponse Error
+
+func (response EndLiveStrat403JSONResponse) VisitEndLiveStratResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndLiveStrat404JSONResponse Error
+
+func (response EndLiveStrat404JSONResponse) VisitEndLiveStratResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WatchStratRequestObject struct {
+	Id     StratId `json:"id"`
+	Params WatchStratParams
+}
+
+type WatchStratResponseObject interface {
+	VisitWatchStratResponse(w http.ResponseWriter) error
+}
+
+type WatchStrat200ResponseHeaders struct {
+	CacheControl    *string
+	XAccelBuffering *string
+}
+
+type WatchStrat200TexteventStreamResponse struct {
+	Body          io.Reader
+	Headers       WatchStrat200ResponseHeaders
+	ContentLength int64
+}
+
+func (response WatchStrat200TexteventStreamResponse) VisitWatchStratResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.XAccelBuffering != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Accel-Buffering", *response.Headers.XAccelBuffering, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Accel-Buffering: %w", err)
+			}
+			w.Header().Set("X-Accel-Buffering", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		// If w doesn't support flushing, fall back to io.Copy.
+		_, err := io.Copy(w, response.Body)
+		return err
+	}
+	// text/event-stream messages are typically small; use a
+	// modest buffer and flush after each chunk so clients see
+	// events immediately instead of waiting on OS buffering.
+	buf := make([]byte, 4096)
+	for {
+		n, err := response.Body.Read(buf)
+		if n > 0 {
+			if _, writeErr := w.Write(buf[:n]); writeErr != nil {
+				return writeErr
+			}
+			flusher.Flush()
+		}
+		if err != nil {
+			if err == io.EOF {
+				return nil
+			}
+			return err
+		}
+	}
+}
+
+type WatchStrat400JSONResponse Error
+
+func (response WatchStrat400JSONResponse) VisitWatchStratResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WatchStrat401JSONResponse Error
+
+func (response WatchStrat401JSONResponse) VisitWatchStratResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WatchStrat404JSONResponse Error
+
+func (response WatchStrat404JSONResponse) VisitWatchStratResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PresentStratRequestObject struct {
+	Id     StratId `json:"id"`
+	Params PresentStratParams
+	Body   *PresentStratJSONRequestBody
+}
+
+type PresentStratResponseObject interface {
+	VisitPresentStratResponse(w http.ResponseWriter) error
+}
+
+type PresentStrat204Response struct {
+}
+
+func (response PresentStrat204Response) VisitPresentStratResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type PresentStrat400JSONResponse Error
+
+func (response PresentStrat400JSONResponse) VisitPresentStratResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PresentStrat401JSONResponse Error
+
+func (response PresentStrat401JSONResponse) VisitPresentStratResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PresentStrat403JSONResponse Error
+
+func (response PresentStrat403JSONResponse) VisitPresentStratResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PresentStrat404JSONResponse Error
+
+func (response PresentStrat404JSONResponse) VisitPresentStratResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClearLiveSketchesRequestObject struct {
+	Id     StratId `json:"id"`
+	Params ClearLiveSketchesParams
+}
+
+type ClearLiveSketchesResponseObject interface {
+	VisitClearLiveSketchesResponse(w http.ResponseWriter) error
+}
+
+type ClearLiveSketches204Response struct {
+}
+
+func (response ClearLiveSketches204Response) VisitClearLiveSketchesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ClearLiveSketches400JSONResponse Error
+
+func (response ClearLiveSketches400JSONResponse) VisitClearLiveSketchesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClearLiveSketches401JSONResponse Error
+
+func (response ClearLiveSketches401JSONResponse) VisitClearLiveSketchesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClearLiveSketches404JSONResponse Error
+
+func (response ClearLiveSketches404JSONResponse) VisitClearLiveSketchesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SketchOnStratRequestObject struct {
+	Id     StratId `json:"id"`
+	Params SketchOnStratParams
+	Body   *SketchOnStratJSONRequestBody
+}
+
+type SketchOnStratResponseObject interface {
+	VisitSketchOnStratResponse(w http.ResponseWriter) error
+}
+
+type SketchOnStrat204Response struct {
+}
+
+func (response SketchOnStrat204Response) VisitSketchOnStratResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SketchOnStrat400JSONResponse Error
+
+func (response SketchOnStrat400JSONResponse) VisitSketchOnStratResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SketchOnStrat401JSONResponse Error
+
+func (response SketchOnStrat401JSONResponse) VisitSketchOnStratResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SketchOnStrat403JSONResponse Error
+
+func (response SketchOnStrat403JSONResponse) VisitSketchOnStratResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SketchOnStrat404JSONResponse Error
+
+func (response SketchOnStrat404JSONResponse) VisitSketchOnStratResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListTagsRequestObject struct {
 	Params ListTagsParams
 }
@@ -7265,6 +7993,21 @@ type StrictServerInterface interface {
 	// CopyStrat Copy a strat
 	// (POST /strats/{id}/copy)
 	CopyStrat(ctx context.Context, request CopyStratRequestObject) (CopyStratResponseObject, error)
+	// EndLiveStrat End the live session of a strat
+	// (DELETE /strats/{id}/live)
+	EndLiveStrat(ctx context.Context, request EndLiveStratRequestObject) (EndLiveStratResponseObject, error)
+	// WatchStrat Follow the live session of a strat
+	// (GET /strats/{id}/live)
+	WatchStrat(ctx context.Context, request WatchStratRequestObject) (WatchStratResponseObject, error)
+	// PresentStrat Start or lead the live session of a strat
+	// (PUT /strats/{id}/live)
+	PresentStrat(ctx context.Context, request PresentStratRequestObject) (PresentStratResponseObject, error)
+	// ClearLiveSketches Remove lines from a live session
+	// (DELETE /strats/{id}/live/sketches)
+	ClearLiveSketches(ctx context.Context, request ClearLiveSketchesRequestObject) (ClearLiveSketchesResponseObject, error)
+	// SketchOnStrat Draw a line in a live session
+	// (POST /strats/{id}/live/sketches)
+	SketchOnStrat(ctx context.Context, request SketchOnStratRequestObject) (SketchOnStratResponseObject, error)
 	// ListTags The tags of the lineups
 	// (GET /tags)
 	ListTags(ctx context.Context, request ListTagsRequestObject) (ListTagsResponseObject, error)
@@ -8752,6 +9495,155 @@ func (sh *strictHandler) CopyStrat(w http.ResponseWriter, r *http.Request, id St
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CopyStratResponseObject); ok {
 		if err := validResponse.VisitCopyStratResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EndLiveStrat operation middleware
+func (sh *strictHandler) EndLiveStrat(w http.ResponseWriter, r *http.Request, id StratId, params EndLiveStratParams) {
+	var request EndLiveStratRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EndLiveStrat(ctx, request.(EndLiveStratRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EndLiveStrat")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EndLiveStratResponseObject); ok {
+		if err := validResponse.VisitEndLiveStratResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WatchStrat operation middleware
+func (sh *strictHandler) WatchStrat(w http.ResponseWriter, r *http.Request, id StratId, params WatchStratParams) {
+	var request WatchStratRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WatchStrat(ctx, request.(WatchStratRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WatchStrat")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WatchStratResponseObject); ok {
+		if err := validResponse.VisitWatchStratResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PresentStrat operation middleware
+func (sh *strictHandler) PresentStrat(w http.ResponseWriter, r *http.Request, id StratId, params PresentStratParams) {
+	var request PresentStratRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body PresentStratJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PresentStrat(ctx, request.(PresentStratRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PresentStrat")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PresentStratResponseObject); ok {
+		if err := validResponse.VisitPresentStratResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ClearLiveSketches operation middleware
+func (sh *strictHandler) ClearLiveSketches(w http.ResponseWriter, r *http.Request, id StratId, params ClearLiveSketchesParams) {
+	var request ClearLiveSketchesRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ClearLiveSketches(ctx, request.(ClearLiveSketchesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ClearLiveSketches")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ClearLiveSketchesResponseObject); ok {
+		if err := validResponse.VisitClearLiveSketchesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SketchOnStrat operation middleware
+func (sh *strictHandler) SketchOnStrat(w http.ResponseWriter, r *http.Request, id StratId, params SketchOnStratParams) {
+	var request SketchOnStratRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body SketchOnStratJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SketchOnStrat(ctx, request.(SketchOnStratRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SketchOnStrat")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SketchOnStratResponseObject); ok {
+		if err := validResponse.VisitSketchOnStratResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

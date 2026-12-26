@@ -11,7 +11,8 @@ import {
 } from "@/components/radar-map/radar-map";
 import { GRENADE_TYPES } from "@/lib/lineups/options";
 import { moveOf, pathOf, playerName, type Place } from "@/lib/strats/plan";
-import type { StratPlan, StratPoint } from "@/lib/strats/schema";
+import type { Moment } from "@/lib/strats/playback";
+import type { LiveSession, StratPlan, StratPoint } from "@/lib/strats/schema";
 
 export interface StratMapData {
   slug: string;
@@ -24,6 +25,10 @@ interface StratMapProps {
   plan: StratPlan;
   /** The index of the phase to show. */
   phase: number;
+  /** Shows this moment of the phase instead of all of it. */
+  moment?: Moment;
+  /** The lines of a live session. Those of other phases are left out. */
+  sketches?: LiveSession["sketches"];
   /** The slot of the player to highlight; the others are pale. */
   highlighted?: number;
   /** The slot of the player who is selected without hiding the others. */
@@ -42,6 +47,8 @@ export function StratMap({
   map,
   plan,
   phase: index,
+  moment,
+  sketches = [],
   highlighted,
   selected,
   onSelect,
@@ -78,7 +85,7 @@ export function StratMap({
   });
 
   const { carrier, planted } = phase.bomb;
-  if (planted) {
+  if (planted && (moment?.planted ?? true)) {
     places.set("bomb", { kind: "bomb" });
     markers.push({
       id: "bomb",
@@ -95,11 +102,19 @@ export function StratMap({
     const name = playerName(player);
     const color = playerColor(slot);
     const faded = highlighted !== undefined && highlighted !== slot;
-    const path = pathOf(plan, index, slot);
+    const route = pathOf(plan, index, slot);
+    const { path, arrived } = moment?.players.get(slot) ?? {
+      path: route,
+      arrived: true,
+    };
     const position = path.at(-1);
 
     for (const thrown of phase.throws.filter((t) => t.slot === slot)) {
-      const { id, grenadeType, from, to, lineupId, lineupTitle } = thrown;
+      const { id, grenadeType, from, lineupId, lineupTitle } = thrown;
+      const to = moment ? moment.grenades.get(id) : thrown.to;
+      if (!to) {
+        continue; // not thrown yet
+      }
       const what = `${lineupTitle ?? GRENADE_TYPES[grenadeType]} of ${name}`;
       paths.push({
         id: `throw ${id}`,
@@ -148,6 +163,14 @@ export function StratMap({
     if (!position) {
       continue;
     }
+    if (!arrived) {
+      paths.push({
+        id: `route ${slot}`,
+        points: route,
+        className: color.stroke,
+        faded: true,
+      });
+    }
     if (path.length > 1) {
       paths.push({
         id: `path ${slot}`,
@@ -157,7 +180,7 @@ export function StratMap({
       });
     }
     const { view } = moveOf(phase, slot);
-    if (view !== undefined) {
+    if (view !== undefined && arrived) {
       cones.push({
         id: `view ${slot}`,
         at: position,
@@ -180,6 +203,10 @@ export function StratMap({
       badge: { shape: "circle", text: String(slot), className: color.fill },
       tag: carrier === slot ? "C4" : undefined,
     });
+  }
+
+  for (const { id, points } of sketches.filter((s) => s.phase === phase.id)) {
+    paths.push({ id: `sketch ${id}`, points, className: "stroke-sketch" });
   }
 
   return (

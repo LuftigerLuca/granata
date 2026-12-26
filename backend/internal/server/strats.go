@@ -32,7 +32,7 @@ func (s service) ListStrats(ctx context.Context, request api.ListStratsRequestOb
 	}
 	body := make(api.ListStrats200JSONResponse, len(list))
 	for i, strat := range list {
-		body[i] = toAPIStrat(strat)
+		body[i] = s.toAPIStrat(strat)
 	}
 	return body, nil
 }
@@ -55,7 +55,7 @@ func (s service) CreateStrat(ctx context.Context, request api.CreateStratRequest
 	case err != nil:
 		return nil, err
 	}
-	return api.CreateStrat201JSONResponse(toAPIStrat(strat)), nil
+	return api.CreateStrat201JSONResponse(s.toAPIStrat(strat)), nil
 }
 
 func (s service) GetStrat(ctx context.Context, request api.GetStratRequestObject) (api.GetStratResponseObject, error) {
@@ -73,7 +73,7 @@ func (s service) GetStrat(ctx context.Context, request api.GetStratRequestObject
 	case err != nil:
 		return nil, err
 	}
-	return api.GetStrat200JSONResponse{Strat: toAPIStrat(strat), Plan: toAPIPlan(plan)}, nil
+	return api.GetStrat200JSONResponse{Strat: s.toAPIStrat(strat), Plan: toAPIPlan(plan)}, nil
 }
 
 func (s service) UpdateStrat(ctx context.Context, request api.UpdateStratRequestObject) (api.UpdateStratResponseObject, error) {
@@ -101,7 +101,8 @@ func (s service) UpdateStrat(ctx context.Context, request api.UpdateStratRequest
 	case err != nil:
 		return nil, err
 	}
-	return api.UpdateStrat200JSONResponse{Strat: toAPIStrat(strat), Plan: toAPIPlan(plan)}, nil
+	s.live.Changed(strat.ID, strat.Version)
+	return api.UpdateStrat200JSONResponse{Strat: s.toAPIStrat(strat), Plan: toAPIPlan(plan)}, nil
 }
 
 func (s service) DeleteStrat(ctx context.Context, request api.DeleteStratRequestObject) (api.DeleteStratResponseObject, error) {
@@ -121,6 +122,7 @@ func (s service) DeleteStrat(ctx context.Context, request api.DeleteStratRequest
 	case err != nil:
 		return nil, err
 	}
+	s.live.End(request.Id)
 	return api.DeleteStrat204Response{}, nil
 }
 
@@ -139,7 +141,7 @@ func (s service) CopyStrat(ctx context.Context, request api.CopyStratRequestObje
 	case err != nil:
 		return nil, err
 	}
-	return api.CopyStrat201JSONResponse(toAPIStrat(strat)), nil
+	return api.CopyStrat201JSONResponse(s.toAPIStrat(strat)), nil
 }
 
 func stratForbidden() api.Error {
@@ -150,12 +152,12 @@ func stratNotFound() api.Error {
 	return api.Error{Code: "not_found", Message: "There is no strat with this id."}
 }
 
-func toAPIStrat(s strats.Strat) api.Strat {
+func (s service) toAPIStrat(strat strats.Strat) api.Strat {
 	return api.Strat{
-		Id: s.ID, Map: s.Map, Side: api.TeamSide(s.Side), Name: s.Name, Description: s.Description,
-		Version: s.Version, PhaseCount: s.PhaseCount,
-		Owner: optional(s.Owner), Editable: s.Editable, CopiedFrom: optional(s.CopiedFrom),
-		CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
+		Id: strat.ID, Map: strat.Map, Side: api.TeamSide(strat.Side), Name: strat.Name, Description: strat.Description,
+		Version: strat.Version, PhaseCount: strat.PhaseCount,
+		Owner: optional(strat.Owner), Editable: strat.Editable, Live: s.live.Active(strat.ID), CopiedFrom: optional(strat.CopiedFrom),
+		CreatedAt: strat.CreatedAt, UpdatedAt: strat.UpdatedAt,
 	}
 }
 

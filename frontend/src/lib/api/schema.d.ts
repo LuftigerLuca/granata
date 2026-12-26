@@ -366,6 +366,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/strats/{id}/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Follow the live session of a strat
+         * @description A stream of server-sent events. A `message` event has a `LiveSession` as its data; the first one comes right away, the next ones after every change. An `end` event says that the strat is not live (any more), and the stream ends. Comments keep the connection open in between.
+         */
+        get: operations["watchStrat"];
+        /**
+         * Start or lead the live session of a strat
+         * @description Starts a live session if there is none, and says what everybody sees. It ends with a delete request, or when the owner has not watched it for 10 minutes. Only the owner can present.
+         */
+        put: operations["presentStrat"];
+        post?: never;
+        /**
+         * End the live session of a strat
+         * @description Its sketches are gone. It is no error when there is no session.
+         */
+        delete: operations["endLiveStrat"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strats/{id}/live/sketches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draw a line in a live session
+         * @description Everybody in the session sees it until it is removed or the session ends. The strat itself does not change.
+         */
+        post: operations["sketchOnStrat"];
+        /**
+         * Remove lines from a live session
+         * @description The owner of the strat removes all lines, everybody else only their own.
+         */
+        delete: operations["clearLiveSketches"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/strats/{id}/copy": {
         parameters: {
             query?: never;
@@ -1021,6 +1073,8 @@ export interface components {
             owner?: string;
             /** @description Whether you can change the strat. */
             editable: boolean;
+            /** @description Whether the owner presents the strat right now. */
+            live: boolean;
             /** @description The username of the user whose strat this is a copy of. Absent when it is not a copy. */
             copiedFrom?: string;
             /** Format: date-time */
@@ -1031,6 +1085,48 @@ export interface components {
         StratDetails: {
             strat: components["schemas"]["Strat"];
             plan: components["schemas"]["StratPlan"];
+        };
+        /** @description What the owner of a strat shows in a live session. */
+        LiveView: {
+            /**
+             * Format: uuid
+             * @description The id of the phase that everybody sees.
+             */
+            phase: string;
+            /** @description Whether others can draw as well. */
+            guestsDraw: boolean;
+        };
+        /** @description The state of a live session, as sent in the events of a strat. */
+        LiveSession: {
+            /** @description The version of the strat. A higher one than before means that the strat has to be loaded again. */
+            version: number;
+            /**
+             * Format: uuid
+             * @description The id of the phase that the owner shows. The strat may not be saved with this phase yet.
+             */
+            phase: string;
+            guestsDraw: boolean;
+            /** @description The usernames of everybody who watches, without the owner. */
+            viewers: string[];
+            /** @description At most 100, the oldest first. A further one replaces the oldest. */
+            sketches: components["schemas"]["LiveSketch"][];
+        };
+        LiveSketch: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            phase: string;
+            /** @description The username of whoever drew it. */
+            author: string;
+            /** @description Whether you drew it. */
+            mine: boolean;
+            points: components["schemas"]["StratPoint"][];
+        };
+        NewLiveSketch: {
+            /** Format: uuid */
+            phase: string;
+            /** @description 2 to 100 points. */
+            points: components["schemas"]["StratPoint"][];
         };
         /** @description Who does what in a strat, phase by phase. */
         StratPlan: {
@@ -2566,6 +2662,317 @@ export interface operations {
                 };
             };
             /** @description There is no strat with this id (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    watchStrat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the strat. */
+                id: components["parameters"]["StratId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events. */
+            200: {
+                headers: {
+                    /** @description Keeps proxies from storing or compressing the stream, which would hold events back. */
+                    "Cache-Control"?: string;
+                    /** @description Keeps nginx from buffering the stream. */
+                    "X-Accel-Buffering"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            /** @description The id is not a UUID (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no strat with this id (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    presentStrat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the strat. */
+                id: components["parameters"]["StratId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveView"];
+            };
+        };
+        responses: {
+            /** @description The session shows this now. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The strat belongs to somebody else (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no strat with this id (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    endLiveStrat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the strat. */
+                id: components["parameters"]["StratId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The strat is not live. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id is not a UUID (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The strat belongs to somebody else (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no strat with this id (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    sketchOnStrat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the strat. */
+                id: components["parameters"]["StratId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewLiveSketch"];
+            };
+        };
+        responses: {
+            /** @description The line is in the session. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The line is not valid (`invalid_input`), or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The owner does not let guests draw (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no strat with this id (`not_found`), or nobody presents it right now (`not_live`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    clearLiveSketches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the strat. */
+                id: components["parameters"]["StratId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lines are gone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id is not a UUID (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no strat with this id (`not_found`), or nobody presents it right now (`not_live`). */
             404: {
                 headers: {
                     [name: string]: unknown;

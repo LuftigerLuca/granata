@@ -2,7 +2,7 @@ import type { StratPoint, StratThrow } from "@/lib/strats/schema";
 
 /** What the next click or stroke on the map does for the selected player and phase. */
 export type Tool =
-  | { kind: "path" | "extend" | "view" | "enemy" | "bomb" }
+  | { kind: "path" | "extend" | "view" | "enemy" | "bomb" | "sketch" }
   | {
       kind: "throw";
       type: StratThrow["grenadeType"];
@@ -23,6 +23,8 @@ export function instruction(tool: Tool, player: string) {
       return "Click where you expect an enemy.";
     case "bomb":
       return "Click where the bomb is planted.";
+    case "sketch":
+      return "Draw a line that everybody in the live session sees.";
     case "throw":
       return tool.from
         ? "Click where the grenade lands."
