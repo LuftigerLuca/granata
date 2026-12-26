@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { getCurrentUser } from "./session";
+import { findCurrentUser, getCurrentUser } from "./session";
 
 const alice = { id: "11111111-1111-1111-1111-111111111111", username: "alice" };
 
@@ -76,5 +76,24 @@ describe("getCurrentUser", () => {
 
     const request = (fetchMock.mock.calls[0] as unknown as [Request])[0];
     expect(request.url).toBe("http://backend:8080/auth/me");
+  });
+});
+
+describe("findCurrentUser", () => {
+  it("returns the user of the session", async () => {
+    cookieStore.value = "secret-token";
+
+    await expect(
+      findCurrentUser(vi.fn(async () => jsonResponse(alice))),
+    ).resolves.toEqual(alice);
+  });
+
+  it("returns nothing without a valid session, and does not redirect", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({}, 401));
+    await expect(findCurrentUser(fetchMock)).resolves.toBeUndefined();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    cookieStore.value = "stale";
+    await expect(findCurrentUser(fetchMock)).resolves.toBeUndefined();
   });
 });

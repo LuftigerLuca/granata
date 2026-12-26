@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { buttonVariants } from "@/components/ui/button";
+import { DueLineups } from "@/components/progress/due-lineups";
 import {
   Card,
   CardContent,
@@ -20,11 +20,11 @@ import { GRENADE_TYPES, LEARNING_STATUSES } from "@/lib/lineups/options";
 import { getMaps } from "@/lib/maps";
 import { getProgressSummary } from "@/lib/progress/queries";
 import {
+  knownOf,
   sumCounts,
   type Counts,
   type ProgressCount,
 } from "@/lib/progress/summary";
-import { cn } from "@/lib/utils";
 
 /** How many lineups are learned, for each map. Reads the session, so it needs a Suspense boundary. */
 export async function ProgressContent() {
@@ -44,17 +44,7 @@ export async function ProgressContent() {
     <div className="flex w-full max-w-5xl flex-col gap-6">
       <div className="flex flex-col items-center gap-3 text-center">
         <p>{knownOf(all)}</p>
-        {all.due > 0 ? (
-          <Link href="/practice" className={cn(buttonVariants(), "h-11 px-4")}>
-            {all.due === 1
-              ? "Practice 1 due lineup"
-              : `Practice ${all.due} due lineups`}
-          </Link>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Nothing to practice today.
-          </p>
-        )}
+        <DueLineups due={all.due} />
       </div>
       <ul className="grid gap-4 md:grid-cols-2">
         {maps
@@ -71,12 +61,6 @@ export async function ProgressContent() {
       </ul>
     </div>
   );
-}
-
-function knownOf({ known, total }: Counts) {
-  return total === 1
-    ? `${known} of 1 lineup known`
-    : `${known} of ${total} lineups known`;
 }
 
 function MapProgress({

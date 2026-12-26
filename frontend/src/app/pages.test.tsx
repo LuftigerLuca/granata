@@ -1,7 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/components/account", () => ({ Account: () => <p>account card</p> }));
+vi.mock("@/components/home/home-content", () => ({
+  HomeContent: () => <p>home content</p>,
+}));
 vi.mock("@/components/demos/demos-page-content", () => ({
   DemosContent: () => <p>demo list</p>,
   DemoContent: () => <p>demo throws</p>,
@@ -53,32 +55,32 @@ vi.mock("@/components/auth/register-form", () => ({
   RegisterForm: () => <p>register form</p>,
 }));
 
-import Home from "./page";
-import DemoPage from "./demos/[id]/page";
-import DemosPage from "./demos/page";
-import EditLineupPage from "./lineups/[id]/edit/page";
-import LineupPage from "./lineups/[id]/page";
+import Home from "./(app)/page";
+import DemoPage from "./(app)/demos/[id]/page";
+import DemosPage from "./(app)/demos/page";
+import EditLineupPage from "./(app)/lineups/[id]/edit/page";
+import LineupPage from "./(app)/lineups/[id]/page";
 import LoginPage from "./login/page";
-import MapsPage from "./maps/page";
-import MapPage from "./maps/[slug]/page";
-import NewLineupPage from "./maps/[slug]/lineups/new/page";
-import PracticePage from "./practice/page";
-import ProgressPage from "./progress/page";
-import QuizPage from "./quiz/page";
+import MapsPage from "./(app)/maps/page";
+import MapPage from "./(app)/maps/[slug]/page";
+import NewLineupPage from "./(app)/maps/[slug]/lineups/new/page";
+import PracticePage from "./(app)/practice/page";
+import ProgressPage from "./(app)/progress/page";
+import QuizPage from "./(app)/quiz/page";
 import RegisterPage from "./register/page";
-import EditSetPage from "./sets/[id]/edit/page";
-import SetPage from "./sets/[id]/page";
-import SetsPage from "./sets/page";
-import SharedLineupPage from "./shared/lineups/[token]/page";
-import SharedSetLineupPage from "./shared/sets/[token]/lineups/[lineupId]/page";
-import SharedSetPage from "./shared/sets/[token]/page";
-import TeamPage from "./teams/[id]/page";
-import TeamsPage from "./teams/page";
+import EditSetPage from "./(app)/sets/[id]/edit/page";
+import SetPage from "./(app)/sets/[id]/page";
+import SetsPage from "./(app)/sets/page";
+import SharedLineupPage from "./(app)/shared/lineups/[token]/page";
+import SharedSetLineupPage from "./(app)/shared/sets/[token]/lineups/[lineupId]/page";
+import SharedSetPage from "./(app)/shared/sets/[token]/page";
+import TeamPage from "./(app)/teams/[id]/page";
+import TeamsPage from "./(app)/teams/page";
 
 describe("pages", () => {
-  it("the start page shows the account card", () => {
+  it("the start page shows its content", () => {
     render(<Home />);
-    expect(screen.getByText("account card")).toBeInTheDocument();
+    expect(screen.getByText("home content")).toBeInTheDocument();
   });
 
   it("the login page shows the form and links to the registration", () => {

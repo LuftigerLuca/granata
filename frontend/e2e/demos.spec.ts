@@ -52,7 +52,7 @@ test("a demo is uploaded in parts and its throws are found", async ({
   baseURL,
 }) => {
   await register(page, uniqueUsername(), createInvitationCode());
-  await page.getByRole("link", { name: "Your demos" }).click();
+  await page.getByRole("link", { name: "Demos", exact: true }).click();
   const picker = page.getByLabel("Upload a demo");
   await expect(picker).toBeEnabled();
   const row = (name: string) =>

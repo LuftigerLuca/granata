@@ -29,7 +29,9 @@ export function InviteButton() {
   return (
     <>
       <FormError message={error} />
-      <Button onClick={createInvitation}>Create invitation</Button>
+      <Button variant="outline" onClick={createInvitation}>
+        Create invitation
+      </Button>
       {invitation && (
         <div className="flex flex-col gap-2">
           <Input

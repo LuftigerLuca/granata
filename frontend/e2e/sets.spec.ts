@@ -14,7 +14,7 @@ test("a user collects lineups in a set, sorts them and deletes the set", async (
   await createLineup(page, { title: "Window smoke" });
   await createLineup(page, { title: "Vent smoke", map: "nuke" });
 
-  await page.getByRole("link", { name: "Your sets" }).click();
+  await page.getByRole("link", { name: "Sets", exact: true }).click();
   await expect(page.getByText("You have no sets yet.")).toBeVisible();
   await page.getByRole("textbox", { name: "Name" }).fill("A execute");
   await page.getByRole("button", { name: "Create set" }).click();
@@ -45,7 +45,7 @@ test("a user collects lineups in a set, sorts them and deletes the set", async (
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("heading", { name: "B execute" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Sets" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Sets" }).click();
   const link = page.getByRole("link", { name: /B execute/ });
   await expect(link).toContainText("1 lineup");
   await link.click();

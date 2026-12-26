@@ -21,3 +21,10 @@ export function sumCounts(
   }
   return sum;
 }
+
+/** How many of the lineups are known, as text. */
+export function knownOf({ known, total }: Counts) {
+  return total === 1
+    ? `${known} of 1 lineup known`
+    : `${known} of ${total} lineups known`;
+}
