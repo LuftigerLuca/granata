@@ -61,6 +61,8 @@ const MOLOTOV = "Round 2, ropz: Molotov";
 
 beforeEach(() => vi.clearAllMocks());
 
+const landing = (name: string) => `Landing position of ${name}`;
+const origin = (name: string) => `Throw position of ${name}`;
 const button = (name: string) => screen.getByRole("button", { name });
 const checkbox = (name: string) => screen.getByRole("checkbox", { name });
 const listed = () =>
@@ -74,7 +76,10 @@ describe("picking throws", () => {
     render(<DemoThrows map={map} throws={throws} />);
 
     expect(listed()).toEqual([SMOKE, FLASH, MOLOTOV]);
-    expect(button(SMOKE)).toHaveAttribute("aria-pressed", "false");
+    for (const name of [SMOKE, FLASH, MOLOTOV]) {
+      expect(button(landing(name))).toHaveAttribute("aria-pressed", "false");
+      expect(button(origin(name))).toHaveAttribute("aria-pressed", "false");
+    }
     expect(screen.getByRole("status")).toHaveTextContent("3 of 3 throws");
     expect(button("Continue with 0 picked")).toBeDisabled();
   });
@@ -86,7 +91,10 @@ describe("picking throws", () => {
     await user.click(button("Smoke"));
     expect(listed()).toEqual([SMOKE]);
     expect(
-      screen.queryByRole("button", { name: FLASH }),
+      screen.queryByRole("button", { name: landing(FLASH) }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: origin(FLASH) }),
     ).not.toBeInTheDocument();
     await user.click(button("Smoke"));
 
@@ -108,19 +116,47 @@ describe("picking throws", () => {
     expect(listed()).toEqual([FLASH]);
   });
 
-  it("picks in the list and on the map and shows the targets", async () => {
+  it("shows the grenade where it lands and a dot where it is thrown from", () => {
+    render(<DemoThrows map={map} throws={throws} />);
+
+    const picture = button(landing(FLASH)).querySelector("[data-grenade]");
+    expect(picture).toHaveAttribute("data-grenade", "flash");
+    const dot = button(origin(FLASH));
+    expect(dot.querySelector("[data-grenade]")).toBeNull();
+    expect(dot.querySelector("circle")).toHaveAttribute("cx", "100");
+
+    const legend = within(screen.getByRole("list", { name: "Legend" }));
+    const [from, to] = legend.getAllByRole("listitem");
+    expect(from).toHaveTextContent("Thrown from here");
+    expect(from.querySelector("[data-grenade]")).toBeNull();
+    expect(to).toHaveTextContent("Lands here");
+    expect(to.querySelectorAll("[data-grenade]")).toHaveLength(4);
+  });
+
+  it("picks in the list and on both markers of a throw", async () => {
     const user = userEvent.setup();
     const { container } = render(<DemoThrows map={map} throws={throws} />);
+    expect(container.querySelectorAll("[data-line]")).toHaveLength(0);
+    expect(button(origin(SMOKE))).toHaveClass("opacity-65");
 
     await user.click(checkbox(SMOKE));
-    await user.click(button(MOLOTOV));
+    await user.click(button(landing(MOLOTOV)));
 
-    expect(button(SMOKE)).toHaveAttribute("aria-pressed", "true");
-    expect(checkbox(MOLOTOV)).toBeChecked();
+    for (const name of [SMOKE, MOLOTOV]) {
+      expect(checkbox(name)).toBeChecked();
+      for (const end of [button(landing(name)), button(origin(name))]) {
+        expect(end).toHaveAttribute("aria-pressed", "true");
+        expect(end).not.toHaveClass("opacity-65");
+      }
+    }
     expect(container.querySelectorAll("[data-line]")).toHaveLength(2);
-    // A click on a target picks nothing.
-    await user.click(button(`Target of ${SMOKE}`));
-    expect(button("Continue with 2 picked")).toBeEnabled();
+
+    await user.click(button(origin(MOLOTOV)));
+    expect(checkbox(MOLOTOV)).not.toBeChecked();
+    button(origin(MOLOTOV)).focus();
+    await user.keyboard("{Enter}");
+    expect(checkbox(MOLOTOV)).toBeChecked();
+    expect(button(origin(MOLOTOV))).toHaveFocus();
 
     // A filter hides picked throws, but they stay picked.
     await user.click(button("Smoke"));
@@ -131,6 +167,38 @@ describe("picking throws", () => {
     expect(button("Continue with 1 picked")).toBeEnabled();
     await user.click(button("Clear"));
     expect(button("Continue with 0 picked")).toBeDisabled();
+  });
+
+  it("puts the markers on their levels and says when a throw changes it", async () => {
+    const user = userEvent.setup();
+    const [upper] = map.layers;
+    const lower = { ...upper, id: "2", slug: "lower", name: "Lower" };
+    render(
+      <DemoThrows
+        map={{ ...map, layers: [upper, lower] }}
+        throws={[throws[0], demoThrow("d", { round: 3, targetLayer: "lower" })]}
+      />,
+    );
+    const VENT = "Round 3, ropz: Smoke";
+    const from = `${origin(VENT)} on Default`;
+    const to = `${landing(VENT)} on Lower`;
+
+    expect(button(from)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: to })).toBeNull();
+    const items = within(
+      screen.getByRole("region", { name: "Throws" }),
+    ).getAllByRole("listitem");
+    expect(items[0]).not.toHaveTextContent("lands on");
+    expect(items[1]).toHaveTextContent("lands on Lower");
+
+    // A picked throw shows its other end, too, but faintly.
+    await user.click(button(from));
+    expect(button(to)).toHaveClass("opacity-50");
+
+    await user.click(screen.getByRole("tab", { name: "Lower" }));
+    expect(button(to)).not.toHaveClass("opacity-50");
+    expect(button(from)).toHaveClass("opacity-50");
+    expect(screen.queryByRole("button", { name: origin(SMOKE) })).toBeNull();
   });
 
   it("takes at most 50 throws", async () => {

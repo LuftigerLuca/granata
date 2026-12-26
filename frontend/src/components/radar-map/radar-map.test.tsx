@@ -206,6 +206,55 @@ describe("markers and lines", () => {
     );
   });
 
+  it("draws a muted marker smaller and paler, but as easy to hit", () => {
+    const { svg } = renderMap({
+      markers: [marker("a", 1, -1), marker("b", 2, -2, { muted: true })],
+    });
+    const radii = (id: string) =>
+      [...svg.querySelectorAll(`[data-marker="${id}"] circle`)].map((c) =>
+        Number(c.getAttribute("r")),
+      );
+
+    const [dot, area] = radii("a");
+    const [mutedDot, mutedArea] = radii("b");
+    expect(mutedDot).toBeLessThan(dot);
+    expect(mutedArea).toBe(area);
+    expect(screen.getByRole("button", { name: "Marker b" })).toHaveClass(
+      "opacity-65",
+    );
+  });
+
+  it("draws selected markers above the muted ones, where they can be clicked", () => {
+    const onMarkerClick = vi.fn();
+    const onMapClick = vi.fn();
+    const markers = [
+      marker("the first", 1, -1, { selected: true }),
+      marker("b", 2, -2, { muted: true }),
+    ];
+    const { svg } = renderMap({ markers, onMarkerClick, onMapClick });
+
+    const raised = svg.querySelectorAll("[data-raised]");
+    expect(raised).toHaveLength(1);
+    expect(svg.lastElementChild).toBe(raised[0]);
+    expect(raised[0]).toHaveAttribute(
+      "href",
+      `#${screen.getByRole("button", { name: "Marker the first" }).id}`,
+    );
+    fireEvent.click(raised[0]);
+    expect(onMarkerClick).toHaveBeenCalledExactlyOnceWith(markers[0]);
+    expect(onMapClick).not.toHaveBeenCalled();
+  });
+
+  it("does not fail without a handler for a marker above the others", () => {
+    const { svg } = renderMap({
+      markers: [
+        marker("a", 1, -1, { selected: true }),
+        marker("b", 2, -2, { muted: true }),
+      ],
+    });
+    fireEvent.click(svg.querySelector("[data-raised]")!);
+  });
+
   it("draws lines between game positions", () => {
     const { svg } = renderMap({
       lines: [{ id: "l", from: { x: 100, y: -100 }, to: { x: 400, y: -250 } }],
