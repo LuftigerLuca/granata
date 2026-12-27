@@ -27,12 +27,22 @@ func (s service) liveUser(ctx context.Context, session *string, id uuid.UUID) (l
 	if err != nil {
 		return live.User{}, strats.Strat{}, err
 	}
+	return s.liveStrat(ctx, user, id)
+}
+
+func (s service) liveStrat(ctx context.Context, user auth.User, id uuid.UUID) (live.User, strats.Strat, error) {
 	strat, _, err := s.strats.Get(ctx, user.Access(), id)
 	return live.User{ID: user.ID, Name: user.Username, Owner: strat.Owner == ""}, strat, err
 }
 
 func (s service) WatchStrat(ctx context.Context, request api.WatchStratRequestObject) (api.WatchStratResponseObject, error) {
-	user, _, err := s.liveUser(ctx, request.Params.GranataSession, request.Id)
+	// A page that is left open connects again on its own, which must not count as activity of the user.
+	token := valueOr(request.Params.GranataSession, "")
+	account, err := s.auth.CheckSession(ctx, token)
+	var user live.User
+	if err == nil {
+		user, _, err = s.liveStrat(ctx, account, request.Id)
+	}
 	switch {
 	case errors.Is(err, auth.ErrUnauthenticated):
 		return api.WatchStrat401JSONResponse(unauthenticated()), nil
@@ -45,7 +55,7 @@ func (s service) WatchStrat(ctx context.Context, request api.WatchStratRequestOb
 		Body: &liveEvents{
 			ctx: ctx, stream: s.live.Watch(request.Id, user), user: user,
 			loggedIn: func() bool {
-				_, err := s.authenticate(ctx, request.Params.GranataSession)
+				_, err := s.auth.CheckSession(ctx, token)
 				return err == nil
 			},
 		},

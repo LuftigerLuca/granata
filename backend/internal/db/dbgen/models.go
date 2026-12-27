@@ -585,4 +585,6 @@ type User struct {
 	CreatedAt    pgtype.Timestamptz
 	IsAdmin      bool
 	BlockedAt    pgtype.Timestamptz
+	LastActiveAt pgtype.Timestamptz
+	NewsSince    pgtype.Timestamptz
 }

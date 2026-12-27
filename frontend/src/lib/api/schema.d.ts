@@ -239,6 +239,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What other users have added since the last visit of the user
+         * @description New lineups, sets and strats on active maps, the newest first. A visit ends after
+         *     4 hours without a request; what is new stays in the list until the next
+         *     visit starts. On the very first visit only what was added since the registration
+         *     is new. Several new lineups of one user on the same map are one entry.
+         */
+        get: operations["listNews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sets": {
         parameters: {
             query?: never;
@@ -1236,6 +1259,33 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        News: {
+            items: components["schemas"]["NewsEntry"][];
+            /** @description The number of entries, including the ones that are not in `items`. */
+            total: number;
+        };
+        NewsEntry: {
+            /** @enum {string} */
+            kind: "lineup" | "set" | "strat";
+            /**
+             * Format: uuid
+             * @description The lineup, set or strat. Of several lineups it is the newest one.
+             */
+            id: string;
+            /** @description The title or name of what `id` stands for. */
+            title: string;
+            /** @description How many new lineups the entry stands for. Always 1 for a set and a strat. */
+            count: number;
+            /** @description The slug of the map. */
+            map: string;
+            /** @description The username of the owner. */
+            owner: string;
+            /**
+             * Format: date-time
+             * @description When it was added. Of several lineups it is the time of the newest one.
+             */
+            createdAt: string;
         };
         /** @description The data of a new set. */
         NewLineupSet: components["schemas"]["LineupSetInput"] & {
@@ -2307,6 +2357,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listNews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The news of the user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["News"];
                 };
             };
             /** @description There is no valid session (`unauthenticated`). */

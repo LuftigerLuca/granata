@@ -141,7 +141,7 @@ func (f *fakeLineups) Delete(_ context.Context, user access.User, id uuid.UUID) 
 }
 
 func newLineupServer(f *fakeLineups, a *fakeAuth) http.Handler {
-	return server.New(fakePinger{}, a, &fakeMaps{}, f, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{})
+	return server.New(fakePinger{}, a, &fakeMaps{}, f, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{})
 }
 
 type endpoint struct {

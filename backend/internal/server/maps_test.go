@@ -94,7 +94,7 @@ func decodeMap(t *testing.T, raw []byte) {
 
 func TestListMaps(t *testing.T) {
 	t.Run("returns the maps with their layers", func(t *testing.T) {
-		h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{list: []maps.Map{testMap}}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{})
+		h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{list: []maps.Map{testMap}}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{})
 		rec := send(h, http.MethodGet, "/maps", "", true)
 
 		if rec.Code != http.StatusOK {
@@ -108,7 +108,7 @@ func TestListMaps(t *testing.T) {
 	})
 
 	t.Run("an empty pool is an empty list", func(t *testing.T) {
-		h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{})
+		h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{})
 		rec := send(h, http.MethodGet, "/maps", "", true)
 		if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != "[]" {
 			t.Errorf("answer = %d %q, want 200 []", rec.Code, rec.Body)
@@ -129,7 +129,7 @@ func TestListMaps(t *testing.T) {
 	}
 	for _, tt := range failures {
 		t.Run(tt.name, func(t *testing.T) {
-			rec := send(server.New(fakePinger{}, tt.auth, tt.maps, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{}), http.MethodGet, "/maps", "", tt.session)
+			rec := send(server.New(fakePinger{}, tt.auth, tt.maps, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{}), http.MethodGet, "/maps", "", tt.session)
 			if rec.Code != tt.want {
 				t.Errorf("status = %d, want %d", rec.Code, tt.want)
 			}
@@ -140,7 +140,7 @@ func TestListMaps(t *testing.T) {
 func TestGetMap(t *testing.T) {
 	t.Run("returns the map of the slug", func(t *testing.T) {
 		f := &fakeMaps{get: testMap}
-		rec := send(server.New(fakePinger{}, &fakeAuth{}, f, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{}), http.MethodGet, "/maps/nuke", "", true)
+		rec := send(server.New(fakePinger{}, &fakeAuth{}, f, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{}), http.MethodGet, "/maps/nuke", "", true)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want 200 (%s)", rec.Code, rec.Body)
@@ -153,7 +153,7 @@ func TestGetMap(t *testing.T) {
 
 	t.Run("unknown map", func(t *testing.T) {
 		f := &fakeMaps{getErr: maps.ErrNotFound}
-		rec := send(server.New(fakePinger{}, &fakeAuth{}, f, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{}), http.MethodGet, "/maps/atlantis", "", true)
+		rec := send(server.New(fakePinger{}, &fakeAuth{}, f, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{}), http.MethodGet, "/maps/atlantis", "", true)
 
 		if rec.Code != http.StatusNotFound || errorCode(t, rec) != "not_found" {
 			t.Errorf("answer = %d %s, want 404 not_found", rec.Code, rec.Body)
@@ -174,7 +174,7 @@ func TestGetMap(t *testing.T) {
 	}
 	for _, tt := range failures {
 		t.Run(tt.name, func(t *testing.T) {
-			rec := send(server.New(fakePinger{}, tt.auth, tt.maps, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{}), http.MethodGet, "/maps/nuke", "", tt.session)
+			rec := send(server.New(fakePinger{}, tt.auth, tt.maps, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{}), http.MethodGet, "/maps/nuke", "", tt.session)
 			if rec.Code != tt.want {
 				t.Errorf("status = %d, want %d", rec.Code, tt.want)
 			}

@@ -7,10 +7,21 @@ RETURNING *;
 SELECT * FROM users WHERE username = $1;
 
 -- name: GetUserBySessionTokenHash :one
-SELECT u.*
+SELECT sqlc.embed(u), (u.last_active_at < now() - interval '1 minute')::boolean AS activity_outdated
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.expires_at > now() AND u.blocked_at IS NULL;
+
+-- After 4 hours without activity a new visit starts, and the news are what was added since the
+-- last one ended. The 30 seconds before that are for content that was still being written then:
+-- created_at is the start of the transaction, and a copy can take 15 seconds (copyTimeout in
+-- internal/lineups) until others see it. Requests arrive in parallel: the second one waits for the first, sees the new
+-- time and changes nothing.
+-- name: MarkActive :exec
+UPDATE users SET
+    news_since = CASE WHEN last_active_at < now() - interval '4 hours' THEN last_active_at - interval '30 seconds' ELSE news_since END,
+    last_active_at = now()
+WHERE id = @id AND last_active_at < now() - interval '1 minute';
 
 -- name: CreateInvitation :one
 INSERT INTO invitations (code_hash, created_by, expires_at)

@@ -127,7 +127,7 @@ func (f *fakeStrats) Copy(_ context.Context, user, source uuid.UUID) (strats.Str
 }
 
 func newStratServer(f *fakeStrats, a *fakeAuth) http.Handler {
-	return server.New(fakePinger{}, a, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, f, &fakeUsage{}, live.NewHub(), server.Options{})
+	return server.New(fakePinger{}, a, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, f, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{})
 }
 
 func TestStratEndpoints(t *testing.T) {

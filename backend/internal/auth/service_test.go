@@ -326,6 +326,8 @@ func TestDatabaseFailuresAreReported(t *testing.T) {
 	})
 	t.Run("authenticate", func(t *testing.T) {
 		sweep(t, pool, func(s *Service) error {
+			// So that the activity is written, too.
+			idle(t, pool, "alice", "5 hours")
 			_, err := s.Authenticate(ctx, session.Token)
 			return err
 		})

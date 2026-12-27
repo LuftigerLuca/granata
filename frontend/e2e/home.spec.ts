@@ -16,19 +16,16 @@ test("a new account is told where to start", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("the start page shows the maps and the latest set", async ({ page }) => {
+test("the start page shows the maps before the news", async ({ page }) => {
   await register(page, uniqueUsername(), createInvitationCode());
   await createLineup(page, { title: "Window smoke" });
-  // Unique, because the page shows the sets of all users.
-  const set = `Set of ${uniqueUsername()}`;
-  await page.request.post("/api/sets", { data: { map: "mirage", name: set } });
 
   await page.goto("/");
-  const latest = page.getByRole("link", { name: set });
-  await expect(latest).toContainText("Mirage");
+  const news = page.getByRole("heading", { name: "New since your last visit" });
   const map = page.getByRole("link", { name: "Mirage", exact: true });
+  await expect(news).toBeVisible();
   expect((await map.boundingBox())!.y).toBeLessThan(
-    (await latest.boundingBox())!.y,
+    (await news.boundingBox())!.y,
   );
   await expect(page.getByRole("button", { name: /invit/i })).toBeVisible();
   // The hint is only for users without lineups.

@@ -117,6 +117,8 @@ func TestMigrateCreatesTheExpectedSchema(t *testing.T) {
 		"users.created_at timestamp with time zone NO",
 		"users.id uuid NO",
 		"users.is_admin boolean NO",
+		"users.last_active_at timestamp with time zone NO",
+		"users.news_since timestamp with time zone NO",
 		"users.password_hash text NO",
 		"users.username text NO",
 		"map_layers.altitude_max double precision YES",

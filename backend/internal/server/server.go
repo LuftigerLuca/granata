@@ -25,6 +25,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/live"
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
+	"github.com/LuftigerLuca/granata/backend/internal/news"
 	"github.com/LuftigerLuca/granata/backend/internal/stratplan"
 	"github.com/LuftigerLuca/granata/backend/internal/strats"
 	"github.com/LuftigerLuca/granata/backend/internal/usage"
@@ -50,6 +51,7 @@ type Auth interface {
 	Login(ctx context.Context, client, username, password string) (auth.User, auth.Session, error)
 	Logout(ctx context.Context, token string) error
 	Authenticate(ctx context.Context, token string) (auth.User, error)
+	CheckSession(ctx context.Context, token string) (auth.User, error)
 	CreateInvitation(ctx context.Context, createdBy uuid.NullUUID) (auth.Invitation, error)
 	ResetPassword(ctx context.Context, client, token, password string) (uuid.UUID, error)
 
@@ -135,6 +137,11 @@ type Usage interface {
 	Measure(ctx context.Context) (usage.Usage, error)
 }
 
+// News is what the handlers need from the service that knows what is new for a user.
+type News interface {
+	List(ctx context.Context, user uuid.UUID) (news.News, error)
+}
+
 // Options configures the handler.
 type Options struct {
 	// CookieSecure marks the session cookie as Secure.
@@ -146,8 +153,8 @@ type Options struct {
 
 // New returns the HTTP handler of the backend. The routes and the shape of
 // every response are defined by api/openapi.yaml.
-func New(db Pinger, authSvc Auth, mapsSvc Maps, lineupsSvc Lineups, demosSvc Demos, stratsSvc Strats, usageSvc Usage, hub *live.Hub, opts Options) http.Handler {
-	svc := service{db: db, auth: authSvc, maps: mapsSvc, lineups: lineupsSvc, demos: demosSvc, strats: stratsSvc, usage: usageSvc, live: hub, cookieSecure: opts.CookieSecure}
+func New(db Pinger, authSvc Auth, mapsSvc Maps, lineupsSvc Lineups, demosSvc Demos, stratsSvc Strats, usageSvc Usage, newsSvc News, hub *live.Hub, opts Options) http.Handler {
+	svc := service{db: db, auth: authSvc, maps: mapsSvc, lineups: lineupsSvc, demos: demosSvc, strats: stratsSvc, usage: usageSvc, news: newsSvc, live: hub, cookieSecure: opts.CookieSecure}
 	return withClient(svc.adminOnly(newHandler(svc)), opts.TrustedProxies)
 }
 
@@ -173,6 +180,7 @@ type service struct {
 	demos        Demos
 	strats       Strats
 	usage        Usage
+	news         News
 	live         *live.Hub
 	cookieSecure bool
 }
