@@ -21,6 +21,10 @@ export const playerName = ({ slot, name }: StratPlayer) =>
 export const phaseName = ({ name }: StratPhase, index: number) =>
   name.trim() || `Phase ${index + 1}`;
 
+/** The number and the name of a phase. */
+export const phaseTitle = ({ phases }: StratPlan, index: number) =>
+  `${index + 1}. ${phaseName(phases[index], index)}`;
+
 /** What a player does in a phase; nothing if there is no entry. */
 export function moveOf(phase: StratPhase, slot: number): StratMove {
   return (

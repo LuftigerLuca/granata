@@ -36,7 +36,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} ${barlowCondensed.variable} dark h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      {/* On paper it is no flex box, because browsers split those badly between pages. */}
+      <body className="min-h-full flex flex-col print:block">{children}</body>
     </html>
   );
 }

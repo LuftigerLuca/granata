@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import {
   createInvitationCode,
@@ -386,5 +387,203 @@ test("a strat is played phase by phase", async ({ page }) => {
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Play", exact: true }),
+  ).toBeVisible();
+});
+
+/** Creates a strat of the user on the page with two phases, the first one on both levels of Nuke. */
+async function createNukeStrat(page: Page, name: string) {
+  const created = await page.request.post("/api/strats", {
+    data: { map: "nuke", side: "t", name, description: "Fast and loud." },
+  });
+  const url = `/api/strats/${(await created.json()).id}`;
+  const { strat, plan } = await (await page.request.get(url)).json();
+  const at = (x: number, y: number, layer = "default") => ({ x, y, layer });
+  const id = () => crypto.randomUUID();
+  const [phase] = plan.phases;
+  plan.players = [
+    { slot: 1, name: "Entry" },
+    { slot: 2, name: "Support" },
+    { slot: 3, name: "" },
+  ];
+  plan.phases = [
+    {
+      ...phase,
+      name: "Take ramp",
+      note: "Wait for the smoke.",
+      moves: [
+        {
+          slot: 1,
+          note: "Clear ramp",
+          path: [
+            at(-1500, -1000),
+            at(0, -1000),
+            at(900, -600, "lower"),
+            at(600, -500),
+          ],
+          view: 45,
+        },
+        { slot: 2, note: "", path: [at(-1600, -1400), at(-400, -1500)] },
+      ],
+      throws: [
+        {
+          id: id(),
+          slot: 2,
+          grenadeType: "smoke",
+          from: at(-900, -1450),
+          to: at(400, -300),
+        },
+      ],
+      enemies: [{ id: id(), position: at(700, -1100, "lower"), text: "AWP" }],
+      bomb: { carrier: 1 },
+    },
+    {
+      ...phase,
+      id: id(),
+      name: "Plant",
+      moves: [{ slot: 3, note: "Watch the back", path: [at(600, -800)] }],
+      bomb: { planted: at(600, -700) },
+    },
+  ];
+  const saved = await page.request.put(url, {
+    data: {
+      version: strat.version,
+      name,
+      description: "Fast and loud.",
+      plan,
+    },
+  });
+  expect(saved.status()).toBe(200);
+  return strat.id as string;
+}
+
+test("somebody else prints a strat with all phases", async ({
+  page,
+  browser,
+}) => {
+  const owner = uniqueUsername();
+  await register(page, owner, createInvitationCode());
+  const id = await createNukeStrat(page, "Ramp rush");
+
+  const other = await browser.newPage();
+  await register(other, uniqueUsername(), createInvitationCode());
+  await other.goto(`/strats/${id}`);
+  await other.getByRole("link", { name: "Print view" }).focus();
+  await other.keyboard.press("Enter");
+  await expect(other).toHaveURL(new RegExp(`/strats/${id}/print$`));
+
+  const main = other.getByRole("main");
+  await expect(
+    main.getByRole("heading", { name: "Ramp rush", level: 1 }),
+  ).toBeVisible();
+  await expect(main.getByText(`Nuke · T · by ${owner}`)).toBeVisible();
+  await expect(main.getByText("Fast and loud.")).toBeVisible();
+  await expect(main.getByRole("heading", { level: 2 })).toHaveText([
+    "1. Take ramp",
+    "2. Plant",
+  ]);
+  const first = main.getByRole("region", { name: "1. Take ramp" });
+  // The first phase leads over both levels, the second stays on one.
+  await expect(first.getByRole("img")).toHaveCount(2);
+  await expect(
+    main.getByRole("region", { name: "2. Plant" }).getByRole("img"),
+  ).toHaveCount(1);
+  await expect(first).toContainText("Wait for the smoke.");
+  await expect(first).toContainText("Clear ramp");
+  await expect(first).toContainText("AWP");
+  await expect(other.getByRole("navigation")).toHaveCount(0);
+
+  await other.evaluate(() => {
+    window.print = () => document.body.setAttribute("data-printed", "");
+  });
+  await main.getByRole("button", { name: "Print" }).click();
+  await expect(other.locator("body")).toHaveAttribute("data-printed");
+
+  await other.emulateMedia({ media: "print" });
+  await expect(main.getByRole("button")).toHaveCount(0);
+  await expect(main.getByRole("link")).toHaveCount(0);
+  await expect(other.locator("body")).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
+  if (process.env.SHOTS) {
+    await other.pdf({ path: `${process.env.SHOTS}/print.pdf`, format: "A4" });
+  }
+  await other.emulateMedia({ media: "screen" });
+  await other.getByRole("link", { name: "Back to the strat" }).click();
+  await expect(other).toHaveURL(new RegExp(`/strats/${id}$`));
+  // The paper stays on its page.
+  await expect(other.locator("body")).not.toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
+  await other.close();
+});
+
+test("a highlighted player is highlighted on paper, too", async ({ page }) => {
+  await register(page, uniqueUsername(), createInvitationCode());
+  const id = await createNukeStrat(page, "Ramp rush");
+  await page.goto(`/strats/${id}`);
+  await page
+    .getByRole("group", { name: "Highlight a player" })
+    .getByRole("button", { name: "Entry" })
+    .click();
+  await page.getByRole("link", { name: "Print view" }).click();
+  await expect(page).toHaveURL(/\/print\?player=1$/);
+  const first = page.getByRole("region", { name: "1. Take ramp" });
+  await expect(first.getByText("Clear ramp")).toBeVisible();
+  await expect(first.getByText("Support")).toHaveCount(0);
+  await expect(first.locator('[data-path="path 2"]').first()).toHaveCSS(
+    "opacity",
+    "0.25",
+  );
+  await expect(first.locator('[data-path="path 1"]').first()).toHaveCSS(
+    "opacity",
+    "1",
+  );
+});
+
+test("a phase is downloaded as an image", async ({ page }) => {
+  await register(page, uniqueUsername(), createInvitationCode());
+  const id = await createNukeStrat(page, "Rampe: schnell & laut/ä");
+  await page.goto(`/strats/${id}`);
+  const button = page.getByRole("button", { name: "Download phase as image" });
+
+  /** Downloads the shown phase and returns the file name and the image. */
+  async function download() {
+    const waiting = page.waitForEvent("download");
+    await button.click();
+    const file = await waiting;
+    const path = await file.path();
+    if (process.env.SHOTS) {
+      await file.saveAs(`${process.env.SHOTS}/${file.suggestedFilename()}`);
+    }
+    return { name: file.suggestedFilename(), data: await readFile(path) };
+  }
+
+  const both = await download();
+  expect(both.name).toBe("rampe-schnell-laut-a-phase-1-take-ramp.png");
+  // The size is in the header of a PNG.
+  expect(both.data.subarray(1, 4).toString()).toBe("PNG");
+  expect(both.data.readUInt32BE(16)).toBe(1600);
+  expect(both.data.readUInt32BE(20)).toBe(1024);
+
+  await page.getByRole("button", { name: "Next phase" }).click();
+  const plant = await download();
+  expect(plant.name).toBe("rampe-schnell-laut-a-phase-2-plant.png");
+
+  // The zoom of the map does not matter, a highlighted player does.
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  expect((await download()).data.equals(plant.data)).toBe(true);
+  await page
+    .getByRole("group", { name: "Highlight a player" })
+    .getByRole("button", { name: "Entry" })
+    .click();
+  expect((await download()).data.equals(plant.data)).toBe(false);
+
+  await page.route("**/radar/*.png", (route) => route.abort());
+  await page.reload();
+  await button.click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "could not be created" }),
   ).toBeVisible();
 });
