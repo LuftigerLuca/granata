@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -231,7 +232,7 @@ func TestAFailedCopyLeavesNothingBehind(t *testing.T) {
 	}
 
 	f.files.writeErr = errDisk
-	if err := copySet(f.svc); !errors.Is(err, errDisk) {
+	if err := copySet(f.svc); !errors.Is(err, errDisk) || !errors.Is(err, lineups.ErrStorage) {
 		t.Errorf("a full disk = %v, want its error", err)
 	}
 	f.files.writeErr = nil
@@ -239,7 +240,7 @@ func TestAFailedCopyLeavesNothingBehind(t *testing.T) {
 
 	stored := f.files.files
 	f.files.files = map[string]string{}
-	if err := copySet(f.svc); !errors.Is(err, errNoFile) {
+	if err := copySet(f.svc); !errors.Is(err, errNoFile) || !errors.Is(err, lineups.ErrStorage) {
 		t.Errorf("a missing file = %v, want its error", err)
 	}
 	check(t, 0)
@@ -268,4 +269,34 @@ func TestAFailedCopyLeavesNothingBehind(t *testing.T) {
 		_, _, err := newService(db, f.files).CopySharedLineup(ctx, bobby, f.lineupToken)
 		return err
 	})
+}
+
+func TestOnlyTwoCopiesRunAtTheSameTime(t *testing.T) {
+	f := newCopyFixture(t)
+	const carol = "00000000-0000-0000-0000-0000000000c3"
+	if _, err := f.pool.Exec(context.Background(), `INSERT INTO users (id, username, password_hash) VALUES ($1, 'carol', 'hash')`, carol); err != nil {
+		t.Fatal(err)
+	}
+	started, finish := make(chan struct{}), make(chan struct{})
+	slow := newService(f.pool, hookedFiles{&lockedFiles{fakeFiles: f.files}, func(context.Context) { started <- struct{}{}; <-finish }})
+
+	var wg sync.WaitGroup
+	for _, user := range []uuid.UUID{bobby, uuid.MustParse(carol)} {
+		wg.Go(func() {
+			if _, _, err := slow.CopySharedLineup(context.Background(), user, f.lineupToken); err != nil {
+				t.Errorf("CopySharedLineup() = %v", err)
+			}
+		})
+		<-started
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if _, _, err := slow.CopySharedLineup(ctx, alice, f.lineupToken); !errors.Is(err, lineups.ErrStorage) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("a third copy = %v, want it to wait and then ErrStorage", err)
+	}
+	close(finish)
+	wg.Wait()
+	if _, created, err := slow.CopySharedLineup(context.Background(), alice, f.lineupToken); err != nil || created {
+		t.Errorf("a copy after them = %v, %v, want the lineup of the owner", created, err)
+	}
 }

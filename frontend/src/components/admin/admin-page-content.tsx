@@ -104,7 +104,9 @@ export async function AllDemosContent() {
             <div key={term} className="rounded-lg border bg-card p-4">
               <dt className="text-sm text-muted-foreground">{term}</dt>
               <dd className="text-lg font-medium">
-                {megabytes(Number(bytes))}
+                {bytes === undefined
+                  ? "Not available"
+                  : megabytes(Number(bytes))}
               </dd>
             </div>
           ))}

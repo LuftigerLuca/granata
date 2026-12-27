@@ -116,3 +116,10 @@ ORDER BY position;
 DELETE FROM lineup_media m USING lineups l
 WHERE m.id = @media_id AND l.id = @lineup_id AND l.id = m.lineup_id AND (l.owner_id = @user_id OR @is_admin::boolean)
 RETURNING m.storage_path;
+
+-- For the command that moves the files to another storage.
+-- name: ListAllImagePaths :many
+SELECT storage_path FROM lineup_media WHERE kind = 'image' ORDER BY storage_path;
+
+-- name: IsMediaPathUsed :one
+SELECT EXISTS (SELECT 1 FROM lineup_media WHERE storage_path = $1);

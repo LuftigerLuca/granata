@@ -15,6 +15,27 @@ services:
       timeout: 3s
       retries: 30
 
+  # The S3 service for the screenshots. It has no port outside of this network. The metadata are
+  # files of their own (--sidecar), because tar would lose extended attributes in a backup.
+  # The tests of the backend start the same image and command (internal/testutil/s3.go).
+  s3:
+    image: versity/versitygw:v1.12.0
+    restart: unless-stopped
+    entrypoint:
+      - sh
+      - -c
+      - mkdir -p /data/objects /data/meta && exec versitygw --quiet --health /healthz posix --fsync --sidecar /data/meta /data/objects
+    environment:
+      ROOT_ACCESS_KEY: ${S3_ACCESS_KEY:-granata}
+      ROOT_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env, see docs/deployment.md}
+    volumes:
+      - s3-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:7070/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
   backend:
     image: ghcr.io/luftigerluca/granata-backend:${GRANATA_VERSION:-latest}
     restart: unless-stopped
@@ -22,6 +43,13 @@ services:
       DATABASE_URL: postgres://granata:${POSTGRES_PASSWORD}@db:5432/granata?sslmode=disable
       # Exactly one reverse proxy is in front: Caddy from below or your own.
       TRUSTED_PROXIES: "1"
+      # The service from above, or an external bucket from .env. The backend also starts
+      # without it, so it does not depend on it.
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://s3:7070}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-screenshots}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-granata}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env, see docs/deployment.md}
     volumes:
       - media-data:/var/lib/granata/media
     depends_on:
@@ -71,6 +99,7 @@ services:
 
 volumes:
   db-data:
+  s3-data:
   media-data:
   radar-data:
   caddy-data:

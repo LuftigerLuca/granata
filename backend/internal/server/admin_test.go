@@ -110,7 +110,7 @@ func (f *fakeLineups) DeleteTag(_ context.Context, id uuid.UUID) error {
 type fakeUsage struct{ err error }
 
 func (f *fakeUsage) Measure(context.Context) (usage.Usage, error) {
-	return usage.Usage{Screenshots: 1, Demos: 2, Database: 3}, f.err
+	return usage.Usage{Screenshots: new(int64(1)), Demos: 2, Database: 3}, f.err
 }
 
 // adminFakes are the services behind the operations of the admins.

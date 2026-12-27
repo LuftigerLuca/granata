@@ -20,7 +20,7 @@ func TestFilesAreStoredReadAndRemoved(t *testing.T) {
 	}
 	defer func() { _ = dir.Close() }()
 
-	if err := dir.Write("a.webp", []byte("content")); err != nil {
+	if err := dir.WriteAt("a.webp", []byte("content"), 0); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := dir.Read("a.webp"); err != nil || string(got) != "content" {
@@ -57,7 +57,7 @@ func TestALargeFileIsWrittenInParts(t *testing.T) {
 	if got, err := io.ReadAll(file); err != nil || string(got) != "first second" {
 		t.Errorf("content = %q, %v", got, err)
 	}
-	if err := dir.Write("b", nil); err != nil {
+	if err := dir.WriteAt("b", nil, 0); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := dir.Names(); err != nil || !slices.Equal(got, []string{"a", "b"}) {
@@ -79,9 +79,6 @@ func TestNoNameLeadsOutOfTheDirectory(t *testing.T) {
 
 	if _, err := dir.Read("../secret"); err == nil {
 		t.Error("Read() left the directory")
-	}
-	if err := dir.Write("../secret", nil); err == nil {
-		t.Error("Write() left the directory")
 	}
 	if err := dir.WriteAt("../secret", nil, 0); err == nil {
 		t.Error("WriteAt() left the directory")
@@ -126,7 +123,7 @@ func TestSizeCountsTheFilesOfTheDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = below.Close() }()
-	if err := errors.Join(dir.Write("a", []byte("123")), dir.Write("b", []byte("4567")), below.Write("c", []byte("89"))); err != nil {
+	if err := errors.Join(dir.WriteAt("a", []byte("123"), 0), dir.WriteAt("b", []byte("4567"), 0), below.WriteAt("c", []byte("89"), 0)); err != nil {
 		t.Fatal(err)
 	}
 

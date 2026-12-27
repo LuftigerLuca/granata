@@ -1399,6 +1399,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "503":
+          description: The storage of the screenshots is not reachable (`storage_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /lineups/{id}/media/{mediaId}:
     get:
       operationId: getLineupMedia
@@ -1437,6 +1443,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: There is no such screenshot (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: The storage of the screenshots is not reachable (`storage_unavailable`).
           content:
             application/json:
               schema:
@@ -1783,6 +1795,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "503":
+          description: The storage of the screenshots is not reachable (`storage_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /shared/lineups/{token}/media/{mediaId}:
     get:
       operationId: getSharedLineupMedia
@@ -1821,6 +1839,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: The token is unknown or was revoked, or it does not lead to this screenshot (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: The storage of the screenshots is not reachable (`storage_unavailable`).
           content:
             application/json:
               schema:
@@ -1894,6 +1918,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "503":
+          description: The storage of the screenshots is not reachable (`storage_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /shared/sets/{token}/media/{mediaId}:
     get:
       operationId: getSharedSetMedia
@@ -1932,6 +1962,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: The token is unknown or was revoked, or it does not lead to this screenshot (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: The storage of the screenshots is not reachable (`storage_unavailable`).
           content:
             application/json:
               schema:
@@ -3724,11 +3760,12 @@ components:
           format: date-time
     StorageUsage:
       type: object
-      required: [screenshots, demos, database]
+      required: [demos, database]
       properties:
         screenshots:
           type: integer
           format: int64
+          description: Absent while the storage of the screenshots is not reachable.
         demos:
           type: integer
           format: int64

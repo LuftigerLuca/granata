@@ -1,4 +1,5 @@
-// Package storage keeps the uploaded files in one directory.
+// Package storage keeps the uploaded files: the screenshots in an S3 bucket and the demos in a
+// directory.
 package storage
 
 import (
@@ -28,11 +29,6 @@ func Open(path string) (*Dir, error) {
 
 // Close releases the directory.
 func (d *Dir) Close() error { return d.root.Close() }
-
-// Write stores a file. After a failure a part of it may exist.
-func (d *Dir) Write(name string, data []byte) error {
-	return d.root.WriteFile(name, data, 0o600)
-}
 
 // WriteAt writes a part of a file at the offset. It creates the file if needed.
 func (d *Dir) WriteAt(name string, data []byte, offset int64) error {

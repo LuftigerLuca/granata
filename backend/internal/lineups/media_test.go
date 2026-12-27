@@ -3,6 +3,7 @@ package lineups_test
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"slices"
 	"sync"
 	"testing"
@@ -15,25 +16,28 @@ import (
 
 var (
 	picture    = []byte("picture")
-	errNoFile  = errors.New("no such file")
+	errNoFile  = fs.ErrNotExist
 	errDisk    = errors.New("disk failure")
 	errPicture = errors.New("not a picture")
 )
 
 // fakeFiles keeps files in memory and can fail.
 type fakeFiles struct {
-	files               map[string]string
-	writeErr, removeErr error
+	files                        map[string]string
+	writeErr, readErr, removeErr error
 }
 
 func newFakeFiles() *fakeFiles { return &fakeFiles{files: map[string]string{}} }
 
-func (f *fakeFiles) Write(name string, data []byte) error {
+func (f *fakeFiles) Write(_ context.Context, name string, data []byte) error {
 	f.files[name] = string(data) // a failed write can leave a part behind
 	return f.writeErr
 }
 
-func (f *fakeFiles) Read(name string) ([]byte, error) {
+func (f *fakeFiles) Read(_ context.Context, name string) ([]byte, error) {
+	if f.readErr != nil {
+		return nil, f.readErr
+	}
 	data, ok := f.files[name]
 	if !ok {
 		return nil, errNoFile
@@ -41,11 +45,14 @@ func (f *fakeFiles) Read(name string) ([]byte, error) {
 	return []byte(data), nil
 }
 
-func (f *fakeFiles) Remove(name string) error {
-	if f.removeErr == nil {
+func (f *fakeFiles) Remove(ctx context.Context, names ...string) error {
+	if err := errors.Join(ctx.Err(), f.removeErr); err != nil {
+		return err
+	}
+	for _, name := range names {
 		delete(f.files, name)
 	}
-	return f.removeErr
+	return nil
 }
 
 // lockedFiles makes fakeFiles safe for parallel uploads.
@@ -54,16 +61,16 @@ type lockedFiles struct {
 	mu sync.Mutex
 }
 
-func (f *lockedFiles) Write(name string, data []byte) error {
+func (f *lockedFiles) Write(ctx context.Context, name string, data []byte) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.fakeFiles.Write(name, data)
+	return f.fakeFiles.Write(ctx, name, data)
 }
 
-func (f *lockedFiles) Remove(name string) error {
+func (f *lockedFiles) Remove(ctx context.Context, names ...string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.fakeFiles.Remove(name)
+	return f.fakeFiles.Remove(ctx, names...)
 }
 
 // newService returns a service whose normalization only marks the data.
@@ -212,8 +219,8 @@ func TestAFailedUploadLeavesNothingBehind(t *testing.T) {
 		t.Errorf("AddMedia() of a bad image = %v, want the error of the normalization", err)
 	}
 	files.writeErr = errDisk
-	if _, err := svc.AddMedia(ctx, member(alice), lineup.ID, picture); !errors.Is(err, errDisk) {
-		t.Errorf("AddMedia() without disk = %v, want the error of the disk", err)
+	if _, err := svc.AddMedia(ctx, member(alice), lineup.ID, picture); !errors.Is(err, errDisk) || !errors.Is(err, lineups.ErrStorage) {
+		t.Errorf("AddMedia() without disk = %v, want ErrStorage with the error of the disk", err)
 	}
 
 	if got, _ := svc.Get(ctx, member(alice), lineup.ID); len(got.Media) != 0 || len(files.files) != 0 {
@@ -233,8 +240,59 @@ func TestFileProblemsAfterTheUpload(t *testing.T) {
 
 	media = mustAdd(t, svc, lineup.ID, "two")
 	clear(files.files)
-	if _, err := svc.ReadMedia(ctx, lineup.ID, media.ID); !errors.Is(err, errNoFile) {
-		t.Errorf("ReadMedia() of a lost file = %v, want the error of the storage", err)
+	if _, err := svc.ReadMedia(ctx, lineup.ID, media.ID); !errors.Is(err, lineups.ErrNotFound) {
+		t.Errorf("ReadMedia() of a lost file = %v, want ErrNotFound", err)
+	}
+	files.readErr = errDisk
+	if _, err := svc.ReadMedia(ctx, lineup.ID, media.ID); !errors.Is(err, lineups.ErrStorage) {
+		t.Errorf("ReadMedia() without a disk = %v, want ErrStorage", err)
+	}
+}
+
+// hookedFiles runs a function before a file is stored.
+type hookedFiles struct {
+	lineups.Files
+	before func(ctx context.Context)
+}
+
+func (f hookedFiles) Write(ctx context.Context, name string, data []byte) error {
+	f.before(ctx)
+	return f.Files.Write(ctx, name, data)
+}
+
+func TestAnUploadHoldsNoConnectionWhileTheFileIsStored(t *testing.T) {
+	_, files, pool, lineup := mediaFixture(t)
+	held := int32(-1)
+	svc := newService(pool, hookedFiles{files, func(context.Context) { held = pool.Stat().AcquiredConns() }})
+
+	mustAdd(t, svc, lineup.ID, "picture")
+
+	if held != 0 {
+		t.Errorf("%d connections are in use while the file is stored, want 0", held)
+	}
+}
+
+// cancelingFiles gives up the request while a file is stored.
+type cancelingFiles struct {
+	*fakeFiles
+	cancel context.CancelFunc
+}
+
+func (f cancelingFiles) Write(ctx context.Context, name string, data []byte) error {
+	f.cancel()
+	return errors.Join(f.fakeFiles.Write(ctx, name, data), ctx.Err())
+}
+
+func TestAnUploadThatIsGivenUpLeavesNoFile(t *testing.T) {
+	_, files, pool, lineup := mediaFixture(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	svc := newService(pool, cancelingFiles{files, cancel})
+
+	if _, err := svc.AddMedia(ctx, member(alice), lineup.ID, picture); !errors.Is(err, context.Canceled) {
+		t.Errorf("AddMedia() = %v, want context.Canceled", err)
+	}
+	if len(files.files) != 0 {
+		t.Errorf("files = %v, want none", files.files)
 	}
 }
 

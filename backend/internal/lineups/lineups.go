@@ -136,6 +136,9 @@ type Service struct {
 	q     *dbgen.Queries
 	files Files
 
+	// copying has a place for every copy that may run at the same time.
+	copying chan struct{}
+
 	normalizing sync.Mutex
 	normalize   func(data []byte) ([]byte, error)
 }
@@ -143,7 +146,7 @@ type Service struct {
 // NewService returns a Service on top of db and files. normalize brings an uploaded
 // image into the stored format (imaging.Normalize).
 func NewService(db DB, files Files, normalize func(data []byte) ([]byte, error)) *Service {
-	return &Service{db: db, q: dbgen.New(db), files: files, normalize: normalize}
+	return &Service{db: db, q: dbgen.New(db), files: files, copying: make(chan struct{}, maxCopies), normalize: normalize}
 }
 
 // Create stores a new lineup of the owner.
@@ -360,7 +363,9 @@ func inTx[T any](ctx context.Context, s *Service, fn func(q *dbgen.Queries) (T, 
 	if err != nil {
 		return none, err
 	}
-	if err := tx.Commit(ctx); err != nil {
+	// Not canceled any more: the commit could go through while its answer is lost, and the
+	// caller would remove files that the rows need.
+	if err := tx.Commit(context.WithoutCancel(ctx)); err != nil {
 		return none, fmt.Errorf("commit: %w", err)
 	}
 	return result, nil

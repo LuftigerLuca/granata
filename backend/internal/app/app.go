@@ -30,7 +30,8 @@ import (
 )
 
 // Execute runs the command given on the command line: no argument starts the
-// server, "invite" prints a new invitation code, "admin <name>" makes an account an admin.
+// server, "invite" prints a new invitation code, "admin <name>" makes an account an admin and
+// "migrate-media" copies the screenshots from the media directory to the bucket.
 func Execute(ctx context.Context, args []string, getenv func(string) string, stdout io.Writer, log *slog.Logger) error {
 	switch {
 	case len(args) == 0:
@@ -39,8 +40,10 @@ func Execute(ctx context.Context, args []string, getenv func(string) string, std
 		return Invite(ctx, getenv, stdout, log)
 	case len(args) == 2 && args[0] == "admin":
 		return MakeAdmin(ctx, args[1], getenv, stdout)
+	case len(args) == 1 && args[0] == "migrate-media":
+		return MigrateMedia(ctx, getenv, stdout)
 	default:
-		return fmt.Errorf("unknown command %q (usage: server [invite | admin <name>])", strings.Join(args, " "))
+		return fmt.Errorf("unknown command %q (usage: server [invite | admin <name> | migrate-media])", strings.Join(args, " "))
 	}
 }
 
@@ -52,12 +55,7 @@ func Run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 	}
 	defer pool.Close()
 
-	files, err := storage.Open(cfg.MediaDir)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = files.Close() }()
-
+	screenshots := storage.NewBucket(cfg.S3)
 	demoFiles, err := storage.Open(filepath.Join(cfg.MediaDir, "demos"))
 	if err != nil {
 		return err
@@ -82,7 +80,7 @@ func Run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 	defer context.AfterFunc(ctx, hub.Close)()
 
 	log.Info("listening", "addr", ln.Addr().String())
-	handler := server.New(pool, auth.NewService(pool), maps.NewService(pool), lineups.NewService(pool, files, imaging.Normalize), demoSvc, strats.NewService(pool), usage.NewService(pool, files, demoFiles), hub, server.Options{CookieSecure: cfg.CookieSecure, TrustedProxies: cfg.TrustedProxies})
+	handler := server.New(pool, auth.NewService(pool), maps.NewService(pool), lineups.NewService(pool, screenshots, imaging.Normalize), demoSvc, strats.NewService(pool), usage.NewService(pool, screenshots, demoFiles), hub, server.Options{CookieSecure: cfg.CookieSecure, TrustedProxies: cfg.TrustedProxies})
 	return server.Serve(ctx, ln, handler)
 }
 
@@ -116,6 +114,31 @@ func MakeAdmin(ctx context.Context, username string, getenv func(string) string,
 		return err
 	}
 	_, err = fmt.Fprintf(stdout, "%s is an admin now.\n", username)
+	return err
+}
+
+// MigrateMedia copies the screenshots that are still in the media directory to the bucket and
+// prints what happened to them. It changes nothing in the directory and can run again.
+func MigrateMedia(ctx context.Context, getenv func(string) string, stdout io.Writer) error {
+	cfg, pool, err := open(ctx, getenv)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	old, err := storage.Open(cfg.MediaDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = old.Close() }()
+
+	moved, err := lineups.MigrateMedia(ctx, pool, old, storage.NewBucket(cfg.S3))
+	for _, name := range moved.Missing {
+		_, _ = fmt.Fprintf(stdout, "missing: %s\n", name)
+	}
+	_, _ = fmt.Fprintf(stdout, "%d copied, %d skipped, %d missing\n", moved.Copied, moved.Skipped, len(moved.Missing))
+	if err == nil && len(moved.Missing) > 0 {
+		err = fmt.Errorf("%d screenshots are neither in the bucket nor in %s", len(moved.Missing), cfg.MediaDir)
+	}
 	return err
 }
 

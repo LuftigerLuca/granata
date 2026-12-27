@@ -31,8 +31,8 @@ The concrete libraries (HTTP layer, query tooling, migrations, OpenAPI tooling) 
 Prerequisites: Go, Node (see `frontend/.nvmrc`), pnpm, Docker.
 
 ```sh
-cp .env.example .env                  # once, then set POSTGRES_PASSWORD (e.g. openssl rand -hex 16)
-docker compose up -d --build --wait   # Postgres, backend (:8080), frontend (:3000)
+cp .env.example .env                  # once, then set POSTGRES_PASSWORD and S3_SECRET_KEY (e.g. openssl rand -hex 16)
+docker compose up -d --build --wait   # Postgres, S3 (screenshots), backend (:8080), frontend (:3000)
 docker compose exec -T backend server invite   # prints an invitation code (the first account needs one)
 docker compose exec -T backend server admin <name>   # makes an existing account an admin
 docker compose down -v                # stop and remove volumes
@@ -40,7 +40,7 @@ docker compose down -v                # stop and remove volumes
 
 API contract: `api/openapi.yaml` is the source of truth. Change it first, then regenerate (`go generate ./...` in `backend/`, `pnpm generate:api` in `frontend/`) and commit the generated files. CI fails when they are out of date.
 
-Backend (`backend/`; the tests start Postgres through Testcontainers and need Docker):
+Backend (`backend/`; the tests start Postgres and VersityGW through Testcontainers and need Docker):
 
 ```sh
 go generate ./...
