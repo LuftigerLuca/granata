@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/auth/constants";
 import { loginPath } from "@/lib/auth/return-path";
 
-const PUBLIC_PATHS = ["/login", "/register"];
+const PUBLIC_PATHS = ["/login", "/register", "/reset-password"];
 
 /**
  * Optimistic check: visitors without a session cookie are sent to the login

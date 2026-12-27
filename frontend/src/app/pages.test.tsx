@@ -36,6 +36,15 @@ vi.mock("@/components/shares/shared-page-content", () => ({
   SharedSetContent: () => <p>shared set</p>,
   SharedSetLineupContent: () => <p>lineup of a shared set</p>,
 }));
+vi.mock("@/components/admin/admin-page-content", () => ({
+  AccountsContent: () => <p>accounts</p>,
+  InvitationsContent: () => <p>invitations</p>,
+  AllDemosContent: () => <p>all demos</p>,
+  MapsAndTagsContent: () => <p>maps and tags</p>,
+}));
+vi.mock("@/components/auth/reset-password-form", () => ({
+  ResetPasswordForm: () => <p>reset form</p>,
+}));
 vi.mock("@/components/auth/login-form", () => ({
   LoginForm: () => <p>login form</p>,
 }));
@@ -44,6 +53,10 @@ vi.mock("@/components/auth/register-form", () => ({
 }));
 
 import Home from "./(app)/page";
+import AccountsPage from "./(app)/admin/page";
+import AllDemosPage from "./(app)/admin/demos/page";
+import InvitationsPage from "./(app)/admin/invitations/page";
+import MapsAndTagsPage from "./(app)/admin/content/page";
 import DemoPage from "./(app)/demos/[id]/page";
 import DemosPage from "./(app)/demos/page";
 import EditLineupPage from "./(app)/lineups/[id]/edit/page";
@@ -53,6 +66,7 @@ import MapsPage from "./(app)/maps/page";
 import MapPage from "./(app)/maps/[slug]/page";
 import NewLineupPage from "./(app)/maps/[slug]/lineups/new/page";
 import RegisterPage from "./register/page";
+import ResetPasswordPage from "./reset-password/page";
 import EditSetPage from "./(app)/sets/[id]/edit/page";
 import SetPage from "./(app)/sets/[id]/page";
 import SetsPage from "./(app)/sets/page";
@@ -87,6 +101,18 @@ describe("pages", () => {
       "href",
       "/login",
     );
+  });
+
+  it.each([
+    [ResetPasswordPage, "reset form"],
+    [AccountsPage, "accounts"],
+    [InvitationsPage, "invitations"],
+    [AllDemosPage, "all demos"],
+    [MapsAndTagsPage, "maps and tags"],
+  ])("the pages around admins show their content (%#)", (Page, text) => {
+    render(<Page />);
+
+    expect(screen.getByText(text)).toBeInTheDocument();
   });
 
   it("the page of a demo shows its throws", () => {

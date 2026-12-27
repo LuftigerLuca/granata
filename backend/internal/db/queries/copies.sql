@@ -43,13 +43,15 @@ FROM lineup_set_items i
 WHERE i.set_id = @set_id AND mine.owner_id = @owner_id
   AND mine.copied_from_id = i.lineup_id AND mine.map_id <> i.map_id;
 
--- The lineups of a set in order, each with what the user already has of it: a copy, or the
--- original as its owner. The lock keeps them from being deleted until the end of the transaction.
+-- The lineups of a set in order, each with what the user already has of it: the original
+-- as its owner, or else a copy. The lock keeps them from being deleted until the end of the transaction.
 -- name: LockSetLineupsToCopy :many
 SELECT l.id, mine.id AS library_id
 FROM lineup_set_items i
 JOIN lineups l ON l.id = i.lineup_id
-LEFT JOIN lineups mine ON mine.owner_id = @owner_id AND (mine.id = l.id OR mine.copied_from_id = l.id)
+LEFT JOIN lineups mine ON mine.owner_id = @owner_id AND (mine.id = l.id OR (
+    mine.copied_from_id = l.id AND l.owner_id <> @owner_id
+))
 WHERE i.set_id = @set_id
 ORDER BY i.position
 FOR KEY SHARE OF l;

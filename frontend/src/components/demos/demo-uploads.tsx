@@ -2,14 +2,7 @@
 
 import { Trash2 } from "lucide-react";
 import Link from "next/link";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type ComponentProps,
-} from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import { FormError } from "@/components/auth/form-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,31 +15,12 @@ import {
 } from "@/components/ui/progress";
 import { callApi } from "@/lib/api/call";
 import { createApiClient } from "@/lib/api/client";
+import { DEMO_PROBLEMS, DEMO_STATUSES, megabytes } from "@/lib/demos/labels";
 import { demoProblem, uploadDemo, type Demo } from "@/lib/demos/upload";
 import { useHydrated } from "@/lib/hydrated";
 
 /** How often the status is asked for while a demo is processed, in milliseconds. */
 const POLL_INTERVAL = 2000;
-
-const STATUSES: Record<
-  Demo["status"],
-  { label: string; variant: ComponentProps<typeof Badge>["variant"] }
-> = {
-  uploading: { label: "Upload not finished", variant: "outline" },
-  waiting: { label: "Waiting", variant: "secondary" },
-  running: { label: "Processing…", variant: "secondary" },
-  done: { label: "Done", variant: "default" },
-  failed: { label: "Failed", variant: "destructive" },
-};
-
-const PROBLEMS: Record<NonNullable<Demo["problem"]>, string> = {
-  incomplete: "The file ends too early. Download the demo again.",
-  damaged: "The file is damaged. Download the demo again.",
-  unknown_map: "Granata does not have the map of this demo.",
-  internal: "Something went wrong on the server. Upload the demo once more.",
-};
-
-const megabytes = (bytes: number) => `${Math.ceil(bytes / 1_000_000)} MB`;
 
 function throwsOf({ throws }: Demo) {
   return throws === 1 ? "1 throw" : `${throws} throws`;
@@ -155,6 +129,9 @@ export function DemoUploads({ demos, maps }: DemoUploadsProps) {
     }
   }
 
+  // An admin can take a map out, with everything on it.
+  const nameOf = (demo: Demo) =>
+    maps.find(({ slug }) => slug === demo.map)?.name;
   const listed = items.filter((item) => item.id !== active?.id);
   return (
     <div className="flex w-full max-w-xl flex-col gap-6">
@@ -215,11 +192,10 @@ export function DemoUploads({ demos, maps }: DemoUploadsProps) {
                 </p>
                 {demo.map && (
                   <p className="text-sm">
-                    {maps.find(({ slug }) => slug === demo.map)?.name}:{" "}
-                    {throwsOf(demo)}
+                    {`${nameOf(demo) ?? demo.map}: ${throwsOf(demo)}`}
                   </p>
                 )}
-                {!!demo.throws && (
+                {!!demo.throws && nameOf(demo) && (
                   <Link
                     href={`/demos/${demo.id}`}
                     aria-label={`Pick lineups from ${demo.fileName}`}
@@ -230,14 +206,14 @@ export function DemoUploads({ demos, maps }: DemoUploadsProps) {
                 )}
                 {demo.problem && (
                   <p className="text-sm">
-                    {PROBLEMS[demo.problem]}
+                    {DEMO_PROBLEMS[demo.problem]}
                     {demo.status === "done" &&
                       " Only the throws before that were found."}
                   </p>
                 )}
               </div>
-              <Badge role="status" variant={STATUSES[demo.status].variant}>
-                {STATUSES[demo.status].label}
+              <Badge role="status" variant={DEMO_STATUSES[demo.status].variant}>
+                {DEMO_STATUSES[demo.status].label}
               </Badge>
               <Button
                 type="button"

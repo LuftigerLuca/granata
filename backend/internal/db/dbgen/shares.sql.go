@@ -15,9 +15,11 @@ import (
 const findSharedLineup = `-- name: FindSharedLineup :one
 SELECT l.id, l.owner_id, u.username AS owner_name, mine.id AS library_id
 FROM lineups l
+JOIN maps m ON m.id = l.map_id
 JOIN users u ON u.id = l.owner_id
 LEFT JOIN lineups mine ON mine.owner_id = $1 AND (mine.id = l.id OR mine.copied_from_id = l.id)
-WHERE l.share_token = $2::text
+WHERE l.share_token = $2::text AND m.active
+ORDER BY (mine.id = l.id) DESC LIMIT 1
 `
 
 type FindSharedLineupParams struct {
@@ -32,7 +34,8 @@ type FindSharedLineupRow struct {
 	LibraryID uuid.NullUUID
 }
 
-// library_id is what the viewer has of it: their copy, or the original as its owner.
+// library_id is what the viewer has of it: the original as its owner, or else their copy. They
+// can have both when they got the content of a deleted account.
 func (q *Queries) FindSharedLineup(ctx context.Context, arg FindSharedLineupParams) (FindSharedLineupRow, error) {
 	row := q.db.QueryRow(ctx, findSharedLineup, arg.Viewer, arg.Token)
 	var i FindSharedLineupRow
@@ -48,9 +51,11 @@ func (q *Queries) FindSharedLineup(ctx context.Context, arg FindSharedLineupPara
 const findSharedSet = `-- name: FindSharedSet :one
 SELECT s.id, s.owner_id, u.username AS owner_name, mine.id AS library_id
 FROM lineup_sets s
+JOIN maps m ON m.id = s.map_id
 JOIN users u ON u.id = s.owner_id
 LEFT JOIN lineup_sets mine ON mine.owner_id = $1 AND (mine.id = s.id OR mine.copied_from_id = s.id)
-WHERE s.share_token = $2::text
+WHERE s.share_token = $2::text AND m.active
+ORDER BY (mine.id = s.id) DESC LIMIT 1
 `
 
 type FindSharedSetParams struct {

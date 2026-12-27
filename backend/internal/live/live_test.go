@@ -229,3 +229,19 @@ func TestSessionEndsWithoutItsOwner(t *testing.T) {
 		}
 	})
 }
+
+func TestDisconnectEndsTheStreamsOfOneUser(t *testing.T) {
+	h := live.NewHub()
+	defer h.Close()
+	h.Present(strat, 1, phase, false)
+	watching, blocked := h.Watch(strat, owner), h.Watch(strat, guest)
+	defer watching.Close()
+
+	h.Disconnect(guest.ID)
+
+	wantEnd(t, blocked)
+	blocked.Close()
+	if got := next(t, watching).Viewers; len(got) != 0 {
+		t.Errorf("viewers = %v, want nobody", got)
+	}
+}

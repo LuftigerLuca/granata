@@ -50,7 +50,7 @@ func (a *expiringAuth) Authenticate(context.Context, string) (auth.User, error) 
 }
 
 func liveServer(a server.Auth, s *fakeStrats, hub *live.Hub) http.Handler {
-	return server.New(fakePinger{}, a, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, s, hub, server.Options{})
+	return server.New(fakePinger{}, a, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, s, &fakeUsage{}, hub, server.Options{})
 }
 
 func TestLiveErrors(t *testing.T) {
@@ -80,6 +80,7 @@ func TestLiveErrors(t *testing.T) {
 func TestOnlyTheOwnerPresents(t *testing.T) {
 	hub := live.NewHub()
 	guest := liveServer(&fakeAuth{}, &fakeStrats{foreign: true}, hub)
+	admin := liveServer(&fakeAuth{user: testAdmin}, &fakeStrats{foreign: true, admin: true}, hub)
 	owner := liveServer(&fakeAuth{}, &fakeStrats{}, hub)
 	want := func(h http.Handler, method, path, body string, status int, code string) {
 		t.Helper()
@@ -100,6 +101,8 @@ func TestOnlyTheOwnerPresents(t *testing.T) {
 	want(owner, http.MethodDelete, sketchPath, "", http.StatusNotFound, "not_live")
 	want(guest, http.MethodPut, livePath, viewBody, http.StatusForbidden, "forbidden")
 	want(guest, http.MethodDelete, livePath, "", http.StatusForbidden, "forbidden")
+	want(admin, http.MethodPut, livePath, viewBody, http.StatusForbidden, "forbidden")
+	want(admin, http.MethodDelete, livePath, "", http.StatusForbidden, "forbidden")
 	if isLive() {
 		t.Fatal("the strat is live")
 	}

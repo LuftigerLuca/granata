@@ -90,6 +90,30 @@ describe("the header", () => {
     expect(marked()).toEqual([]);
   });
 
+  it("has no way to the admin area for a user", async () => {
+    await renderLayout();
+
+    expect(screen.queryByRole("link", { name: "Admin" })).toBeNull();
+  });
+
+  it.each([
+    ["/", null],
+    ["/admin", "page"],
+    ["/admin/demos", "true"],
+  ])("leads admins to their area from %s", async (path, current) => {
+    usePathname.mockReturnValue(path);
+    findCurrentUser.mockResolvedValue({
+      id: "1",
+      username: "alice",
+      admin: true,
+    });
+    await renderLayout();
+
+    const link = screen.getByRole("link", { name: "Admin" });
+    expect(link).toHaveAttribute("href", "/admin");
+    expect(link.getAttribute("aria-current")).toBe(current);
+  });
+
   it("has no name without a valid session", async () => {
     findCurrentUser.mockResolvedValue(undefined);
     await renderLayout();

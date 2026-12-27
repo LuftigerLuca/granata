@@ -443,3 +443,38 @@ func TestDatabaseFailuresSurface(t *testing.T) {
 		})
 	}
 }
+
+func TestAdminsSeeAndDeleteAllDemos(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t, nothing)
+	first := f.create(t, validDemo)
+	if _, err := f.AddPart(ctx, alice, first.ID, 0, []byte(validDemo[:100])); err != nil {
+		t.Fatal(err)
+	}
+	second, err := f.Create(ctx, bobby, "bobby.dem", 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	list, err := f.ListAll(ctx)
+	if err != nil || len(list) != 2 || list[0].ID != second.ID || list[0].Owner != "bobby" || list[1].ID != first.ID || list[1].Owner != "alice" {
+		t.Fatalf("ListAll() = %+v, %v, want both, the newest first", list, err)
+	}
+	if err := f.DeleteAny(ctx, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if files := f.files.names(t); len(files) != 0 {
+		t.Errorf("files = %v, want none", files)
+	}
+	if err := f.DeleteAny(ctx, first.ID); !errors.Is(err, demos.ErrNotFound) {
+		t.Errorf("DeleteAny() again = %v, want ErrNotFound", err)
+	}
+	testutil.SweepDBFaults(t, f.pool, func(db *testutil.FaultDB) error {
+		svc := demos.NewService(db, f.files, nothing)
+		_, err := svc.ListAll(ctx)
+		if err != nil {
+			return err
+		}
+		return svc.DeleteAny(ctx, second.ID)
+	})
+}

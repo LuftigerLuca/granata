@@ -1,5 +1,5 @@
 // Package lineups creates, reads, changes and deletes lineups. Every
-// user can read all of them, but only the owner can change one.
+// user can read all of them, but only the owner and admins can change one.
 package lineups
 
 import (
@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/LuftigerLuca/granata/backend/internal/access"
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
 )
 
@@ -89,6 +90,8 @@ type Lineup struct {
 	OwnerID uuid.UUID
 	// Owner is the name of the owner, empty when it is the one who reads the lineup.
 	Owner string
+	// Editable says whether the reader can change the lineup.
+	Editable bool
 	Input
 	// CopiedFrom is the name of the user whose shared lineup this is a copy of, or empty.
 	CopiedFrom string
@@ -186,12 +189,12 @@ func create(ctx context.Context, q *dbgen.Queries, owner uuid.UUID, in Input) (L
 	if err != nil {
 		return Lineup{}, fmt.Errorf("create lineup: %w", err)
 	}
-	return finish(ctx, q, owner, id, in.Tags)
+	return finish(ctx, q, access.User{ID: owner}, id, in.Tags)
 }
 
-// Update replaces all data of a lineup of the owner. While the lineup is in a set or a
+// Update replaces all data of a lineup that the user can change. While the lineup is in a set or a
 // strat, its map has to stay the same.
-func (s *Service) Update(ctx context.Context, owner, id uuid.UUID, in Input) (Lineup, error) {
+func (s *Service) Update(ctx context.Context, user access.User, id uuid.UUID, in Input) (Lineup, error) {
 	in, err := in.normalized()
 	if err != nil {
 		return Lineup{}, err
@@ -201,18 +204,17 @@ func (s *Service) Update(ctx context.Context, owner, id uuid.UUID, in Input) (Li
 		if err != nil {
 			return Lineup{}, err
 		}
-		_, err = q.UpdateLineup(ctx, dbgen.UpdateLineupParams{
-			ID: id, OwnerID: owner,
-			MapID: ids.mapID, ThrowLayerID: ids.throwLayerID, TargetLayerID: ids.targetLayerID,
+		if err := lock(ctx, q, user, id); err != nil {
+			return Lineup{}, err
+		}
+		err = q.UpdateLineup(ctx, dbgen.UpdateLineupParams{
+			ID: id, MapID: ids.mapID, ThrowLayerID: ids.throwLayerID, TargetLayerID: ids.targetLayerID,
 			Title: in.Title, Description: in.Description,
 			GrenadeType: in.GrenadeType, Side: in.Side, Technique: in.Technique, Strength: in.Strength,
 			ThrowX: in.Throw.X, ThrowY: in.Throw.Y, ThrowZ: toFloat8(in.Throw.Z),
 			TargetX: in.Target.X, TargetY: in.Target.Y, TargetZ: toFloat8(in.Target.Z),
 			Pitch: in.Pitch, Yaw: in.Yaw,
 		})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return Lineup{}, ErrNotFound
-		}
 		if violates(err, setItemLineupKey) {
 			return Lineup{}, ErrInSet
 		}
@@ -222,12 +224,12 @@ func (s *Service) Update(ctx context.Context, owner, id uuid.UUID, in Input) (Li
 		if err != nil {
 			return Lineup{}, fmt.Errorf("update lineup: %w", err)
 		}
-		return finish(ctx, q, owner, id, in.Tags)
+		return finish(ctx, q, user, id, in.Tags)
 	})
 }
 
 // Get returns a lineup as the viewer sees it.
-func (s *Service) Get(ctx context.Context, viewer, id uuid.UUID) (Lineup, error) {
+func (s *Service) Get(ctx context.Context, viewer access.User, id uuid.UUID) (Lineup, error) {
 	row, err := s.q.GetLineup(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Lineup{}, ErrNotFound
@@ -243,7 +245,7 @@ func (s *Service) Get(ctx context.Context, viewer, id uuid.UUID) (Lineup, error)
 	if err != nil {
 		return Lineup{}, err
 	}
-	favorites, err := favoritesOf(ctx, s.q, viewer, []uuid.UUID{id})
+	favorites, err := favoritesOf(ctx, s.q, viewer.ID, []uuid.UUID{id})
 	if err != nil {
 		return Lineup{}, err
 	}
@@ -251,7 +253,7 @@ func (s *Service) Get(ctx context.Context, viewer, id uuid.UUID) (Lineup, error)
 }
 
 // List returns a page of the lineups that match the filter, the newest first.
-func (s *Service) List(ctx context.Context, viewer uuid.UUID, filter Filter) (Page, error) {
+func (s *Service) List(ctx context.Context, viewer access.User, filter Filter) (Page, error) {
 	filter, err := filter.normalized()
 	if err != nil {
 		return Page{}, err
@@ -261,7 +263,7 @@ func (s *Service) List(ctx context.Context, viewer uuid.UUID, filter Filter) (Pa
 		types[i] = string(t)
 	}
 	rows, err := s.q.ListLineups(ctx, dbgen.ListLineupsParams{
-		ViewerID: viewer, Mine: filter.Mine, Favorite: filter.Favorite, Map: filter.Map, GrenadeTypes: types, Side: string(filter.Side),
+		ViewerID: viewer.ID, Mine: filter.Mine, Favorite: filter.Favorite, Map: filter.Map, GrenadeTypes: types, Side: string(filter.Side),
 		Search: filter.Search, Tags: filter.Tags,
 		// One more than asked for tells whether there is another page.
 		MaxRows: int64(filter.Limit) + 1, SkipRows: int64(filter.Offset),
@@ -281,7 +283,7 @@ func (s *Service) List(ctx context.Context, viewer uuid.UUID, filter Filter) (Pa
 }
 
 // complete adds the tags, the media and the favorites of the viewer to the lineups.
-func (s *Service) complete(ctx context.Context, viewer uuid.UUID, rows []dbgen.ListLineupsRow) ([]Lineup, error) {
+func (s *Service) complete(ctx context.Context, viewer access.User, rows []dbgen.ListLineupsRow) ([]Lineup, error) {
 	ids := make([]uuid.UUID, len(rows))
 	for i, row := range rows {
 		ids[i] = row.Lineup.ID
@@ -294,7 +296,7 @@ func (s *Service) complete(ctx context.Context, viewer uuid.UUID, rows []dbgen.L
 	if err != nil {
 		return nil, err
 	}
-	favorites, err := favoritesOf(ctx, s.q, viewer, ids)
+	favorites, err := favoritesOf(ctx, s.q, viewer.ID, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -323,17 +325,17 @@ func (s *Service) Tags(ctx context.Context, mapSlug string) ([]string, error) {
 	return tags, nil
 }
 
-// Delete removes a lineup of the owner and its images.
-func (s *Service) Delete(ctx context.Context, owner, id uuid.UUID) error {
+// Delete removes a lineup that the user can change and its images.
+func (s *Service) Delete(ctx context.Context, user access.User, id uuid.UUID) error {
 	names, err := inTx(ctx, s, func(q *dbgen.Queries) ([]string, error) {
-		if err := lock(ctx, q, owner, id); err != nil {
+		if err := lock(ctx, q, user, id); err != nil {
 			return nil, err
 		}
 		names, err := q.ListMediaPaths(ctx, id)
 		if err != nil {
 			return nil, fmt.Errorf("list media: %w", err)
 		}
-		if err := q.DeleteLineup(ctx, dbgen.DeleteLineupParams{ID: id, OwnerID: owner}); err != nil {
+		if err := q.DeleteLineup(ctx, id); err != nil {
 			return nil, fmt.Errorf("delete lineup: %w", err)
 		}
 		return names, nil
@@ -414,7 +416,7 @@ func resolve(ctx context.Context, q *dbgen.Queries, in Input) (resolved, error) 
 }
 
 // finish stores the tags and reads the lineup back inside the transaction.
-func finish(ctx context.Context, q *dbgen.Queries, owner, id uuid.UUID, tags []string) (Lineup, error) {
+func finish(ctx context.Context, q *dbgen.Queries, user access.User, id uuid.UUID, tags []string) (Lineup, error) {
 	if err := q.ClearLineupTags(ctx, id); err != nil {
 		return Lineup{}, fmt.Errorf("clear tags: %w", err)
 	}
@@ -435,24 +437,25 @@ func finish(ctx context.Context, q *dbgen.Queries, owner, id uuid.UUID, tags []s
 	if err != nil {
 		return Lineup{}, err
 	}
-	favorites, err := favoritesOf(ctx, q, owner, []uuid.UUID{id})
+	favorites, err := favoritesOf(ctx, q, user.ID, []uuid.UUID{id})
 	if err != nil {
 		return Lineup{}, err
 	}
-	return toLineup(owner, row.OwnerName, row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tags, media[id], favorites[id]), nil
+	return toLineup(user, row.OwnerName, row.Lineup, row.MapSlug, row.ThrowLayerSlug, row.TargetLayerSlug, tags, media[id], favorites[id]), nil
 }
 
-func toLineup(viewer uuid.UUID, ownerName string, l dbgen.Lineup, mapSlug, throwLayer, targetLayer string, tags []string, media []Media, favorite bool) Lineup {
+func toLineup(viewer access.User, ownerName string, l dbgen.Lineup, mapSlug, throwLayer, targetLayer string, tags []string, media []Media, favorite bool) Lineup {
 	if tags == nil {
 		tags = []string{}
 	}
-	if l.OwnerID == viewer {
+	if l.OwnerID == viewer.ID {
 		ownerName = ""
 	}
 	return Lineup{
-		Owner:   ownerName,
-		ID:      l.ID,
-		OwnerID: l.OwnerID,
+		Owner:    ownerName,
+		Editable: viewer.CanChange(l.OwnerID),
+		ID:       l.ID,
+		OwnerID:  l.OwnerID,
 		Input: Input{
 			Map: mapSlug, ThrowLayer: throwLayer, TargetLayer: targetLayer,
 			Title: l.Title, Description: l.Description,

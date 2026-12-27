@@ -123,6 +123,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "403":
+          description: The password is right, but an admin has blocked the account (`account_blocked`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "429":
           description: Too many failed logins from this address, for this user or in total (`too_many_attempts`).
           headers:
@@ -164,6 +170,44 @@ paths:
                 $ref: "#/components/schemas/User"
         "401":
           description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /auth/reset-password:
+    post:
+      operationId: resetPassword
+      summary: Set a new password with a link from an admin
+      description: |
+        The token works once and for 24 hours. All sessions of the user end, and the user is
+        not logged in.
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "204":
+          description: The new password is set.
+        "400":
+          description: The password does not meet the rules (`invalid_input`) or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The token is unknown, expired, already used or replaced by a newer one (`invalid_reset`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Too many wrong tokens from this address (`too_many_attempts`).
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
           content:
             application/json:
               schema:
@@ -489,7 +533,7 @@ paths:
     put:
       operationId: updateSet
       summary: Change the name and the description of a set
-      description: Only the owner can do this. The map and the lineups of the set stay as they are.
+      description: Only the owner and admins can do this. The map and the lineups of the set stay as they are.
       tags: [sets]
       security:
         - sessionCookie: []
@@ -536,7 +580,7 @@ paths:
     delete:
       operationId: deleteSet
       summary: Delete a set
-      description: Only the owner can do this. The lineups themselves stay.
+      description: Only the owner and admins can do this. The lineups themselves stay.
       tags: [sets]
       security:
         - sessionCookie: []
@@ -574,7 +618,7 @@ paths:
     put:
       operationId: sortSet
       summary: Sort the lineups of a set
-      description: Only the owner can do this. The order has to name every lineup of the set once.
+      description: Only the owner and admins can do this. The order has to name every lineup of the set once.
       tags: [sets]
       security:
         - sessionCookie: []
@@ -618,7 +662,7 @@ paths:
     put:
       operationId: addSetLineup
       summary: Add a lineup to a set
-      description: Only the owner can do this. Adds any lineup of the map of the set at the end. A lineup that is already in the set stays where it is.
+      description: Only the owner and admins can do this. Adds any lineup of the map of the set at the end. A lineup that is already in the set stays where it is.
       tags: [sets]
       security:
         - sessionCookie: []
@@ -662,7 +706,7 @@ paths:
     delete:
       operationId: removeSetLineup
       summary: Take a lineup out of a set
-      description: Only the owner can do this. The lineup itself stays.
+      description: Only the owner and admins can do this. The lineup itself stays.
       tags: [sets]
       security:
         - sessionCookie: []
@@ -807,7 +851,7 @@ paths:
     put:
       operationId: updateStrat
       summary: Replace the name, the description and the plan of a strat
-      description: Only the owner can do this. The map and the side stay as they are.
+      description: Only the owner and admins can do this. The map and the side stay as they are.
       tags: [strats]
       security:
         - sessionCookie: []
@@ -860,7 +904,7 @@ paths:
     delete:
       operationId: deleteStrat
       summary: Delete a strat
-      description: Only the owner can do this. The lineups in it stay.
+      description: Only the owner and admins can do this. The lineups in it stay.
       tags: [strats]
       security:
         - sessionCookie: []
@@ -1217,7 +1261,7 @@ paths:
     put:
       operationId: updateLineup
       summary: Replace a lineup
-      description: Replaces all data of the lineup, including its tags. The map has to stay the same while the lineup is in a set or a strat. Only the owner can do this.
+      description: Replaces all data of the lineup, including its tags. The map has to stay the same while the lineup is in a set or a strat. Only the owner and admins can do this.
       tags: [lineups]
       security:
         - sessionCookie: []
@@ -1264,7 +1308,7 @@ paths:
     delete:
       operationId: deleteLineup
       summary: Delete a lineup
-      description: Only the owner can do this. The tags stay in the shared vocabulary.
+      description: Only the owner and admins can do this. The tags stay in the shared vocabulary.
       tags: [lineups]
       security:
         - sessionCookie: []
@@ -2148,6 +2192,526 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /admin/users:
+    get:
+      operationId: listAccounts
+      summary: All accounts
+      tags: [admin]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The accounts by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Account"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You are not an admin (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/users/{id}:
+    patch:
+      operationId: changeAccount
+      summary: Rename, block or unblock an account or change its role
+      description: |
+        What is left out stays as it is. Blocking ends all sessions of the user, prevents the login
+        and revokes the open invitations of the user; the content stays.
+      tags: [admin]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/AccountId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountChange"
+      responses:
+        "204":
+          description: The account was changed.
+        "400":
+          description: The username does not meet the rules (`invalid_input`) or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You are not an admin (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no account with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The username is taken (`username_taken`), or no admin who can log in would remain (`last_admin`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteAccount
+      summary: Delete an account
+      description: |
+        Deletes the account with its sessions, open invitations, favorites and demos. Its lineups,
+        sets and strats are deleted as well or go to another account, as `content` says.
+      tags: [admin]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/AccountId"
+        - name: content
+          in: query
+          required: true
+          description: What happens to the lineups, sets and strats.
+          schema:
+            type: string
+            enum: [transfer, delete]
+        - name: recipient
+          in: query
+          description: The id of the account that gets the content. Only for `transfer`, which needs it.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: The account is gone.
+        "400":
+          description: The content cannot go to this account (`invalid_recipient`) or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You are not an admin (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no account with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: No admin who can log in would remain (`last_admin`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/users/{id}/password-reset:
+    post:
+      operationId: createPasswordReset
+      summary: Create a link for a new password
+      description: |
+        The token is only returned here. An earlier one of the same user stops working. The old
+        password and the sessions stay until the new password is set.
+      tags: [admin]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/AccountId"
+      responses:
+        "201":
+          description: The token was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordReset"
+        "400":
+          description: The request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You are not an admin (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no account with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/invitations:
+    get:
+      operationId: listInvitations
+      summary: All invitations
+      description: |
+        The codes are not part of the answer, because only their hashes are stored.
+      tags: [admin]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The invitations, the newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IssuedInvitation"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You are not an admin (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/invitations/{id}:
+    delete:
+      operationId: revokeInvitation
+      summary: Revoke an open invitation
+      tags: [admin]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/InvitationId"
+      responses:
+        "204":
+          description: The code does not work any more.
+        "400":
+          description: The request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You are not an admin (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no open invitation with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/demos:
+    get:
+      operationId: listAllDemos
+      summary: The demos of all users
+      tags: [admin]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The demos, the newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OwnedDemo"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You are not an admin (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/demos/{id}:
+    delete:
+      operationId: deleteAnyDemo
+      summary: Delete the demo of any user
+      tags: [admin]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/DemoId"
+      responses:
+        "204":
+          description: The demo is gone. Lineups that were taken from it stay.
+        "400":
+          description: The request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You are not an admin (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no demo with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/storage:
+    get:
+      operationId: getStorage
+      summary: The storage that is taken
+      tags: [admin]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The storage in bytes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageUsage"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You are not an admin (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/maps:
+    get:
+      operationId: listMapPool
+      summary: All maps, also the inactive ones
+      tags: [admin]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The maps in display order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PoolMap"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You are not an admin (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/maps/{id}:
+    put:
+      operationId: setMapActive
+      summary: Show or hide a map
+      description: |
+        An inactive map is hidden with all lineups, sets and strats on it. Nothing is deleted.
+      tags: [admin]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/MapId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MapState"
+      responses:
+        "204":
+          description: The map has the wanted state.
+        "400":
+          description: The request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You are not an admin (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no map with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/tags:
+    get:
+      operationId: listAllTags
+      summary: All tags and how often they are used
+      tags: [admin]
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The tags by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TagUsage"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You are not an admin (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/tags/{id}:
+    put:
+      operationId: renameTag
+      summary: Rename a tag on all lineups
+      description: |
+        With `merge`, a name that another tag has puts both together into the other tag.
+      tags: [admin]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/TagId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TagChange"
+      responses:
+        "204":
+          description: The tag was renamed or merged.
+        "400":
+          description: The name does not meet the rules (`invalid_input`) or the request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You are not an admin (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no tag with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: There is another tag with this name (`tag_exists`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteTag
+      summary: Take a tag away from all lineups
+      tags: [admin]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/TagId"
+      responses:
+        "204":
+          description: The tag is gone.
+        "400":
+          description: The request is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: You are not an admin (`forbidden`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no tag with this id (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     sessionCookie:
@@ -2200,6 +2764,38 @@ components:
       in: path
       required: true
       description: The id of the demo.
+      schema:
+        type: string
+        format: uuid
+    AccountId:
+      name: id
+      in: path
+      required: true
+      description: The id of the account.
+      schema:
+        type: string
+        format: uuid
+    InvitationId:
+      name: id
+      in: path
+      required: true
+      description: The id of the invitation.
+      schema:
+        type: string
+        format: uuid
+    MapId:
+      name: id
+      in: path
+      required: true
+      description: The id of the map.
+      schema:
+        type: string
+        format: uuid
+    TagId:
+      name: id
+      in: path
+      required: true
+      description: The id of the tag.
       schema:
         type: string
         format: uuid
@@ -2401,7 +2997,7 @@ components:
           format: uuid
     Lineup:
       type: object
-      required: [id, map, throwLayer, targetLayer, title, description, grenadeType, side, technique, strength, throw, target, pitch, yaw, tags, media, createdAt, updatedAt]
+      required: [id, map, throwLayer, targetLayer, title, description, grenadeType, side, technique, strength, throw, target, pitch, yaw, tags, editable, media, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -2450,6 +3046,9 @@ components:
         owner:
           type: string
           description: The username of the owner. Absent for your own lineups; in a shared set, for those of its owner.
+        editable:
+          type: boolean
+          description: Whether you can change the lineup, as its owner or as an admin.
         favorite:
           type: boolean
           description: Whether the lineup is one of your favorites. Absent in shared content.
@@ -2471,7 +3070,7 @@ components:
               description: The slug of the map that the set is for.
               example: mirage
     LineupSetInput:
-      description: The data of a set that its owner can change.
+      description: The data of a set that can change.
       type: object
       required: [name]
       properties:
@@ -2505,7 +3104,7 @@ components:
           description: The username of the owner. Absent for your own sets and in shared content.
         editable:
           type: boolean
-          description: Whether you can change the set and its lineups.
+          description: Whether you can change the set and its lineups, as its owner or as an admin.
         copiedFrom:
           type: string
           description: The username of the user whose shared set this is a copy of. Absent when it is not a copy.
@@ -2887,7 +3486,7 @@ components:
           description: Whether there are matching lineups after this page.
     User:
       type: object
-      required: [id, username]
+      required: [id, username, admin]
       properties:
         id:
           type: string
@@ -2895,6 +3494,9 @@ components:
         username:
           type: string
           example: alice
+        admin:
+          type: boolean
+          description: Whether the user can use `/admin` and change the content of everybody.
     RegisterRequest:
       type: object
       required: [username, password, invitationCode]
@@ -3021,6 +3623,160 @@ components:
         yaw:
           type: number
           format: double
+    ResetPasswordRequest:
+      type: object
+      required: [token, password]
+      properties:
+        token:
+          type: string
+        password:
+          type: string
+          format: password
+          description: 12 to 128 characters.
+    PasswordReset:
+      type: object
+      required: [token, expiresAt]
+      properties:
+        token:
+          type: string
+          description: The secret part of the link.
+        expiresAt:
+          type: string
+          format: date-time
+    Account:
+      type: object
+      required: [id, username, admin, blocked, createdAt, lineups, sets, strats]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        admin:
+          type: boolean
+        blocked:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        invitedBy:
+          type: string
+          description: The username of who invited the user. Absent for an invitation from the command line and when that account is gone.
+        lineups:
+          type: integer
+        sets:
+          type: integer
+        strats:
+          type: integer
+    AccountChange:
+      type: object
+      properties:
+        username:
+          type: string
+          description: 3 to 32 characters of a-z, 0-9 and underscore; case is ignored.
+        admin:
+          type: boolean
+        blocked:
+          type: boolean
+    IssuedInvitation:
+      type: object
+      required: [id, status, createdAt, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [open, used, expired]
+        createdBy:
+          type: string
+          description: The username of the creator. Absent for an invitation from the command line and when the account is gone.
+        usedBy:
+          type: string
+          description: The username of who registered with it. Absent while it is not used and when the account is gone.
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+    OwnedDemo:
+      type: object
+      required: [id, owner, fileName, size, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        owner:
+          type: string
+          description: The username of the owner.
+        fileName:
+          type: string
+        size:
+          type: integer
+          format: int64
+        status:
+          $ref: "#/components/schemas/DemoStatus"
+        problem:
+          $ref: "#/components/schemas/DemoProblem"
+        createdAt:
+          type: string
+          format: date-time
+    StorageUsage:
+      type: object
+      required: [screenshots, demos, database]
+      properties:
+        screenshots:
+          type: integer
+          format: int64
+        demos:
+          type: integer
+          format: int64
+          description: The files of demos that are not processed yet. They are deleted afterwards.
+        database:
+          type: integer
+          format: int64
+    PoolMap:
+      type: object
+      required: [id, slug, name, active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        active:
+          type: boolean
+    MapState:
+      type: object
+      required: [active]
+      properties:
+        active:
+          type: boolean
+    TagUsage:
+      type: object
+      required: [id, name, lineups]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        lineups:
+          type: integer
+          description: The number of lineups with the tag.
+    TagChange:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: 1 to 32 letters, digits, spaces, hyphens or underscores, starting and ending with a letter or digit; case is ignored.
+        merge:
+          type: boolean
+          default: false
     Status:
       type: object
       required: [status]

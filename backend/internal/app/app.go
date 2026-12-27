@@ -26,18 +26,21 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/server"
 	"github.com/LuftigerLuca/granata/backend/internal/storage"
 	"github.com/LuftigerLuca/granata/backend/internal/strats"
+	"github.com/LuftigerLuca/granata/backend/internal/usage"
 )
 
 // Execute runs the command given on the command line: no argument starts the
-// server, "invite" prints a new invitation code.
+// server, "invite" prints a new invitation code, "admin <name>" makes an account an admin.
 func Execute(ctx context.Context, args []string, getenv func(string) string, stdout io.Writer, log *slog.Logger) error {
 	switch {
 	case len(args) == 0:
 		return Run(ctx, getenv, log)
 	case len(args) == 1 && args[0] == "invite":
 		return Invite(ctx, getenv, stdout, log)
+	case len(args) == 2 && args[0] == "admin":
+		return MakeAdmin(ctx, args[1], getenv, stdout)
 	default:
-		return fmt.Errorf("unknown command %q (usage: server [invite])", strings.Join(args, " "))
+		return fmt.Errorf("unknown command %q (usage: server [invite | admin <name>])", strings.Join(args, " "))
 	}
 }
 
@@ -79,7 +82,7 @@ func Run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 	defer context.AfterFunc(ctx, hub.Close)()
 
 	log.Info("listening", "addr", ln.Addr().String())
-	handler := server.New(pool, auth.NewService(pool), maps.NewService(pool), lineups.NewService(pool, files, imaging.Normalize), demoSvc, strats.NewService(pool), hub, server.Options{CookieSecure: cfg.CookieSecure, TrustedProxies: cfg.TrustedProxies})
+	handler := server.New(pool, auth.NewService(pool), maps.NewService(pool), lineups.NewService(pool, files, imaging.Normalize), demoSvc, strats.NewService(pool), usage.NewService(pool, files, demoFiles), hub, server.Options{CookieSecure: cfg.CookieSecure, TrustedProxies: cfg.TrustedProxies})
 	return server.Serve(ctx, ln, handler)
 }
 
@@ -98,6 +101,21 @@ func Invite(ctx context.Context, getenv func(string) string, stdout io.Writer, l
 	}
 	log.Info("invitation created", "expires_at", invitation.ExpiresAt)
 	_, err = fmt.Fprintln(stdout, invitation.Code)
+	return err
+}
+
+// MakeAdmin gives an account the admin role. It is how a fresh installation gets its first admin.
+func MakeAdmin(ctx context.Context, username string, getenv func(string) string, stdout io.Writer) error {
+	_, pool, err := open(ctx, getenv)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	if err := auth.NewService(pool).MakeAdmin(ctx, username); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(stdout, "%s is an admin now.\n", username)
 	return err
 }
 

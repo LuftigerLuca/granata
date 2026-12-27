@@ -44,6 +44,7 @@ const lineup = (id: string, extra: Partial<Lineup>): Lineup => ({
   yaw: 0,
   tags: [],
   media: [],
+  editable: true,
   createdAt: "2026-12-25T00:00:00Z",
   updatedAt: "2026-12-25T00:00:00Z",
   ...extra,

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getSets = vi.fn();
@@ -208,6 +208,35 @@ describe("SetContent", () => {
     expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
     expect(screen.queryByText(/^share/)).toBeNull();
     expect(getShareToken).not.toHaveBeenCalled();
+  });
+
+  it("lets an admin change the set of somebody else, but not share it", async () => {
+    getSet.mockResolvedValue({
+      set: {
+        id: "7",
+        map: "mirage",
+        name: "A execute",
+        description: "",
+        editable: true,
+        owner: "alice",
+      },
+      lineups: [],
+    });
+
+    await renderSet();
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "This set belongs to alice.",
+    );
+    expect(screen.getByRole("link", { name: "Edit" })).toBeInTheDocument();
+    expect(screen.getByText(/^lineups/)).toHaveTextContent(
+      "all lineups of mirage",
+    );
+    expect(screen.queryByText(/^share/)).toBeNull();
+    expect(getShareToken).not.toHaveBeenCalled();
+    cleanup();
+
+    render(await EditSetContent({ params }));
+    expect(screen.getByRole("note")).toHaveTextContent("belongs to alice");
   });
 
   it("names the origin of a copy", async () => {

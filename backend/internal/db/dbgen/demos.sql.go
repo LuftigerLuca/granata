@@ -186,6 +186,18 @@ func (q *Queries) DeleteAbandonedDemos(ctx context.Context, before pgtype.Timest
 	return err
 }
 
+const deleteAnyDemo = `-- name: DeleteAnyDemo :execrows
+DELETE FROM demo_imports WHERE id = $1
+`
+
+func (q *Queries) DeleteAnyDemo(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAnyDemo, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteDemo = `-- name: DeleteDemo :execrows
 DELETE FROM demo_imports WHERE id = $1 AND owner_id = $2
 `
@@ -265,6 +277,50 @@ func (q *Queries) GetDemo(ctx context.Context, arg GetDemoParams) (GetDemoRow, e
 		&i.Throws,
 	)
 	return i, err
+}
+
+const listAllDemos = `-- name: ListAllDemos :many
+SELECT d.id, d.owner_id, d.file_name, d.size, d.received, d.status, d.problem, d.attempts, d.created_at, d.updated_at, d.map_id, u.username AS owner_name
+FROM demo_imports d JOIN users u ON u.id = d.owner_id
+ORDER BY d.created_at DESC, d.id
+`
+
+type ListAllDemosRow struct {
+	DemoImport DemoImport
+	OwnerName  string
+}
+
+func (q *Queries) ListAllDemos(ctx context.Context) ([]ListAllDemosRow, error) {
+	rows, err := q.db.Query(ctx, listAllDemos)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAllDemosRow
+	for rows.Next() {
+		var i ListAllDemosRow
+		if err := rows.Scan(
+			&i.DemoImport.ID,
+			&i.DemoImport.OwnerID,
+			&i.DemoImport.FileName,
+			&i.DemoImport.Size,
+			&i.DemoImport.Received,
+			&i.DemoImport.Status,
+			&i.DemoImport.Problem,
+			&i.DemoImport.Attempts,
+			&i.DemoImport.CreatedAt,
+			&i.DemoImport.UpdatedAt,
+			&i.DemoImport.MapID,
+			&i.OwnerName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listDemoThrows = `-- name: ListDemoThrows :many

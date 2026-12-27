@@ -20,12 +20,16 @@ describe("callApi", () => {
 
   it("returns the message of an error answer", async () => {
     const outcome = await callApi(async () => ({
-      error: { message: "Wrong username or password." },
+      error: {
+        code: "invalid_credentials",
+        message: "Wrong username or password.",
+      },
       response: failed,
     }));
     expect(outcome).toEqual({
       ok: false,
       message: "Wrong username or password.",
+      code: "invalid_credentials",
     });
   });
 

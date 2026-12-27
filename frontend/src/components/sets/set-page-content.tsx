@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ForeignNotice } from "@/components/admin/foreign-notice";
 import { DeleteSet } from "@/components/sets/delete-set";
 import { SetForm } from "@/components/sets/set-form";
 import { SetLineups } from "@/components/sets/set-lineups";
@@ -54,13 +55,12 @@ export async function SetContent({
 }) {
   const { id } = await params;
   const [{ set, lineups }, maps] = await Promise.all([getSet(id), getMaps()]);
-  // Only the owner can change and share it.
-  const [library, token] = set.editable
-    ? await Promise.all([
-        getLineups(set.map, NO_FILTERS),
-        getShareToken("sets", id),
-      ])
-    : [[]];
+  // Only the owner can share it, also when an admin can change it.
+  const own = !set.owner;
+  const [library, token] = await Promise.all([
+    set.editable ? getLineups(set.map, NO_FILTERS) : [],
+    own ? getShareToken("sets", id) : undefined,
+  ]);
   const map = { slug: set.map, name: mapName(maps, set.map) };
   return (
     <>
@@ -93,6 +93,7 @@ export async function SetContent({
           {`Set of ${set.owner}`}
         </p>
       )}
+      {set.editable && <ForeignNotice kind="set" owner={set.owner} />}
       <CopiedFrom owner={set.copiedFrom} />
       {set.description && (
         <p className="whitespace-pre-line break-words">{set.description}</p>
@@ -104,7 +105,7 @@ export async function SetContent({
         map={map}
         editable={set.editable}
       />
-      {set.editable && <ShareLink kind="sets" id={set.id} token={token} />}
+      {own && <ShareLink kind="sets" id={set.id} token={token} />}
     </>
   );
 }
@@ -126,6 +127,7 @@ export async function EditSetContent({
       <Link href={`/sets/${set.id}`} className="text-sm underline">
         Back to the set
       </Link>
+      <ForeignNotice kind="set" owner={set.owner} />
       <p className="text-sm text-muted-foreground">
         {`Map: ${mapName(maps, set.map)}. The map of a set cannot be changed.`}
       </p>

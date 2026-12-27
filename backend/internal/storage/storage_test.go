@@ -114,3 +114,27 @@ func TestOpenFailures(t *testing.T) {
 		t.Error("Open() without permission = nil, want an error")
 	}
 }
+
+func TestSizeCountsTheFilesOfTheDirectory(t *testing.T) {
+	path := t.TempDir()
+	dir, err := storage.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	below, err := storage.Open(filepath.Join(path, "demos"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = below.Close() }()
+	if err := errors.Join(dir.Write("a", []byte("123")), dir.Write("b", []byte("4567")), below.Write("c", []byte("89"))); err != nil {
+		t.Fatal(err)
+	}
+
+	if size, err := dir.Size(); err != nil || size != 7 {
+		t.Errorf("Size() = %d, %v, want 7", size, err)
+	}
+	_ = dir.Close()
+	if _, err := dir.Size(); err == nil {
+		t.Error("Size() of a closed directory = nil, want an error")
+	}
+}

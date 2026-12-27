@@ -1,23 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { FormError } from "@/components/auth/form-error";
 import { CopyField } from "@/components/copy-field";
 import { Button } from "@/components/ui/button";
 import { callApi } from "@/lib/api/call";
 import { createApiClient } from "@/lib/api/client";
-
-const neverChanges = () => () => {};
-
-/** The address of this site, which only the browser knows. */
-function useOrigin() {
-  return useSyncExternalStore(
-    neverChanges,
-    () => window.location.origin,
-    () => "",
-  );
-}
+import { useOrigin } from "@/lib/origin";
 
 interface ShareLinkProps {
   kind: "lineups" | "sets";

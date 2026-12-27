@@ -34,6 +34,7 @@ Prerequisites: Go, Node (see `frontend/.nvmrc`), pnpm, Docker.
 cp .env.example .env                  # once, then set POSTGRES_PASSWORD (e.g. openssl rand -hex 16)
 docker compose up -d --build --wait   # Postgres, backend (:8080), frontend (:3000)
 docker compose exec -T backend server invite   # prints an invitation code (the first account needs one)
+docker compose exec -T backend server admin <name>   # makes an existing account an admin
 docker compose down -v                # stop and remove volumes
 ```
 

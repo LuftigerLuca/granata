@@ -120,16 +120,28 @@ func TestSeedIsIdempotent(t *testing.T) {
 func TestSeedRestoresEditedValues(t *testing.T) {
 	pool := migratedPool(t)
 	seed(t, pool)
-	mustExec(t, pool, `UPDATE maps SET name = 'Renamed', sort_order = 99, active = false WHERE slug = 'mirage'`)
+	mustExec(t, pool, `UPDATE maps SET name = 'Renamed', sort_order = 99 WHERE slug = 'mirage'`)
 	mustExec(t, pool, `UPDATE map_layers SET radar_scale = 99, altitude_min = NULL WHERE slug = 'lower'`)
 
 	seed(t, pool)
 
 	if got := count(t, pool, `SELECT count(*) FROM maps WHERE slug = 'mirage' AND name = 'Mirage' AND sort_order = 5 AND active`); got != 1 {
-		t.Error("the seed did not restore name, order and active flag of mirage")
+		t.Error("the seed did not restore name and order of mirage")
 	}
 	if got := count(t, pool, `SELECT count(*) FROM map_layers WHERE slug = 'lower' AND radar_scale <> 99 AND altitude_min IS NOT NULL`); got != 2 {
 		t.Errorf("restored lower layers = %d, want 2 (nuke and train)", got)
+	}
+}
+
+func TestSeedKeepsWhatAdminsDecided(t *testing.T) {
+	pool := migratedPool(t)
+	seed(t, pool)
+	mustExec(t, pool, `UPDATE maps SET active = false WHERE slug = 'mirage'`)
+
+	seed(t, pool)
+
+	if got := count(t, pool, `SELECT count(*) FROM maps WHERE slug = 'mirage' AND active`); got != 0 {
+		t.Error("the seed activated mirage again")
 	}
 }
 

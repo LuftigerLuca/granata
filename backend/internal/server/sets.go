@@ -17,7 +17,7 @@ func (s service) ListSets(ctx context.Context, request api.ListSetsRequestObject
 	case err != nil:
 		return nil, err
 	}
-	sets, err := s.lineups.ListSets(ctx, user.ID)
+	sets, err := s.lineups.ListSets(ctx, user.Access())
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +56,7 @@ func (s service) GetSet(ctx context.Context, request api.GetSetRequestObject) (a
 	case err != nil:
 		return nil, err
 	}
-	set, list, err := s.lineups.GetSet(ctx, user.ID, request.Id)
+	set, list, err := s.lineups.GetSet(ctx, user.Access(), request.Id)
 	switch {
 	case errors.Is(err, lineups.ErrNotFound):
 		return api.GetSet404JSONResponse(setNotFound()), nil
@@ -74,7 +74,7 @@ func (s service) UpdateSet(ctx context.Context, request api.UpdateSetRequestObje
 	case err != nil:
 		return nil, err
 	}
-	set, err := s.lineups.UpdateSet(ctx, user.ID, request.Id, lineups.SetInput{
+	set, err := s.lineups.UpdateSet(ctx, user.Access(), request.Id, lineups.SetInput{
 		Name: request.Body.Name, Description: valueOr(request.Body.Description, ""),
 	})
 	switch {
@@ -98,7 +98,7 @@ func (s service) DeleteSet(ctx context.Context, request api.DeleteSetRequestObje
 	case err != nil:
 		return nil, err
 	}
-	err = s.lineups.DeleteSet(ctx, user.ID, request.Id)
+	err = s.lineups.DeleteSet(ctx, user.Access(), request.Id)
 	switch {
 	case errors.Is(err, lineups.ErrForbidden):
 		return api.DeleteSet403JSONResponse(setForbidden()), nil
@@ -118,7 +118,7 @@ func (s service) SortSet(ctx context.Context, request api.SortSetRequestObject) 
 	case err != nil:
 		return nil, err
 	}
-	err = s.lineups.SortSet(ctx, user.ID, request.Id, request.Body.LineupIds)
+	err = s.lineups.SortSet(ctx, user.Access(), request.Id, request.Body.LineupIds)
 	switch {
 	case errors.Is(err, lineups.ErrInvalidInput):
 		return api.SortSet400JSONResponse{Code: "invalid_input", Message: err.Error()}, nil
@@ -140,7 +140,7 @@ func (s service) AddSetLineup(ctx context.Context, request api.AddSetLineupReque
 	case err != nil:
 		return nil, err
 	}
-	err = s.lineups.AddToSet(ctx, user.ID, request.Id, request.LineupId)
+	err = s.lineups.AddToSet(ctx, user.Access(), request.Id, request.LineupId)
 	switch {
 	case errors.Is(err, lineups.ErrForbidden):
 		return api.AddSetLineup403JSONResponse(setForbidden()), nil
@@ -164,7 +164,7 @@ func (s service) RemoveSetLineup(ctx context.Context, request api.RemoveSetLineu
 	case err != nil:
 		return nil, err
 	}
-	err = s.lineups.RemoveFromSet(ctx, user.ID, request.Id, request.LineupId)
+	err = s.lineups.RemoveFromSet(ctx, user.Access(), request.Id, request.LineupId)
 	switch {
 	case errors.Is(err, lineups.ErrForbidden):
 		return api.RemoveSetLineup403JSONResponse(setForbidden()), nil
@@ -177,7 +177,7 @@ func (s service) RemoveSetLineup(ctx context.Context, request api.RemoveSetLineu
 }
 
 func setForbidden() api.Error {
-	return api.Error{Code: "forbidden", Message: "Only the owner can change this set."}
+	return api.Error{Code: "forbidden", Message: "Only the owner and admins can change this set."}
 }
 
 func setNotFound() api.Error {

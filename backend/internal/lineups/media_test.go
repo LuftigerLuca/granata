@@ -86,7 +86,7 @@ func mediaFixture(t *testing.T) (*lineups.Service, *fakeFiles, *pgxpool.Pool, li
 
 func mustAdd(t *testing.T, svc *lineups.Service, lineup uuid.UUID, data string) lineups.Media {
 	t.Helper()
-	m, err := svc.AddMedia(context.Background(), alice, lineup, []byte(data))
+	m, err := svc.AddMedia(context.Background(), member(alice), lineup, []byte(data))
 	if err != nil {
 		t.Fatalf("AddMedia() = %v", err)
 	}
@@ -105,13 +105,13 @@ func TestMediaAreStoredNormalizedAndListedInOrder(t *testing.T) {
 	if data, err := svc.ReadMedia(ctx, lineup.ID, second.ID); err != nil || string(data) != "normalized two" {
 		t.Errorf("ReadMedia() = %q, %v", data, err)
 	}
-	if got, err := svc.Get(ctx, alice, lineup.ID); err != nil || !slices.Equal(got.Media, want) {
+	if got, err := svc.Get(ctx, member(alice), lineup.ID); err != nil || !slices.Equal(got.Media, want) {
 		t.Errorf("Get().Media = %v, %v, want %v", got.Media, err, want)
 	}
-	if got, err := svc.Update(ctx, alice, lineup.ID, valid()); err != nil || !slices.Equal(got.Media, want) {
+	if got, err := svc.Update(ctx, member(alice), lineup.ID, valid()); err != nil || !slices.Equal(got.Media, want) {
 		t.Errorf("Update().Media = %v, %v, want them kept", got.Media, err)
 	}
-	list, err := svc.List(ctx, alice, everything)
+	list, err := svc.List(ctx, member(alice), everything)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestDeletingMediaRemovesTheFile(t *testing.T) {
 	first := mustAdd(t, svc, lineup.ID, "one")
 	second := mustAdd(t, svc, lineup.ID, "two")
 
-	if err := svc.DeleteMedia(ctx, alice, lineup.ID, first.ID); err != nil {
+	if err := svc.DeleteMedia(ctx, member(alice), lineup.ID, first.ID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -139,11 +139,11 @@ func TestDeletingMediaRemovesTheFile(t *testing.T) {
 		t.Errorf("ReadMedia() = %v, want ErrNotFound", err)
 	}
 	third := mustAdd(t, svc, lineup.ID, "three")
-	if got, _ := svc.Get(ctx, alice, lineup.ID); !slices.Equal(got.Media, []lineups.Media{second, third}) {
+	if got, _ := svc.Get(ctx, member(alice), lineup.ID); !slices.Equal(got.Media, []lineups.Media{second, third}) {
 		t.Errorf("media = %v, want the new one at the end", got.Media)
 	}
 
-	if err := svc.Delete(ctx, alice, lineup.ID); err != nil {
+	if err := svc.Delete(ctx, member(alice), lineup.ID); err != nil {
 		t.Fatal(err)
 	}
 	if len(files.files) != 0 {
@@ -157,10 +157,10 @@ func TestMediaBelongToTheOwnerOfTheLineup(t *testing.T) {
 	media := mustAdd(t, svc, lineup.ID, "one")
 	another := mustCreate(t, svc, alice, valid())
 
-	if _, err := svc.AddMedia(ctx, bobby, lineup.ID, picture); !errors.Is(err, lineups.ErrNotFound) {
+	if _, err := svc.AddMedia(ctx, member(bobby), lineup.ID, picture); !errors.Is(err, lineups.ErrNotFound) {
 		t.Errorf("AddMedia() to a foreign lineup = %v, want ErrNotFound", err)
 	}
-	if err := svc.DeleteMedia(ctx, bobby, lineup.ID, media.ID); !errors.Is(err, lineups.ErrNotFound) {
+	if err := svc.DeleteMedia(ctx, member(bobby), lineup.ID, media.ID); !errors.Is(err, lineups.ErrNotFound) {
 		t.Errorf("DeleteMedia() by another user = %v, want ErrNotFound", err)
 	}
 	for name, tc := range map[string]struct{ owner, lineup, media uuid.UUID }{
@@ -170,7 +170,7 @@ func TestMediaBelongToTheOwnerOfTheLineup(t *testing.T) {
 		if _, err := svc.ReadMedia(ctx, tc.lineup, tc.media); !errors.Is(err, lineups.ErrNotFound) {
 			t.Errorf("%s: ReadMedia() = %v, want ErrNotFound", name, err)
 		}
-		if err := svc.DeleteMedia(ctx, tc.owner, tc.lineup, tc.media); !errors.Is(err, lineups.ErrNotFound) {
+		if err := svc.DeleteMedia(ctx, member(tc.owner), tc.lineup, tc.media); !errors.Is(err, lineups.ErrNotFound) {
 			t.Errorf("%s: DeleteMedia() = %v, want ErrNotFound", name, err)
 		}
 	}
@@ -187,7 +187,7 @@ func TestTheNumberOfMediaIsLimited(t *testing.T) {
 	var wg sync.WaitGroup
 	errs := make([]error, lineups.MaxMedia+3)
 	for i := range errs {
-		wg.Go(func() { _, errs[i] = svc.AddMedia(context.Background(), alice, lineup.ID, picture) })
+		wg.Go(func() { _, errs[i] = svc.AddMedia(context.Background(), member(alice), lineup.ID, picture) })
 	}
 	wg.Wait()
 
@@ -208,15 +208,15 @@ func TestAFailedUploadLeavesNothingBehind(t *testing.T) {
 	svc, files, _, lineup := mediaFixture(t)
 	ctx := context.Background()
 
-	if _, err := svc.AddMedia(ctx, alice, lineup.ID, nil); !errors.Is(err, errPicture) {
+	if _, err := svc.AddMedia(ctx, member(alice), lineup.ID, nil); !errors.Is(err, errPicture) {
 		t.Errorf("AddMedia() of a bad image = %v, want the error of the normalization", err)
 	}
 	files.writeErr = errDisk
-	if _, err := svc.AddMedia(ctx, alice, lineup.ID, picture); !errors.Is(err, errDisk) {
+	if _, err := svc.AddMedia(ctx, member(alice), lineup.ID, picture); !errors.Is(err, errDisk) {
 		t.Errorf("AddMedia() without disk = %v, want the error of the disk", err)
 	}
 
-	if got, _ := svc.Get(ctx, alice, lineup.ID); len(got.Media) != 0 || len(files.files) != 0 {
+	if got, _ := svc.Get(ctx, member(alice), lineup.ID); len(got.Media) != 0 || len(files.files) != 0 {
 		t.Errorf("media = %v, files = %v, want nothing", got.Media, files.files)
 	}
 }
@@ -227,7 +227,7 @@ func TestFileProblemsAfterTheUpload(t *testing.T) {
 	media := mustAdd(t, svc, lineup.ID, "one")
 
 	files.removeErr = errDisk
-	if err := svc.DeleteMedia(ctx, alice, lineup.ID, media.ID); err != nil {
+	if err := svc.DeleteMedia(ctx, member(alice), lineup.ID, media.ID); err != nil {
 		t.Errorf("DeleteMedia() = %v, want nil: the screenshot is gone, only its file is left", err)
 	}
 
@@ -235,5 +235,20 @@ func TestFileProblemsAfterTheUpload(t *testing.T) {
 	clear(files.files)
 	if _, err := svc.ReadMedia(ctx, lineup.ID, media.ID); !errors.Is(err, errNoFile) {
 		t.Errorf("ReadMedia() of a lost file = %v, want the error of the storage", err)
+	}
+}
+
+func TestFilesOfDeletedLineupsAreRemoved(t *testing.T) {
+	svc, files, _, lineup := mediaFixture(t)
+	mustAdd(t, svc, lineup.ID, "picture")
+	var names []string
+	for name := range files.files {
+		names = append(names, name)
+	}
+
+	svc.RemoveFiles(context.Background(), names)
+
+	if len(names) != 1 || len(files.files) != 0 {
+		t.Errorf("files = %v, want none of %v", files.files, names)
 	}
 }

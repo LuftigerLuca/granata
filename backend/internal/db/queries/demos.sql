@@ -14,6 +14,11 @@ SELECT sqlc.embed(d), coalesce(m.slug, '')::text AS map,
 FROM demo_imports d LEFT JOIN maps m ON m.id = d.map_id
 WHERE d.owner_id = @owner_id ORDER BY d.created_at DESC, d.id;
 
+-- name: ListAllDemos :many
+SELECT sqlc.embed(d), u.username AS owner_name
+FROM demo_imports d JOIN users u ON u.id = d.owner_id
+ORDER BY d.created_at DESC, d.id;
+
 -- name: GetDemo :one
 SELECT sqlc.embed(d), coalesce(m.slug, '')::text AS map,
     (SELECT count(*) FROM demo_throws t WHERE t.demo_id = d.id) AS throws
@@ -31,6 +36,9 @@ RETURNING *;
 
 -- name: DeleteDemo :execrows
 DELETE FROM demo_imports WHERE id = @id AND owner_id = @owner_id;
+
+-- name: DeleteAnyDemo :execrows
+DELETE FROM demo_imports WHERE id = @id;
 
 -- name: ClaimDemo :one
 UPDATE demo_imports SET status = 'running', attempts = attempts + 1

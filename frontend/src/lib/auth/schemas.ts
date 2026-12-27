@@ -26,5 +26,8 @@ export const registerSchema = z.object({
   invitationCode: z.string().trim().min(1, "Enter your invitation code."),
 });
 
+export const resetPasswordSchema = z.object({ password });
+
 export type LoginValues = z.infer<typeof loginSchema>;
 export type RegisterValues = z.infer<typeof registerSchema>;
+export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;

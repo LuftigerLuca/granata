@@ -32,7 +32,7 @@ func setFixture(t *testing.T) (*lineups.Service, lineups.Set, []uuid.UUID) {
 		in := valid()
 		in.Title = title
 		l := mustCreate(t, svc, alice, in)
-		if err := svc.AddToSet(context.Background(), alice, set.ID, l.ID); err != nil {
+		if err := svc.AddToSet(context.Background(), member(alice), set.ID, l.ID); err != nil {
 			t.Fatalf("AddToSet() = %v", err)
 		}
 		ids = append(ids, l.ID)
@@ -42,7 +42,7 @@ func setFixture(t *testing.T) (*lineups.Service, lineups.Set, []uuid.UUID) {
 
 func checkSetLineups(t *testing.T, svc *lineups.Service, set uuid.UUID, want ...string) {
 	t.Helper()
-	got, list, err := svc.GetSet(context.Background(), alice, set)
+	got, list, err := svc.GetSet(context.Background(), member(alice), set)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,24 +61,24 @@ func TestSetsAreCreatedChangedListedAndDeleted(t *testing.T) {
 		t.Errorf("CreateSet() = %+v, want a trimmed name and no lineups", newer)
 	}
 
-	changed, err := svc.UpdateSet(ctx, alice, set.ID, lineups.SetInput{Name: " A execute ", Description: "Fast."})
+	changed, err := svc.UpdateSet(ctx, member(alice), set.ID, lineups.SetInput{Name: " A execute ", Description: "Fast."})
 	if err != nil || changed.ID != set.ID || changed.Map != "nuke" || changed.Name != "A execute" || changed.Description != "Fast." ||
 		changed.LineupCount != 3 || !changed.UpdatedAt.After(set.UpdatedAt) || !changed.CreatedAt.Equal(set.CreatedAt) {
 		t.Errorf("UpdateSet() = %+v, %v", changed, err)
 	}
 
-	list, err := svc.ListSets(ctx, alice)
+	list, err := svc.ListSets(ctx, member(alice))
 	if err != nil || !slices.Equal(list, []lineups.Set{newer, his, changed}) {
 		t.Errorf("ListSets() = %+v, %v, want the sets of everybody, the newest first", list, err)
 	}
 
-	if err := svc.DeleteSet(ctx, alice, set.ID); err != nil {
+	if err := svc.DeleteSet(ctx, member(alice), set.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := svc.GetSet(ctx, alice, set.ID); !errors.Is(err, lineups.ErrNotFound) {
+	if _, _, err := svc.GetSet(ctx, member(alice), set.ID); !errors.Is(err, lineups.ErrNotFound) {
 		t.Errorf("GetSet() after deleting = %v, want ErrNotFound", err)
 	}
-	if _, err := svc.Get(ctx, alice, ids[0]); err != nil {
+	if _, err := svc.Get(ctx, member(alice), ids[0]); err != nil {
 		t.Errorf("the lineup of a deleted set: %v, want it kept", err)
 	}
 }
@@ -89,30 +89,30 @@ func TestTheLineupsOfASet(t *testing.T) {
 	a, b, c := ids[0], ids[1], ids[2]
 	checkSetLineups(t, svc, set.ID, "A", "B", "C")
 
-	if err := svc.SortSet(ctx, alice, set.ID, []uuid.UUID{c, a, b}); err != nil {
+	if err := svc.SortSet(ctx, member(alice), set.ID, []uuid.UUID{c, a, b}); err != nil {
 		t.Fatal(err)
 	}
 	checkSetLineups(t, svc, set.ID, "C", "A", "B")
 
-	if err := svc.AddToSet(ctx, alice, set.ID, c); err != nil {
+	if err := svc.AddToSet(ctx, member(alice), set.ID, c); err != nil {
 		t.Errorf("adding a lineup twice = %v, want no error", err)
 	}
 	checkSetLineups(t, svc, set.ID, "C", "A", "B")
 
-	if err := svc.RemoveFromSet(ctx, alice, set.ID, a); err != nil {
+	if err := svc.RemoveFromSet(ctx, member(alice), set.ID, a); err != nil {
 		t.Fatal(err)
 	}
 	checkSetLineups(t, svc, set.ID, "C", "B")
-	if err := svc.RemoveFromSet(ctx, alice, set.ID, a); !errors.Is(err, lineups.ErrNotFound) {
+	if err := svc.RemoveFromSet(ctx, member(alice), set.ID, a); !errors.Is(err, lineups.ErrNotFound) {
 		t.Errorf("removing it again = %v, want ErrNotFound", err)
 	}
-	if err := svc.AddToSet(ctx, alice, set.ID, a); err != nil {
+	if err := svc.AddToSet(ctx, member(alice), set.ID, a); err != nil {
 		t.Fatal(err)
 	}
 	checkSetLineups(t, svc, set.ID, "C", "B", "A")
 
 	// A deleted lineup leaves its sets.
-	if err := svc.Delete(ctx, alice, b); err != nil {
+	if err := svc.Delete(ctx, member(alice), b); err != nil {
 		t.Fatal(err)
 	}
 	checkSetLineups(t, svc, set.ID, "C", "A")
@@ -129,7 +129,7 @@ func TestAnOrderHasToNameEveryLineupOnce(t *testing.T) {
 		"one more": {a, b, c, uuid.New()},
 		"another":  {a, b, uuid.New()},
 	} {
-		if err := svc.SortSet(context.Background(), alice, set.ID, order); !errors.Is(err, lineups.ErrInvalidInput) {
+		if err := svc.SortSet(context.Background(), member(alice), set.ID, order); !errors.Is(err, lineups.ErrInvalidInput) {
 			t.Errorf("%s: SortSet() = %v, want ErrInvalidInput", name, err)
 		}
 	}
@@ -142,13 +142,13 @@ func TestOnlyTheOwnerCanChangeASet(t *testing.T) {
 
 	for name, op := range map[string]func(owner, set uuid.UUID) error{
 		"update": func(o, s uuid.UUID) error {
-			_, err := svc.UpdateSet(ctx, o, s, lineups.SetInput{Name: "X"})
+			_, err := svc.UpdateSet(ctx, member(o), s, lineups.SetInput{Name: "X"})
 			return err
 		},
-		"delete": func(o, s uuid.UUID) error { return svc.DeleteSet(ctx, o, s) },
-		"add":    func(o, s uuid.UUID) error { return svc.AddToSet(ctx, o, s, ids[0]) },
-		"remove": func(o, s uuid.UUID) error { return svc.RemoveFromSet(ctx, o, s, ids[0]) },
-		"sort":   func(o, s uuid.UUID) error { return svc.SortSet(ctx, o, s, ids) },
+		"delete": func(o, s uuid.UUID) error { return svc.DeleteSet(ctx, member(o), s) },
+		"add":    func(o, s uuid.UUID) error { return svc.AddToSet(ctx, member(o), s, ids[0]) },
+		"remove": func(o, s uuid.UUID) error { return svc.RemoveFromSet(ctx, member(o), s, ids[0]) },
+		"sort":   func(o, s uuid.UUID) error { return svc.SortSet(ctx, member(o), s, ids) },
 	} {
 		if err := op(bobby, set.ID); !errors.Is(err, lineups.ErrForbidden) {
 			t.Errorf("%s by somebody else = %v, want ErrForbidden", name, err)
@@ -159,10 +159,10 @@ func TestOnlyTheOwnerCanChangeASet(t *testing.T) {
 	}
 	checkSetLineups(t, svc, set.ID, "A", "B", "C")
 
-	if got, _, err := svc.GetSet(ctx, bobby, set.ID); err != nil || got.Owner != "alice" || got.Editable {
+	if got, _, err := svc.GetSet(ctx, member(bobby), set.ID); err != nil || got.Owner != "alice" || got.Editable {
 		t.Errorf("GetSet() by somebody else = %+v, %v, want to read it", got, err)
 	}
-	if err := svc.AddToSet(ctx, alice, set.ID, uuid.New()); !errors.Is(err, lineups.ErrNotFound) {
+	if err := svc.AddToSet(ctx, member(alice), set.ID, uuid.New()); !errors.Is(err, lineups.ErrNotFound) {
 		t.Errorf("adding an unknown lineup = %v, want ErrNotFound", err)
 	}
 }
@@ -187,7 +187,7 @@ func TestTheNumberOfLineupsInASetIsLimited(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := svc.AddToSet(ctx, alice, set.ID, first.ID); !errors.Is(err, lineups.ErrSetFull) {
+	if err := svc.AddToSet(ctx, member(alice), set.ID, first.ID); !errors.Is(err, lineups.ErrSetFull) {
 		t.Errorf("AddToSet() = %v, want ErrSetFull", err)
 	}
 }
@@ -207,7 +207,7 @@ func TestSetValidation(t *testing.T) {
 		if _, err := svc.CreateSet(ctx, alice, "nuke", in); !errors.Is(err, lineups.ErrInvalidInput) {
 			t.Errorf("%s: CreateSet() = %v, want ErrInvalidInput", name, err)
 		}
-		if _, err := svc.UpdateSet(ctx, alice, set.ID, in); !errors.Is(err, lineups.ErrInvalidInput) {
+		if _, err := svc.UpdateSet(ctx, member(alice), set.ID, in); !errors.Is(err, lineups.ErrInvalidInput) {
 			t.Errorf("%s: UpdateSet() = %v, want ErrInvalidInput", name, err)
 		}
 	}
@@ -242,25 +242,25 @@ func TestASetOnlyHasLineupsOfItsMap(t *testing.T) {
 	ctx := context.Background()
 	other := mustCreate(t, svc, alice, onMirage())
 
-	if err := svc.AddToSet(ctx, alice, set.ID, other.ID); !errors.Is(err, lineups.ErrOtherMap) {
+	if err := svc.AddToSet(ctx, member(alice), set.ID, other.ID); !errors.Is(err, lineups.ErrOtherMap) {
 		t.Errorf("AddToSet() of a lineup on another map = %v, want ErrOtherMap", err)
 	}
-	if _, err := svc.Update(ctx, alice, ids[0], onMirage()); !errors.Is(err, lineups.ErrInSet) {
+	if _, err := svc.Update(ctx, member(alice), ids[0], onMirage()); !errors.Is(err, lineups.ErrInSet) {
 		t.Errorf("Update() with another map = %v, want ErrInSet", err)
 	}
 	checkSetLineups(t, svc, set.ID, "A", "B", "C")
 
 	in := valid()
 	in.Title = "A2"
-	if _, err := svc.Update(ctx, alice, ids[0], in); err != nil {
+	if _, err := svc.Update(ctx, member(alice), ids[0], in); err != nil {
 		t.Errorf("Update() on the same map = %v, want no error", err)
 	}
 	checkSetLineups(t, svc, set.ID, "A2", "B", "C")
 
-	if err := svc.RemoveFromSet(ctx, alice, set.ID, ids[0]); err != nil {
+	if err := svc.RemoveFromSet(ctx, member(alice), set.ID, ids[0]); err != nil {
 		t.Fatal(err)
 	}
-	if moved, err := svc.Update(ctx, alice, ids[0], onMirage()); err != nil || moved.Map != "mirage" {
+	if moved, err := svc.Update(ctx, member(alice), ids[0], onMirage()); err != nil || moved.Map != "mirage" {
 		t.Errorf("Update() outside of sets = %+v, %v, want it on the other map", moved, err)
 	}
 }
@@ -279,13 +279,13 @@ func TestADatabaseFailureOfASetIsReported(t *testing.T) {
 		op   func(*lineups.Service) error
 	}{
 		{"create", func(s *lineups.Service) error { _, err := s.CreateSet(ctx, alice, "nuke", in); return err }},
-		{"update", func(s *lineups.Service) error { _, err := s.UpdateSet(ctx, alice, set.ID, in); return err }},
-		{"list", func(s *lineups.Service) error { _, err := s.ListSets(ctx, alice); return err }},
-		{"add", func(s *lineups.Service) error { return s.AddToSet(ctx, alice, set.ID, lineup.ID) }},
-		{"get", func(s *lineups.Service) error { _, _, err := s.GetSet(ctx, alice, set.ID); return err }},
-		{"sort", func(s *lineups.Service) error { return s.SortSet(ctx, alice, set.ID, []uuid.UUID{lineup.ID}) }},
-		{"remove", func(s *lineups.Service) error { return s.RemoveFromSet(ctx, alice, set.ID, lineup.ID) }},
-		{"delete", func(s *lineups.Service) error { return s.DeleteSet(ctx, alice, set.ID) }},
+		{"update", func(s *lineups.Service) error { _, err := s.UpdateSet(ctx, member(alice), set.ID, in); return err }},
+		{"list", func(s *lineups.Service) error { _, err := s.ListSets(ctx, member(alice)); return err }},
+		{"add", func(s *lineups.Service) error { return s.AddToSet(ctx, member(alice), set.ID, lineup.ID) }},
+		{"get", func(s *lineups.Service) error { _, _, err := s.GetSet(ctx, member(alice), set.ID); return err }},
+		{"sort", func(s *lineups.Service) error { return s.SortSet(ctx, member(alice), set.ID, []uuid.UUID{lineup.ID}) }},
+		{"remove", func(s *lineups.Service) error { return s.RemoveFromSet(ctx, member(alice), set.ID, lineup.ID) }},
+		{"delete", func(s *lineups.Service) error { return s.DeleteSet(ctx, member(alice), set.ID) }},
 	} {
 		t.Run(step.name, func(t *testing.T) {
 			testutil.SweepDBFaults(t, pool, func(db *testutil.FaultDB) error { return step.op(newService(db, newFakeFiles())) })

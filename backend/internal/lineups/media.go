@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LuftigerLuca/granata/backend/internal/access"
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
 )
 
@@ -33,7 +34,7 @@ type Media struct {
 
 // AddMedia normalizes an uploaded image and adds it after the existing ones. The
 // errors of the normalization say what is wrong with the image.
-func (s *Service) AddMedia(ctx context.Context, owner, lineup uuid.UUID, data []byte) (Media, error) {
+func (s *Service) AddMedia(ctx context.Context, user access.User, lineup uuid.UUID, data []byte) (Media, error) {
 	image, err := s.normalizeImage(data)
 	if err != nil {
 		return Media{}, err
@@ -41,7 +42,7 @@ func (s *Service) AddMedia(ctx context.Context, owner, lineup uuid.UUID, data []
 
 	name := uuid.NewString() + ".webp"
 	media, err := inTx(ctx, s, func(q *dbgen.Queries) (Media, error) {
-		if err := lock(ctx, q, owner, lineup); err != nil {
+		if err := lock(ctx, q, user, lineup); err != nil {
 			return Media{}, err
 		}
 		count, err := q.CountMedia(ctx, lineup)
@@ -84,9 +85,9 @@ func (s *Service) ReadMedia(ctx context.Context, lineup, media uuid.UUID) ([]byt
 	return data, nil
 }
 
-// DeleteMedia removes a screenshot of the owner.
-func (s *Service) DeleteMedia(ctx context.Context, owner, lineup, media uuid.UUID) error {
-	name, err := s.q.DeleteMedia(ctx, dbgen.DeleteMediaParams{MediaID: media, LineupID: lineup, OwnerID: owner})
+// DeleteMedia removes a screenshot of a lineup that the user can change.
+func (s *Service) DeleteMedia(ctx context.Context, user access.User, lineup, media uuid.UUID) error {
+	name, err := s.q.DeleteMedia(ctx, dbgen.DeleteMediaParams{MediaID: media, LineupID: lineup, UserID: user.ID, IsAdmin: user.Admin})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -104,18 +105,21 @@ func (s *Service) normalizeImage(data []byte) ([]byte, error) {
 	return s.normalize(data)
 }
 
-// lock makes sure that the owner has the lineup and that nobody else changes its
+// lock makes sure that the user can change the lineup and that nobody else changes it or its
 // media until the end of the transaction.
-func lock(ctx context.Context, q *dbgen.Queries, owner, lineup uuid.UUID) error {
-	_, err := q.LockLineup(ctx, dbgen.LockLineupParams{ID: lineup, OwnerID: owner})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotFound
-	}
+func lock(ctx context.Context, q *dbgen.Queries, user access.User, lineup uuid.UUID) error {
+	owner, err := q.LockLineup(ctx, lineup)
 	if err != nil {
-		return fmt.Errorf("lock lineup: %w", err)
+		return notFoundOr("lock lineup", err)
+	}
+	if !user.CanChange(owner) {
+		return ErrNotFound
 	}
 	return nil
 }
+
+// RemoveFiles deletes the images of lineups that were deleted together with their owner.
+func (s *Service) RemoveFiles(ctx context.Context, names []string) { s.removeFiles(ctx, names...) }
 
 // removeFiles deletes files that no row points to anymore. The change in the
 // database is already final then, so a leftover file is logged and not an error.

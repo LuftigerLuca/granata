@@ -26,6 +26,8 @@ const (
 	maxClientFailures = 50
 	// maxInvitationFailures is for wrong invitation codes from one client.
 	maxInvitationFailures = 30
+	// maxResetFailures is for wrong tokens of password links from one client.
+	maxResetFailures = 30
 )
 
 // TooManyAttemptsError means that the client has to wait before the next attempt.
@@ -47,6 +49,8 @@ func loginUserKey(client, username string) string {
 }
 
 func registrationKey(client string) string { return hashToken("registration\x00" + client) }
+
+func resetKey(client string) string { return hashToken("reset\x00" + client) }
 
 // countAttempt counts an attempt and returns a TooManyAttemptsError above the limit.
 func (s *Service) countAttempt(ctx context.Context, key string, limit int32) error {

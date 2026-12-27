@@ -1,11 +1,13 @@
 interface ApiResult<T> {
   data?: T;
-  error?: { message?: string };
+  error?: { code?: string; message?: string };
   response: Response;
 }
 
 export type Outcome<T> =
-  { ok: true; data: T | undefined } | { ok: false; message: string };
+  | { ok: true; data: T | undefined }
+  // The code is what the contract calls the error; a network failure has none.
+  | { ok: false; message: string; code?: string };
 
 /**
  * Runs an API call and turns the three ways it can end into one value:
@@ -19,7 +21,11 @@ export async function callApi<T>(
     if (response.ok) {
       return { ok: true, data };
     }
-    return { ok: false, message: error?.message ?? "Something went wrong." };
+    return {
+      ok: false,
+      message: error?.message ?? "Something went wrong.",
+      code: error?.code,
+    };
   } catch {
     return { ok: false, message: "The server is not reachable." };
   }

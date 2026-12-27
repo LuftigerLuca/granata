@@ -153,6 +153,25 @@ func (s *Service) List(ctx context.Context, owner uuid.UUID) ([]Import, error) {
 	return imports, nil
 }
 
+// OwnedImport is a demo as the admins see it, with the name of its owner.
+type OwnedImport struct {
+	Import
+	Owner string
+}
+
+// ListAll returns the demos of all users without their results, the newest first.
+func (s *Service) ListAll(ctx context.Context) ([]OwnedImport, error) {
+	rows, err := s.q.ListAllDemos(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list all demos: %w", err)
+	}
+	imports := make([]OwnedImport, len(rows))
+	for i, row := range rows {
+		imports[i] = OwnedImport{Import: toImport(row.DemoImport), Owner: row.OwnerName}
+	}
+	return imports, nil
+}
+
 // Get returns a demo of the owner.
 func (s *Service) Get(ctx context.Context, owner, id uuid.UUID) (Import, error) {
 	row, err := s.q.GetDemo(ctx, dbgen.GetDemoParams{ID: id, OwnerID: owner})
@@ -243,6 +262,17 @@ func (s *Service) AddPart(ctx context.Context, owner, id uuid.UUID, offset int64
 // Delete forgets a demo of the owner, whatever its status is.
 func (s *Service) Delete(ctx context.Context, owner, id uuid.UUID) error {
 	deleted, err := s.q.DeleteDemo(ctx, dbgen.DeleteDemoParams{ID: id, OwnerID: owner})
+	return s.deleted(ctx, id, deleted, err)
+}
+
+// DeleteAny forgets the demo of any user, for admins.
+func (s *Service) DeleteAny(ctx context.Context, id uuid.UUID) error {
+	deleted, err := s.q.DeleteAnyDemo(ctx, id)
+	return s.deleted(ctx, id, deleted, err)
+}
+
+// deleted removes the file after the row was deleted.
+func (s *Service) deleted(ctx context.Context, id uuid.UUID, deleted int64, err error) error {
 	if err != nil {
 		return fmt.Errorf("delete demo: %w", err)
 	}

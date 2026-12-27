@@ -10,19 +10,18 @@ INSERT INTO lineups (
 )
 RETURNING id;
 
--- Only the owner can change a lineup: for anybody else no row matches.
--- name: UpdateLineup :one
+-- name: UpdateLineup :exec
 UPDATE lineups SET
-    map_id = $3, throw_layer_id = $4, target_layer_id = $5, title = $6, description = $7,
-    grenade_type = $8, side = $9, technique = $10, strength = $11,
-    throw_x = $12, throw_y = $13, throw_z = $14, target_x = $15, target_y = $16, target_z = $17,
-    pitch = $18, yaw = $19, updated_at = now()
-WHERE id = $1 AND owner_id = $2
-RETURNING id;
+    map_id = $2, throw_layer_id = $3, target_layer_id = $4, title = $5, description = $6,
+    grenade_type = $7, side = $8, technique = $9, strength = $10,
+    throw_x = $11, throw_y = $12, throw_z = $13, target_x = $14, target_y = $15, target_z = $16,
+    pitch = $17, yaw = $18, updated_at = now()
+WHERE id = $1;
 
 -- name: DeleteLineup :exec
-DELETE FROM lineups WHERE id = $1 AND owner_id = $2;
+DELETE FROM lineups WHERE id = $1;
 
+-- What is on an inactive map is hidden, here and in the lists.
 -- name: GetLineup :one
 SELECT sqlc.embed(l), m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug, u.username AS owner_name
 FROM lineups l
@@ -30,7 +29,7 @@ JOIN maps m ON m.id = l.map_id
 JOIN map_layers tl ON tl.id = l.throw_layer_id
 JOIN map_layers gl ON gl.id = l.target_layer_id
 JOIN users u ON u.id = l.owner_id
-WHERE l.id = @id;
+WHERE l.id = @id AND m.active;
 
 -- An empty filter matches everything. A lineup needs all of the tags, so the list
 -- of tags must not have duplicates.
@@ -41,7 +40,8 @@ JOIN maps m ON m.id = l.map_id
 JOIN map_layers tl ON tl.id = l.throw_layer_id
 JOIN map_layers gl ON gl.id = l.target_layer_id
 JOIN users u ON u.id = l.owner_id
-WHERE (NOT @mine::boolean OR l.owner_id = @viewer_id)
+WHERE m.active
+  AND (NOT @mine::boolean OR l.owner_id = @viewer_id)
   AND (NOT @favorite::boolean OR EXISTS (
     SELECT 1 FROM lineup_favorites f WHERE f.lineup_id = l.id AND f.user_id = @viewer_id
   ))
@@ -64,7 +64,7 @@ FROM tags t
 JOIN lineup_tags lt ON lt.tag_id = t.id
 JOIN lineups l ON l.id = lt.lineup_id
 JOIN maps m ON m.id = l.map_id
-WHERE @map::text = '' OR m.slug = @map::text
+WHERE m.active AND (@map::text = '' OR m.slug = @map::text)
 ORDER BY t.name;
 
 -- A no-op update makes RETURNING work for an existing tag.
@@ -86,9 +86,9 @@ JOIN tags t ON t.id = lt.tag_id
 WHERE lt.lineup_id = ANY($1::uuid[])
 ORDER BY t.name;
 
--- Serializes changes to the media of a lineup; for anybody but the owner no row matches.
+-- Makes changes of a lineup and its media wait for each other.
 -- name: LockLineup :one
-SELECT id FROM lineups WHERE id = $1 AND owner_id = $2 FOR UPDATE;
+SELECT owner_id FROM lineups WHERE id = $1 FOR UPDATE;
 
 -- name: CountMedia :one
 SELECT count(*) FROM lineup_media WHERE lineup_id = $1;
@@ -111,7 +111,8 @@ SELECT id, lineup_id FROM lineup_media
 WHERE lineup_id = ANY($1::uuid[])
 ORDER BY position;
 
+-- For anybody but the owner and an admin no row matches.
 -- name: DeleteMedia :one
 DELETE FROM lineup_media m USING lineups l
-WHERE m.id = @media_id AND l.id = @lineup_id AND l.owner_id = @owner_id AND l.id = m.lineup_id
+WHERE m.id = @media_id AND l.id = @lineup_id AND l.id = m.lineup_id AND (l.owner_id = @user_id OR @is_admin::boolean)
 RETURNING m.storage_path;

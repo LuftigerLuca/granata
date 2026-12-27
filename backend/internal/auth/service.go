@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/LuftigerLuca/granata/backend/internal/access"
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
 )
 
@@ -37,6 +38,8 @@ var (
 	ErrUsernameTaken = errors.New("username is taken")
 	// ErrInvalidCredentials means unknown user or wrong password.
 	ErrInvalidCredentials = errors.New("invalid credentials")
+	// ErrBlocked means that an admin has blocked the account.
+	ErrBlocked = errors.New("the account is blocked")
 	// ErrUnauthenticated means there is no valid session.
 	ErrUnauthenticated = errors.New("unauthenticated")
 
@@ -58,7 +61,11 @@ type DB interface {
 type User struct {
 	ID       uuid.UUID
 	Username string
+	Admin    bool
 }
+
+// Access returns what decides which content the user can change.
+func (u User) Access() access.User { return access.User{ID: u.ID, Admin: u.Admin} }
 
 // Session is a login of a user. Token is the secret for the cookie.
 type Session struct {
@@ -141,19 +148,20 @@ func (s *Service) redeem(ctx context.Context, username, password, code string) (
 		return User{}, Session{}, fmt.Errorf("mark invitation used: %w", err)
 	}
 
-	session, err := s.createSession(ctx, q, row.ID)
+	session, err := s.createSession(ctx, q, row)
 	if err != nil {
 		return User{}, Session{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return User{}, Session{}, fmt.Errorf("commit registration: %w", err)
 	}
-	return User{ID: row.ID, Username: row.Username}, session, nil
+	return toUser(row), session, nil
 }
 
 // Login checks the credentials and starts a session. Failures are limited for each
 // client, which is the address the request comes from. While a client is blocked, not
 // even the right password helps, so an attacker does not learn that they found it.
+// Only somebody with the right password learns that an account is blocked by an admin.
 func (s *Service) Login(ctx context.Context, client, username, password string) (User, Session, error) {
 	username = normalize(username)
 	if err := s.startLogin(ctx, client, username); err != nil {
@@ -179,11 +187,15 @@ func (s *Service) Login(ctx context.Context, client, username, password string) 
 		return User{}, Session{}, err
 	}
 
-	session, err := s.createSession(ctx, s.q, row.ID)
+	if row.BlockedAt.Valid {
+		return User{}, Session{}, ErrBlocked
+	}
+
+	session, err := s.createSession(ctx, s.q, row)
 	if err != nil {
 		return User{}, Session{}, err
 	}
-	return User{ID: row.ID, Username: row.Username}, session, nil
+	return toUser(row), session, nil
 }
 
 // Logout ends the session of the token. An unknown token is not an error.
@@ -209,7 +221,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (User, error) 
 	if err != nil {
 		return User{}, fmt.Errorf("find session: %w", err)
 	}
-	return User{ID: row.ID, Username: row.Username}, nil
+	return toUser(row), nil
 }
 
 // CreateInvitation creates an invitation code. createdBy is not valid for the
@@ -231,17 +243,25 @@ func (s *Service) CreateInvitation(ctx context.Context, createdBy uuid.NullUUID)
 	return Invitation{Code: code, ExpiresAt: expires}, nil
 }
 
-func (s *Service) createSession(ctx context.Context, q *dbgen.Queries, userID uuid.UUID) (Session, error) {
+func toUser(row dbgen.User) User {
+	return User{ID: row.ID, Username: row.Username, Admin: row.IsAdmin}
+}
+
+// createSession starts a session of the user as it was read when the password was checked. If
+// the account was blocked or got a new password since then, there is no session.
+func (s *Service) createSession(ctx context.Context, q *dbgen.Queries, user dbgen.User) (Session, error) {
 	token, hash, err := newToken()
 	if err != nil {
 		return Session{}, err
 	}
 	expires := s.now().Add(SessionTTL)
 	_, err = q.CreateSession(ctx, dbgen.CreateSessionParams{
-		TokenHash: hash,
-		UserID:    userID,
+		TokenHash: hash, UserID: user.ID, PasswordHash: user.PasswordHash,
 		ExpiresAt: pgtype.Timestamptz{Time: expires, Valid: true},
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Session{}, ErrInvalidCredentials
+	}
 	if err != nil {
 		return Session{}, fmt.Errorf("create session: %w", err)
 	}
@@ -253,9 +273,20 @@ func normalize(username string) string {
 }
 
 func validate(username, password string) error {
+	if err := validateUsername(username); err != nil {
+		return err
+	}
+	return validatePassword(password)
+}
+
+func validateUsername(username string) error {
 	if !usernamePattern.MatchString(username) {
 		return fmt.Errorf("%w: username must be 3 to 32 characters of a-z, 0-9 and _", ErrInvalidInput)
 	}
+	return nil
+}
+
+func validatePassword(password string) error {
 	if n := len(password); n < minPasswordLen || n > maxPasswordLen {
 		return fmt.Errorf("%w: password must be %d to %d characters", ErrInvalidInput, minPasswordLen, maxPasswordLen)
 	}

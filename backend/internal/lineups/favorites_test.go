@@ -22,16 +22,16 @@ func TestFavorites(t *testing.T) {
 		if err := svc.SetFavorite(ctx, alice, id, favorite); err != nil {
 			t.Fatalf("SetFavorite(%v) = %v", favorite, err)
 		}
-		if l, err := svc.Get(ctx, alice, id); err != nil || l.Favorite == nil || *l.Favorite != favorite {
+		if l, err := svc.Get(ctx, member(alice), id); err != nil || l.Favorite == nil || *l.Favorite != favorite {
 			t.Fatalf("favorite after SetFavorite(%v) = %v, %v", favorite, l.Favorite, err)
 		}
 	}
 
 	// It is part of the lineup wherever the user reads it; the other ones are none.
-	got, getErr := svc.Get(ctx, alice, id)
-	changed, updateErr := svc.Update(ctx, alice, id, valid())
-	page, listErr := svc.List(ctx, alice, everything)
-	_, inSet, setErr := svc.GetSet(ctx, alice, set.ID)
+	got, getErr := svc.Get(ctx, member(alice), id)
+	changed, updateErr := svc.Update(ctx, member(alice), id, valid())
+	page, listErr := svc.List(ctx, member(alice), everything)
+	_, inSet, setErr := svc.GetSet(ctx, member(alice), set.ID)
 	if err := errors.Join(getErr, updateErr, listErr, setErr); err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestFavoritesArePrivate(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, id := range map[string]uuid.UUID{"a copy": id, "a favorite of somebody else": f.a.ID} {
-		if l, err := f.svc.Get(ctx, bobby, id); err != nil || *l.Favorite {
+		if l, err := f.svc.Get(ctx, member(bobby), id); err != nil || *l.Favorite {
 			t.Errorf("%s: favorite = %v, %v, want false", name, *l.Favorite, err)
 		}
 	}
@@ -88,7 +88,7 @@ func TestFavoritesArePrivate(t *testing.T) {
 func TestListFavorites(t *testing.T) {
 	svc := filterFixture(t)
 	ctx := context.Background()
-	page, err := svc.List(ctx, alice, everything)
+	page, err := svc.List(ctx, member(alice), everything)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestListFavorites(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			tt.filter.Limit, tt.filter.Favorite = 200, true
-			page, err := svc.List(ctx, tt.viewer, tt.filter)
+			page, err := svc.List(ctx, member(tt.viewer), tt.filter)
 			if err != nil {
 				t.Fatal(err)
 			}

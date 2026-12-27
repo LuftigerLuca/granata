@@ -42,7 +42,7 @@ func newCopyFixture(t *testing.T) copyFixture {
 	f.lineupToken, err = f.svc.ShareLineup(ctx, alice, f.a.ID)
 	f.setToken, setErr = f.svc.ShareSet(ctx, alice, f.set.ID)
 	// B before A, to see that the order is kept.
-	if err := errors.Join(err, setErr, f.svc.AddToSet(ctx, alice, f.set.ID, f.b.ID), f.svc.AddToSet(ctx, alice, f.set.ID, f.a.ID)); err != nil {
+	if err := errors.Join(err, setErr, f.svc.AddToSet(ctx, member(alice), f.set.ID, f.b.ID), f.svc.AddToSet(ctx, member(alice), f.set.ID, f.a.ID)); err != nil {
 		t.Fatal(err)
 	}
 	return f
@@ -50,7 +50,7 @@ func newCopyFixture(t *testing.T) copyFixture {
 
 func count(t *testing.T, svc *lineups.Service, owner uuid.UUID) int {
 	t.Helper()
-	page, err := svc.List(context.Background(), owner, mine)
+	page, err := svc.List(context.Background(), member(owner), mine)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestCopyingALineup(t *testing.T) {
 	if err != nil || !created || id == f.a.ID {
 		t.Fatalf("CopySharedLineup() = %v, %v, %v", id, created, err)
 	}
-	got, err := f.svc.Get(ctx, bobby, id)
+	got, err := f.svc.Get(ctx, member(bobby), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,13 +90,13 @@ func TestCopyingALineup(t *testing.T) {
 	}
 
 	// The copy keeps its data and its image when the source is gone, and its origin when it changes.
-	if err := f.svc.Delete(ctx, alice, f.a.ID); err != nil {
+	if err := f.svc.Delete(ctx, member(alice), f.a.ID); err != nil {
 		t.Fatal(err)
 	}
 	if data, err := f.svc.ReadMedia(ctx, id, got.Media[0].ID); err != nil || string(data) != "normalized picture" {
 		t.Errorf("image of the copy = %q, %v", data, err)
 	}
-	if changed, err := f.svc.Update(ctx, bobby, id, valid()); err != nil || changed.CopiedFrom != "alice" {
+	if changed, err := f.svc.Update(ctx, member(bobby), id, valid()); err != nil || changed.CopiedFrom != "alice" {
 		t.Errorf("the changed copy = %+v, %v, want it to keep its origin", changed, err)
 	}
 }
@@ -111,7 +111,7 @@ func TestCopyingASet(t *testing.T) {
 	}
 	in := valid()
 	in.Title = "My A"
-	if _, err := f.svc.Update(ctx, bobby, copyOfA, in); err != nil {
+	if _, err := f.svc.Update(ctx, member(bobby), copyOfA, in); err != nil {
 		t.Fatal(err)
 	}
 
@@ -119,7 +119,7 @@ func TestCopyingASet(t *testing.T) {
 	if err != nil || !created || id == f.set.ID {
 		t.Fatalf("CopySharedSet() = %v, %v, %v", id, created, err)
 	}
-	set, list, err := f.svc.GetSet(ctx, bobby, id)
+	set, list, err := f.svc.GetSet(ctx, member(bobby), id)
 	if err != nil || set.Map != "nuke" || set.Name != "Execute" || set.Description != "Fast." || set.CopiedFrom != "alice" {
 		t.Errorf("copy = %+v, %v", set, err)
 	}
@@ -143,7 +143,7 @@ func TestCopyingASetReplacesACopyOnAnotherMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.Update(ctx, bobby, moved, onMirage()); err != nil {
+	if _, err := f.svc.Update(ctx, member(bobby), moved, onMirage()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -151,10 +151,10 @@ func TestCopyingASetReplacesACopyOnAnotherMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, list, err := f.svc.GetSet(ctx, bobby, id); err != nil || !slices.Equal(titles(list), []string{"B", "A"}) || list[1].ID == moved {
+	if _, list, err := f.svc.GetSet(ctx, member(bobby), id); err != nil || !slices.Equal(titles(list), []string{"B", "A"}) || list[1].ID == moved {
 		t.Errorf("lineups of the copy = %+v, %v, want new copies of B and A", list, err)
 	}
-	if kept, err := f.svc.Get(ctx, bobby, moved); err != nil || kept.Map != "mirage" || kept.CopiedFrom != "" {
+	if kept, err := f.svc.Get(ctx, member(bobby), moved); err != nil || kept.Map != "mirage" || kept.CopiedFrom != "" {
 		t.Errorf("the moved copy = %+v, %v, want it kept as an own lineup", kept, err)
 	}
 }

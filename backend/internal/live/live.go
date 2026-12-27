@@ -112,6 +112,20 @@ func (h *Hub) Present(strat uuid.UUID, version int, phase uuid.UUID, guestsDraw 
 	s.notify()
 }
 
+// Disconnect ends the streams of a user who lost the access.
+func (h *Hub) Disconnect(user uuid.UUID) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, s := range h.sessions {
+		for stream := range s.streams {
+			if stream.user.ID == user {
+				stream.closed = true
+			}
+		}
+		s.notify()
+	}
+}
+
 // Changed tells everybody that there is a new version of the strat.
 func (h *Hub) Changed(strat uuid.UUID, version int) {
 	h.mu.Lock()
@@ -248,10 +262,12 @@ type Stream struct {
 	session *session
 	user    User
 	changed chan struct{}
+	// closed is guarded by the mutex of the hub.
+	closed bool
 }
 
 // Next waits for a change and returns the state after it. The first call returns right away.
-// It returns ErrNotLive when the session is over.
+// It returns ErrNotLive when the session is over for the user.
 func (s *Stream) Next(ctx context.Context) (State, error) {
 	select {
 	case <-s.changed:
@@ -260,7 +276,7 @@ func (s *Stream) Next(ctx context.Context) (State, error) {
 	}
 	s.hub.mu.Lock()
 	defer s.hub.mu.Unlock()
-	if s.session.ended {
+	if s.session.ended || s.closed {
 		return State{}, ErrNotLive
 	}
 	state := s.session.state

@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/LuftigerLuca/granata/backend/internal/access"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 )
 
@@ -39,41 +40,41 @@ func (f *fakeLineups) CreateSet(_ context.Context, owner uuid.UUID, mapSlug stri
 	return testSet, f.err
 }
 
-func (f *fakeLineups) UpdateSet(_ context.Context, owner, id uuid.UUID, in lineups.SetInput) (lineups.Set, error) {
-	f.owner, f.id, f.setInput = owner, id, in
+func (f *fakeLineups) UpdateSet(_ context.Context, user access.User, id uuid.UUID, in lineups.SetInput) (lineups.Set, error) {
+	f.owner, f.id, f.setInput = user.ID, id, in
 	return testSet, f.err
 }
 
-func (f *fakeLineups) DeleteSet(_ context.Context, owner, id uuid.UUID) error {
-	f.owner, f.id = owner, id
+func (f *fakeLineups) DeleteSet(_ context.Context, user access.User, id uuid.UUID) error {
+	f.owner, f.id = user.ID, id
 	return f.err
 }
 
-func (f *fakeLineups) ListSets(_ context.Context, owner uuid.UUID) ([]lineups.Set, error) {
-	f.owner = owner
+func (f *fakeLineups) ListSets(_ context.Context, user access.User) ([]lineups.Set, error) {
+	f.owner = user.ID
 	return []lineups.Set{testSet}, f.err
 }
 
-func (f *fakeLineups) GetSet(_ context.Context, owner, id uuid.UUID) (lineups.Set, []lineups.Lineup, error) {
-	f.owner, f.id = owner, id
+func (f *fakeLineups) GetSet(_ context.Context, user access.User, id uuid.UUID) (lineups.Set, []lineups.Lineup, error) {
+	f.owner, f.id = user.ID, id
 	if f.set != nil {
 		return *f.set, []lineups.Lineup{*f.lineup}, f.err
 	}
 	return testSet, []lineups.Lineup{testLineup}, f.err
 }
 
-func (f *fakeLineups) AddToSet(_ context.Context, owner, set, lineup uuid.UUID) error {
-	f.owner, f.id, f.order = owner, set, []uuid.UUID{lineup}
+func (f *fakeLineups) AddToSet(_ context.Context, user access.User, set, lineup uuid.UUID) error {
+	f.owner, f.id, f.order = user.ID, set, []uuid.UUID{lineup}
 	return f.err
 }
 
-func (f *fakeLineups) RemoveFromSet(_ context.Context, owner, set, lineup uuid.UUID) error {
-	f.owner, f.id, f.order = owner, set, []uuid.UUID{lineup}
+func (f *fakeLineups) RemoveFromSet(_ context.Context, user access.User, set, lineup uuid.UUID) error {
+	f.owner, f.id, f.order = user.ID, set, []uuid.UUID{lineup}
 	return f.err
 }
 
-func (f *fakeLineups) SortSet(_ context.Context, owner, set uuid.UUID, order []uuid.UUID) error {
-	f.owner, f.id, f.order = owner, set, order
+func (f *fakeLineups) SortSet(_ context.Context, user access.User, set uuid.UUID, order []uuid.UUID) error {
+	f.owner, f.id, f.order = user.ID, set, order
 	return f.err
 }
 

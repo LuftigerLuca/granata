@@ -36,6 +36,7 @@ const stored: Lineup = {
   yaw: 90,
   tags: ["b-site", "retake"],
   media: [],
+  editable: true,
   createdAt: "2026-12-25T00:00:00Z",
   updatedAt: "2026-12-25T00:00:00Z",
 };

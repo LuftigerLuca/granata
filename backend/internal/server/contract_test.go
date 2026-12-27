@@ -41,6 +41,24 @@ func loadSpec(t *testing.T) *openapi3.T {
 	return doc
 }
 
+// contractCase is a request, what the services answer and the status that it gets.
+type contractCase struct {
+	name    string
+	method  string
+	path    string
+	body    string
+	session bool
+	pingErr error
+	auth    fakeAuth
+	maps    fakeMaps
+	lineups fakeLineups
+	demos   fakeDemos
+	strats  fakeStrats
+	usage   fakeUsage
+	live    bool
+	want    int
+}
+
 // TestResponsesMatchTheContract sends requests for every operation of the
 // specification, covering each documented status, and validates status, headers
 // and body of the answer against it.
@@ -55,21 +73,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 	openapi3filter.RegisterBodyDecoder("text/event-stream", openapi3filter.FileBodyDecoder)
 
 	boom := errors.New("down")
-	tests := []struct {
-		name    string
-		method  string
-		path    string
-		body    string
-		session bool
-		pingErr error
-		auth    fakeAuth
-		maps    fakeMaps
-		lineups fakeLineups
-		demos   fakeDemos
-		strats  fakeStrats
-		live    bool
-		want    int
-	}{
+	tests := []contractCase{
 		{name: "liveness", method: "GET", path: "/healthz", want: 200},
 		{name: "readiness", method: "GET", path: "/readyz", want: 200},
 		{name: "readiness without database", method: "GET", path: "/readyz", pingErr: boom, want: 503},
@@ -293,6 +297,8 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		{name: "add a part that is too large", method: "PUT", path: partPath, body: strings.Repeat("x", demos.MaxPartSize+1), session: true, want: 413},
 	}
 
+	tests = append(tests, adminContractCases()...)
+
 	covered := map[string]bool{}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -301,7 +307,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 				hub.Present(stratID, 1, stratID, false)
 				defer hub.Close()
 			}
-			handler := server.New(fakePinger{err: tt.pingErr}, &tt.auth, &tt.maps, &tt.lineups, &tt.demos, &tt.strats, hub, server.Options{})
+			handler := server.New(fakePinger{err: tt.pingErr}, &tt.auth, &tt.maps, &tt.lineups, &tt.demos, &tt.strats, &tt.usage, hub, server.Options{})
 
 			// The same request is built twice: once for the router lookup, once
 			// to be served (a request body can only be read once).
@@ -346,7 +352,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 // operation that the handler does not answer.
 func TestEverySpecOperationIsServed(t *testing.T) {
 	doc := loadSpec(t)
-	h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, live.NewHub(), server.Options{})
+	h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{})
 
 	for path, item := range doc.Paths.Map() {
 		for method := range item.Operations() {

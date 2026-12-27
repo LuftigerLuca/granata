@@ -97,9 +97,9 @@ export function LineupDetails({ lineup, map, sharedPath }: LineupDetailsProps) {
         <h2>Screenshots</h2>
         {lineup.media.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            {sharedPath || lineup.owner
-              ? "There are no screenshots."
-              : "There are no screenshots yet. You can add them when you edit the lineup."}
+            {lineup.editable
+              ? "There are no screenshots yet. You can add them when you edit the lineup."
+              : "There are no screenshots."}
           </p>
         ) : (
           <LineupScreenshots

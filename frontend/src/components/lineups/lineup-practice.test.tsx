@@ -10,6 +10,7 @@ const lineup = {
   throw: { x: 1.5, y: -2, z: -640 },
   pitch: -10,
   yaw: 45,
+  editable: true,
 };
 const noAltitude = { ...lineup, throw: { x: 1, y: 2 } };
 const command = (name: string) => screen.queryByRole("textbox", { name });
@@ -64,7 +65,7 @@ describe("LineupPractice", () => {
   });
 
   it("does not ask anybody else for it", async () => {
-    await open({ ...noAltitude, owner: "alice" });
+    await open({ ...noAltitude, editable: false });
 
     expect(screen.getByText(/altitude \(Z\) is not known/)).toBeInTheDocument();
     expect(screen.queryByRole("link")).toBeNull();

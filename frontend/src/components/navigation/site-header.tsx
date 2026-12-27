@@ -2,7 +2,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { Logo } from "@/components/logo";
-import { NavLinks, NavList } from "@/components/navigation/nav-links";
+import {
+  AdminLink,
+  NavLinks,
+  NavList,
+} from "@/components/navigation/nav-links";
 import { buttonVariants } from "@/components/ui/button";
 import { findCurrentUser } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
@@ -49,15 +53,18 @@ export function SiteHeader() {
   );
 }
 
-/** The name of the user. Reads the session, so it needs a Suspense boundary. */
+/** The name of the user, and for admins the way to their area. Reads the session, so it needs a Suspense boundary. */
 export async function SignedInUser() {
   const user = await findCurrentUser();
   return (
     user && (
-      <p className="max-w-40 truncate text-sm text-muted-foreground">
-        <span className="sr-only">Signed in as </span>
-        {user.username}
-      </p>
+      <>
+        {user.admin && <AdminLink />}
+        <p className="max-w-40 truncate text-sm text-muted-foreground">
+          <span className="sr-only">Signed in as </span>
+          {user.username}
+        </p>
+      </>
     )
   );
 }

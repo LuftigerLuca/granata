@@ -57,6 +57,19 @@ func (d *Dir) Names() ([]string, error) {
 	return names, err
 }
 
+// Size returns the number of bytes of all files, without those in directories below.
+func (d *Dir) Size() (int64, error) {
+	entries, err := fs.ReadDir(d.root.FS(), ".")
+	var size int64
+	for _, entry := range entries {
+		// A file that is gone by now does not count.
+		if info, err := entry.Info(); err == nil && info.Mode().IsRegular() {
+			size += info.Size()
+		}
+	}
+	return size, err
+}
+
 // Read returns the content of a file.
 func (d *Dir) Read(name string) ([]byte, error) { return d.root.ReadFile(name) }
 

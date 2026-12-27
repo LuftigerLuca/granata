@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/LuftigerLuca/granata/backend/internal/db"
@@ -169,5 +170,46 @@ func TestDatabaseFailuresAreReported(t *testing.T) {
 			_, err := maps.NewService(db).Get(context.Background(), "nuke")
 			return err
 		})
+	})
+}
+
+func TestAdminsTakeMapsInAndOutOfThePool(t *testing.T) {
+	ctx := context.Background()
+	pool := seededPool(t)
+	svc := maps.NewService(pool)
+	entries, err := svc.Pool(ctx)
+	if err != nil || len(entries) != 8 || entries[7].Slug != "train" || entries[7].Name != "Train" || !entries[7].Active {
+		t.Fatalf("Pool() = %+v, %v", entries, err)
+	}
+	train := entries[7].ID
+
+	if err := svc.SetActive(ctx, train, false); err != nil {
+		t.Fatal(err)
+	}
+	// Like a restart of the server.
+	if err := db.Seed(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Get(ctx, "train"); !errors.Is(err, maps.ErrNotFound) {
+		t.Errorf("Get() of an inactive map = %v, want ErrNotFound", err)
+	}
+	if entries, err := svc.Pool(ctx); err != nil || len(entries) != 8 || entries[7].Active {
+		t.Errorf("Pool() = %+v, %v, want train to be inactive", entries, err)
+	}
+	if err := svc.SetActive(ctx, train, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Get(ctx, "train"); err != nil {
+		t.Errorf("Get() = %v after activating the map", err)
+	}
+	if err := svc.SetActive(ctx, uuid.New(), true); !errors.Is(err, maps.ErrNotFound) {
+		t.Errorf("SetActive() of an unknown map = %v, want ErrNotFound", err)
+	}
+	testutil.SweepDBFaults(t, pool, func(db *testutil.FaultDB) error {
+		svc := maps.NewService(db)
+		if _, err := svc.Pool(ctx); err != nil {
+			return err
+		}
+		return svc.SetActive(ctx, train, true)
 	})
 }

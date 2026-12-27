@@ -1,7 +1,7 @@
 -- The map pool with its layers and radar data. The file is applied on every start
 -- and is idempotent: rows are matched by slug, so editing a value here updates the
--- database. Maps are never removed by the seed; take one out of the pool with a
--- migration or by setting active = false.
+-- database. The exception is active, which only counts when a map is added: after that,
+-- the admins decide whether a map is in the pool. Maps are never removed by the seed.
 --
 -- Radar data: the origin is the game coordinate of the upper left corner of the
 -- image, the scale is game units per pixel (1024 x 1024 images). The values are the
@@ -19,7 +19,7 @@ INSERT INTO maps (slug, name, sort_order, active) VALUES
     ('overpass', 'Overpass', 7, true),
     ('train',    'Train',    8, true)
 ON CONFLICT (slug) DO UPDATE
-    SET name = EXCLUDED.name, sort_order = EXCLUDED.sort_order, active = EXCLUDED.active;
+    SET name = EXCLUDED.name, sort_order = EXCLUDED.sort_order;
 
 INSERT INTO map_layers (
     map_id, slug, name, position, altitude_min, altitude_max,

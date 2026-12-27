@@ -74,7 +74,7 @@ SELECT s.id, s.owner_id, s.name, s.description, s.copied_from_owner, s.created_a
 FROM lineup_sets s
 JOIN maps m ON m.id = s.map_id
 JOIN users u ON u.id = s.owner_id
-WHERE s.id = $1
+WHERE s.id = $1 AND m.active
 `
 
 type GetSetRow struct {
@@ -209,6 +209,7 @@ SELECT s.id, s.owner_id, s.name, s.description, s.copied_from_owner, s.created_a
 FROM lineup_sets s
 JOIN maps m ON m.id = s.map_id
 JOIN users u ON u.id = s.owner_id
+WHERE m.active
 ORDER BY s.created_at DESC, s.id
 `
 

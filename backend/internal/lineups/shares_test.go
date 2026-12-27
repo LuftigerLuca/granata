@@ -28,7 +28,7 @@ func shareFixture(t *testing.T) (*lineups.Service, lineups.Lineup, lineups.Set, 
 	svc, _, _, lineup := mediaFixture(t)
 	media := mustAdd(t, svc, lineup.ID, "picture")
 	set := mustCreateSet(t, svc, alice, "Execute")
-	if err := svc.AddToSet(ctx, alice, set.ID, lineup.ID); err != nil {
+	if err := svc.AddToSet(ctx, member(alice), set.ID, lineup.ID); err != nil {
 		t.Fatal(err)
 	}
 	return svc, lineup, set, media, map[string]shareOps{
@@ -155,7 +155,7 @@ func TestSharedContent(t *testing.T) {
 	}
 
 	// Taking a lineup out of the set takes its image out of the share.
-	if err := svc.RemoveFromSet(ctx, alice, set.ID, lineup.ID); err != nil {
+	if err := svc.RemoveFromSet(ctx, member(alice), set.ID, lineup.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.SharedSetMedia(ctx, setToken, media.ID); !errors.Is(err, lineups.ErrNotFound) {
@@ -171,7 +171,7 @@ func TestADatabaseFailureOfAShareIsReported(t *testing.T) {
 	set := mustCreateSet(t, seed, alice, "Execute")
 	lineupToken, lineupErr := seed.ShareLineup(ctx, alice, lineup.ID)
 	setToken, setErr := seed.ShareSet(ctx, alice, set.ID)
-	if err := errors.Join(lineupErr, setErr, seed.AddToSet(ctx, alice, set.ID, lineup.ID)); err != nil {
+	if err := errors.Join(lineupErr, setErr, seed.AddToSet(ctx, member(alice), set.ID, lineup.ID)); err != nil {
 		t.Fatal(err)
 	}
 

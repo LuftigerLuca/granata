@@ -11,6 +11,17 @@ import (
 	"github.com/google/uuid"
 )
 
+const databaseSize = `-- name: DatabaseSize :one
+SELECT pg_database_size(current_database())::bigint
+`
+
+func (q *Queries) DatabaseSize(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, databaseSize)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const getActiveMapBySlug = `-- name: GetActiveMapBySlug :one
 SELECT id, slug, name, sort_order, active FROM maps WHERE slug = $1 AND active
 `
@@ -46,6 +57,42 @@ func (q *Queries) ListActiveMaps(ctx context.Context) ([]Map, error) {
 			&i.Slug,
 			&i.Name,
 			&i.SortOrder,
+			&i.Active,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAllMaps = `-- name: ListAllMaps :many
+SELECT id, slug, name, active FROM maps ORDER BY sort_order, name
+`
+
+type ListAllMapsRow struct {
+	ID     uuid.UUID
+	Slug   string
+	Name   string
+	Active bool
+}
+
+func (q *Queries) ListAllMaps(ctx context.Context) ([]ListAllMapsRow, error) {
+	rows, err := q.db.Query(ctx, listAllMaps)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAllMapsRow
+	for rows.Next() {
+		var i ListAllMapsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Slug,
+			&i.Name,
 			&i.Active,
 		); err != nil {
 			return nil, err
@@ -136,4 +183,21 @@ func (q *Queries) ListLayersOfActiveMaps(ctx context.Context) ([]MapLayer, error
 		return nil, err
 	}
 	return items, nil
+}
+
+const setMapActive = `-- name: SetMapActive :execrows
+UPDATE maps SET active = $1 WHERE id = $2
+`
+
+type SetMapActiveParams struct {
+	Active bool
+	ID     uuid.UUID
+}
+
+func (q *Queries) SetMapActive(ctx context.Context, arg SetMapActiveParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setMapActive, arg.Active, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
