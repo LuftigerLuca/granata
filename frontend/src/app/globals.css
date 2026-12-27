@@ -111,6 +111,30 @@
   --sidebar-ring: var(--ring);
 }
 
+/*
+ * The colors on paper: dark on white, without a filled radar. The colors of the players stay.
+ * Black and white text both have a contrast of at least 4.5 to 1 on the primary color.
+ */
+@utility paper {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #10151c;
+  --card: #ffffff;
+  --card-foreground: #10151c;
+  --primary: #b45f06;
+  --primary-foreground: #ffffff;
+  --muted: #eef1f4;
+  --muted-foreground: #4b5866;
+  --border: #b8c1cb;
+  --input: #6b7885;
+  --ring: #b45f06;
+  --side-ct: #1d5fa8;
+  --side-t: #7a5a00;
+  --radar: #ffffff;
+  /* Browsers leave out backgrounds otherwise, also those of the numbers of the players. */
+  print-color-adjust: exact;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring;
@@ -137,5 +161,16 @@
   }
   h2 {
     @apply text-xl;
+  }
+}
+
+/* Not in a layer, because the colors above are in none and would win. */
+@media print {
+  /* The background of the body also fills the margins of the paper. */
+  :root {
+    @apply paper;
+  }
+  body {
+    background-image: none;
   }
 }

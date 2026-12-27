@@ -31,6 +31,9 @@ vi.mock("@/components/strats/strat-page-content", () => ({
   StratContent: () => <p>strat details</p>,
   EditStratContent: () => <p>edit strat</p>,
 }));
+vi.mock("@/components/strats/strat-print-content", () => ({
+  StratPrintContent: () => <p>strat on paper</p>,
+}));
 vi.mock("@/components/shares/shared-page-content", () => ({
   SharedLineupContent: () => <p>shared lineup</p>,
   SharedSetContent: () => <p>shared set</p>,
@@ -70,6 +73,7 @@ import ResetPasswordPage from "./reset-password/page";
 import EditSetPage from "./(app)/sets/[id]/edit/page";
 import SetPage from "./(app)/sets/[id]/page";
 import SetsPage from "./(app)/sets/page";
+import StratPrintPage from "./(print)/strats/[id]/print/page";
 import EditStratPage from "./(app)/strats/[id]/edit/page";
 import StratPage from "./(app)/strats/[id]/page";
 import StratsPage from "./(app)/strats/page";
@@ -212,6 +216,7 @@ describe("pages", () => {
     [EditSetPage, "edit set"],
     [StratPage, "strat details"],
     [EditStratPage, "edit strat"],
+    [StratPrintPage, "strat on paper"],
   ])("the pages of a set or a strat show their content (%#)", (Page, text) => {
     render(
       <Page

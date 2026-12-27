@@ -94,7 +94,13 @@ const plan = {
   ],
 };
 const map = { slug: "mirage", name: "Mirage", layers: [] };
-const strat = { id: "7", version: 3, live: false };
+const strat = {
+  id: "7",
+  name: "Split",
+  side: "t" as const,
+  version: 3,
+  live: false,
+};
 const props = { strat, map, plan };
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const phase = () => screen.getByRole("region", { name: "Phase" });
@@ -115,6 +121,15 @@ describe("StratView", () => {
       within(phase()).getByRole("link", { name: "Window smoke" }),
     ).toHaveAttribute("href", "/lineups/l1");
     expect(phase()).toHaveTextContent("Expected enemiesAWPEnemy");
+  });
+
+  it("leads to the print view of what is highlighted", async () => {
+    render(<StratView {...props} />);
+    await userEvent.click(button("map of 0, highlights nobody"));
+    expect(screen.getByRole("link", { name: "Print view" })).toHaveAttribute(
+      "href",
+      "/strats/7/print?player=2",
+    );
   });
 
   it("goes through the phases", async () => {
