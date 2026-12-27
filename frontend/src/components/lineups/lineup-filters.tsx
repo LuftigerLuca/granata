@@ -112,6 +112,12 @@ export function LineupFilters({
         >
           Only mine
         </FilterButton>
+        <FilterButton
+          pressed={current.favorites}
+          onClick={() => apply({ ...current, favorites: !current.favorites })}
+        >
+          Only favorites
+        </FilterButton>
         <form
           role="search"
           className="flex min-w-0 grow gap-2 sm:max-w-xs"

@@ -113,6 +113,8 @@ type Filter struct {
 	Search string
 	// Mine leaves out the lineups of other users.
 	Mine bool
+	// Favorite leaves out what the viewer has not marked as a favorite.
+	Favorite bool
 
 	// Limit is the size of the page, Offset the number of lineups before it.
 	Limit, Offset int
@@ -259,7 +261,7 @@ func (s *Service) List(ctx context.Context, viewer uuid.UUID, filter Filter) (Pa
 		types[i] = string(t)
 	}
 	rows, err := s.q.ListLineups(ctx, dbgen.ListLineupsParams{
-		ViewerID: viewer, Mine: filter.Mine, Map: filter.Map, GrenadeTypes: types, Side: string(filter.Side),
+		ViewerID: viewer, Mine: filter.Mine, Favorite: filter.Favorite, Map: filter.Map, GrenadeTypes: types, Side: string(filter.Side),
 		Search: filter.Search, Tags: filter.Tags,
 		// One more than asked for tells whether there is another page.
 		MaxRows: int64(filter.Limit) + 1, SkipRows: int64(filter.Offset),

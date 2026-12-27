@@ -1769,6 +1769,8 @@ export interface operations {
                 q?: string;
                 /** @description Only your own lineups. */
                 mine?: boolean;
+                /** @description Only your favorites, also among the lineups of others. */
+                favorite?: boolean;
                 /** @description The size of the page. */
                 limit?: number;
                 /** @description How many lineups to skip. */

@@ -237,23 +237,27 @@ JOIN map_layers tl ON tl.id = l.throw_layer_id
 JOIN map_layers gl ON gl.id = l.target_layer_id
 JOIN users u ON u.id = l.owner_id
 WHERE (NOT $1::boolean OR l.owner_id = $2)
-  AND ($3::text = '' OR m.slug = $3::text)
-  AND (cardinality($4::text[]) = 0 OR l.grenade_type::text = ANY($4::text[]))
-  AND ($5::text = '' OR l.side::text = $5::text)
-  AND ($6::text = ''
-    OR strpos(lower(l.title), lower($6::text)) > 0
-    OR strpos(lower(l.description), lower($6::text)) > 0)
+  AND (NOT $3::boolean OR EXISTS (
+    SELECT 1 FROM lineup_favorites f WHERE f.lineup_id = l.id AND f.user_id = $2
+  ))
+  AND ($4::text = '' OR m.slug = $4::text)
+  AND (cardinality($5::text[]) = 0 OR l.grenade_type::text = ANY($5::text[]))
+  AND ($6::text = '' OR l.side::text = $6::text)
+  AND ($7::text = ''
+    OR strpos(lower(l.title), lower($7::text)) > 0
+    OR strpos(lower(l.description), lower($7::text)) > 0)
   AND (
     SELECT count(*) FROM lineup_tags lt JOIN tags t ON t.id = lt.tag_id
-    WHERE lt.lineup_id = l.id AND t.name = ANY($7::text[])
-  ) = cardinality($7::text[])
+    WHERE lt.lineup_id = l.id AND t.name = ANY($8::text[])
+  ) = cardinality($8::text[])
 ORDER BY l.created_at DESC, l.id
-LIMIT $8::bigint OFFSET $9::bigint
+LIMIT $9::bigint OFFSET $10::bigint
 `
 
 type ListLineupsParams struct {
 	Mine         bool
 	ViewerID     uuid.UUID
+	Favorite     bool
 	Map          string
 	GrenadeTypes []string
 	Side         string
@@ -277,6 +281,7 @@ func (q *Queries) ListLineups(ctx context.Context, arg ListLineupsParams) ([]Lis
 	rows, err := q.db.Query(ctx, listLineups,
 		arg.Mine,
 		arg.ViewerID,
+		arg.Favorite,
 		arg.Map,
 		arg.GrenadeTypes,
 		arg.Side,

@@ -952,6 +952,9 @@ type ListLineupsParams struct {
 	// Mine Only your own lineups.
 	Mine *bool `form:"mine,omitempty" json:"mine,omitempty"`
 
+	// Favorite Only your favorites, also among the lineups of others.
+	Favorite *bool `form:"favorite,omitempty" json:"favorite,omitempty"`
+
 	// Limit The size of the page.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
@@ -1991,6 +1994,19 @@ func (siw *ServerInterfaceWrapper) ListLineups(w http.ResponseWriter, r *http.Re
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "favorite" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "favorite", r.URL.Query(), &params.Favorite, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "favorite"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "favorite", Err: err})
 		}
 		return
 	}

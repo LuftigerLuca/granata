@@ -19,7 +19,7 @@ The app is private for now: access is invitation-only.
 - Lineups with map, throw position, target, pitch/yaw, grenade type (smoke, flash, molotov, HE), throw technique (e.g. jump throw, run throw) and side (T/CT)
 - Tags, description and an optional screenshot, normalized to one format
 - Interactive radar map with throw and target markers and the flight path
-- Filters by grenade type, side, tags and free text
+- Filters by grenade type, side, tags, favorites and free text
 - A star for your favorites
 
 ### Sets and sharing

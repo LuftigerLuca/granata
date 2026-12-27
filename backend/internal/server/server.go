@@ -315,13 +315,14 @@ func (s service) ListTags(ctx context.Context, request api.ListTagsRequestObject
 
 func toLineupFilter(p api.ListLineupsParams) lineups.Filter {
 	filter := lineups.Filter{
-		Map:    valueOr(p.Map, ""),
-		Side:   dbgen.TeamSide(valueOr(p.Side, "")),
-		Tags:   valueOr(p.Tag, nil),
-		Search: valueOr(p.Q, ""),
-		Mine:   valueOr(p.Mine, false),
-		Limit:  valueOr(p.Limit, lineups.DefaultPageSize),
-		Offset: valueOr(p.Offset, 0),
+		Map:      valueOr(p.Map, ""),
+		Side:     dbgen.TeamSide(valueOr(p.Side, "")),
+		Tags:     valueOr(p.Tag, nil),
+		Search:   valueOr(p.Q, ""),
+		Mine:     valueOr(p.Mine, false),
+		Favorite: valueOr(p.Favorite, false),
+		Limit:    valueOr(p.Limit, lineups.DefaultPageSize),
+		Offset:   valueOr(p.Offset, 0),
 	}
 	for _, t := range valueOr(p.GrenadeType, nil) {
 		filter.GrenadeTypes = append(filter.GrenadeTypes, dbgen.GrenadeType(t))
