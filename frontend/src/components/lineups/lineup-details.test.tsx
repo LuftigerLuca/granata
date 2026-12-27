@@ -91,7 +91,7 @@ describe("LineupDetails", () => {
     expect(svg.querySelector('[data-marker="target"]')).toBeInTheDocument();
   });
 
-  it("shows the screenshots and links to their full size", () => {
+  it("shows the screenshots", () => {
     render(<LineupDetails lineup={lineup} map={nuke} />);
 
     const shots = screen.getAllByRole("img", { name: /^Screenshot/ });
@@ -99,10 +99,6 @@ describe("LineupDetails", () => {
       "/api/lineups/7/media/a",
       "/api/lineups/7/media/b",
     ]);
-    expect(shots[0].closest("a")).toHaveAttribute(
-      "href",
-      "/api/lineups/7/media/a",
-    );
   });
 
   it("names the origin of a copy", () => {

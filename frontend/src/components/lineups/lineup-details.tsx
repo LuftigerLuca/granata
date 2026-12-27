@@ -1,10 +1,10 @@
-import Image from "next/image";
 import type { ReactNode } from "react";
 import {
   RadarMap,
   type MapLayer,
   type MapMarker,
 } from "@/components/radar-map/radar-map";
+import { LineupScreenshots } from "@/components/lineups/lineup-screenshots";
 import { SideName } from "@/components/lineups/side-name";
 import { Badge } from "@/components/ui/badge";
 import { mediaUrl } from "@/lib/lineups/media";
@@ -102,26 +102,12 @@ export function LineupDetails({ lineup, map, sharedPath }: LineupDetailsProps) {
               : "There are no screenshots yet. You can add them when you edit the lineup."}
           </p>
         ) : (
-          <ul className="grid gap-4 md:grid-cols-2">
-            {lineup.media.map((item, index) => {
-              const url = mediaUrl(lineup.id, item.id, sharedPath);
-              return (
-                <li key={item.id}>
-                  <a href={url} target="_blank" rel="noreferrer">
-                    {/* Not optimized: the image server of Next.js has no session to read it with. */}
-                    <Image
-                      unoptimized
-                      src={url}
-                      alt={`Screenshot ${index + 1}, opens in full size`}
-                      width={1920}
-                      height={1080}
-                      className="aspect-video w-full rounded-lg border bg-black"
-                    />
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
+          <LineupScreenshots
+            screenshots={lineup.media.map(({ id }) => ({
+              id,
+              url: mediaUrl(lineup.id, id, sharedPath),
+            }))}
+          />
         )}
       </section>
     </div>
