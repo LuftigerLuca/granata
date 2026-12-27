@@ -120,6 +120,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a new password with a link from an admin
+         * @description The token works once and for 24 hours. All sessions of the user end, and the user is
+         *     not logged in.
+         */
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invitations": {
         parameters: {
             query?: never;
@@ -256,13 +277,13 @@ export interface paths {
         get: operations["getSet"];
         /**
          * Change the name and the description of a set
-         * @description Only the owner can do this. The map and the lineups of the set stay as they are.
+         * @description Only the owner and admins can do this. The map and the lineups of the set stay as they are.
          */
         put: operations["updateSet"];
         post?: never;
         /**
          * Delete a set
-         * @description Only the owner can do this. The lineups themselves stay.
+         * @description Only the owner and admins can do this. The lineups themselves stay.
          */
         delete: operations["deleteSet"];
         options?: never;
@@ -280,7 +301,7 @@ export interface paths {
         get?: never;
         /**
          * Sort the lineups of a set
-         * @description Only the owner can do this. The order has to name every lineup of the set once.
+         * @description Only the owner and admins can do this. The order has to name every lineup of the set once.
          */
         put: operations["sortSet"];
         post?: never;
@@ -300,13 +321,13 @@ export interface paths {
         get?: never;
         /**
          * Add a lineup to a set
-         * @description Only the owner can do this. Adds any lineup of the map of the set at the end. A lineup that is already in the set stays where it is.
+         * @description Only the owner and admins can do this. Adds any lineup of the map of the set at the end. A lineup that is already in the set stays where it is.
          */
         put: operations["addSetLineup"];
         post?: never;
         /**
          * Take a lineup out of a set
-         * @description Only the owner can do this. The lineup itself stays.
+         * @description Only the owner and admins can do this. The lineup itself stays.
          */
         delete: operations["removeSetLineup"];
         options?: never;
@@ -352,13 +373,13 @@ export interface paths {
         get: operations["getStrat"];
         /**
          * Replace the name, the description and the plan of a strat
-         * @description Only the owner can do this. The map and the side stay as they are.
+         * @description Only the owner and admins can do this. The map and the side stay as they are.
          */
         put: operations["updateStrat"];
         post?: never;
         /**
          * Delete a strat
-         * @description Only the owner can do this. The lineups in it stay.
+         * @description Only the owner and admins can do this. The lineups in it stay.
          */
         delete: operations["deleteStrat"];
         options?: never;
@@ -472,13 +493,13 @@ export interface paths {
         get: operations["getLineup"];
         /**
          * Replace a lineup
-         * @description Replaces all data of the lineup, including its tags. The map has to stay the same while the lineup is in a set or a strat. Only the owner can do this.
+         * @description Replaces all data of the lineup, including its tags. The map has to stay the same while the lineup is in a set or a strat. Only the owner and admins can do this.
          */
         put: operations["updateLineup"];
         post?: never;
         /**
          * Delete a lineup
-         * @description Only the owner can do this. The tags stay in the shared vocabulary.
+         * @description Only the owner and admins can do this. The tags stay in the shared vocabulary.
          */
         delete: operations["deleteLineup"];
         options?: never;
@@ -819,6 +840,233 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All accounts */
+        get: operations["listAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete an account
+         * @description Deletes the account with its sessions, open invitations, favorites and demos. Its lineups,
+         *     sets and strats are deleted as well or go to another account, as `content` says.
+         */
+        delete: operations["deleteAccount"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename, block or unblock an account or change its role
+         * @description What is left out stays as it is. Blocking ends all sessions of the user, prevents the login
+         *     and revokes the open invitations of the user; the content stays.
+         */
+        patch: operations["changeAccount"];
+        trace?: never;
+    };
+    "/admin/users/{id}/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a link for a new password
+         * @description The token is only returned here. An earlier one of the same user stops working. The old
+         *     password and the sessions stay until the new password is set.
+         */
+        post: operations["createPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All invitations
+         * @description The codes are not part of the answer, because only their hashes are stored.
+         */
+        get: operations["listInvitations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/invitations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke an open invitation */
+        delete: operations["revokeInvitation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/demos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The demos of all users */
+        get: operations["listAllDemos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/demos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete the demo of any user */
+        delete: operations["deleteAnyDemo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The storage that is taken */
+        get: operations["getStorage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/maps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All maps, also the inactive ones */
+        get: operations["listMapPool"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/maps/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Show or hide a map
+         * @description An inactive map is hidden with all lineups, sets and strats on it. Nothing is deleted.
+         */
+        put: operations["setMapActive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All tags and how often they are used */
+        get: operations["listAllTags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tags/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename a tag on all lineups
+         * @description With `merge`, a name that another tag has puts both together into the other tag.
+         */
+        put: operations["renameTag"];
+        post?: never;
+        /** Take a tag away from all lineups */
+        delete: operations["deleteTag"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -980,6 +1228,8 @@ export interface components {
             copiedFrom?: string;
             /** @description The username of the owner. Absent for your own lineups; in a shared set, for those of its owner. */
             owner?: string;
+            /** @description Whether you can change the lineup, as its owner or as an admin. */
+            editable: boolean;
             /** @description Whether the lineup is one of your favorites. Absent in shared content. */
             favorite?: boolean;
             /** Format: date-time */
@@ -995,7 +1245,7 @@ export interface components {
              */
             map: string;
         };
-        /** @description The data of a set that its owner can change. */
+        /** @description The data of a set that can change. */
         LineupSetInput: {
             /**
              * @description 1 to 120 characters after trimming.
@@ -1019,7 +1269,7 @@ export interface components {
             lineupCount: number;
             /** @description The username of the owner. Absent for your own sets and in shared content. */
             owner?: string;
-            /** @description Whether you can change the set and its lineups. */
+            /** @description Whether you can change the set and its lineups, as its owner or as an admin. */
             editable: boolean;
             /** @description The username of the user whose shared set this is a copy of. Absent when it is not a copy. */
             copiedFrom?: string;
@@ -1272,6 +1522,8 @@ export interface components {
             id: string;
             /** @example alice */
             username: string;
+            /** @description Whether the user can use `/admin` and change the content of everybody. */
+            admin: boolean;
         };
         RegisterRequest: {
             /**
@@ -1368,6 +1620,101 @@ export interface components {
             /** Format: double */
             yaw: number;
         };
+        ResetPasswordRequest: {
+            token: string;
+            /**
+             * Format: password
+             * @description 12 to 128 characters.
+             */
+            password: string;
+        };
+        PasswordReset: {
+            /** @description The secret part of the link. */
+            token: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        Account: {
+            /** Format: uuid */
+            id: string;
+            username: string;
+            admin: boolean;
+            blocked: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The username of who invited the user. Absent for an invitation from the command line and when that account is gone. */
+            invitedBy?: string;
+            lineups: number;
+            sets: number;
+            strats: number;
+        };
+        AccountChange: {
+            /** @description 3 to 32 characters of a-z, 0-9 and underscore; case is ignored. */
+            username?: string;
+            admin?: boolean;
+            blocked?: boolean;
+        };
+        IssuedInvitation: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "open" | "used" | "expired";
+            /** @description The username of the creator. Absent for an invitation from the command line and when the account is gone. */
+            createdBy?: string;
+            /** @description The username of who registered with it. Absent while it is not used and when the account is gone. */
+            usedBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        OwnedDemo: {
+            /** Format: uuid */
+            id: string;
+            /** @description The username of the owner. */
+            owner: string;
+            fileName: string;
+            /** Format: int64 */
+            size: number;
+            status: components["schemas"]["DemoStatus"];
+            problem?: components["schemas"]["DemoProblem"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        StorageUsage: {
+            /** Format: int64 */
+            screenshots: number;
+            /**
+             * Format: int64
+             * @description The files of demos that are not processed yet. They are deleted afterwards.
+             */
+            demos: number;
+            /** Format: int64 */
+            database: number;
+        };
+        PoolMap: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            name: string;
+            active: boolean;
+        };
+        MapState: {
+            active: boolean;
+        };
+        TagUsage: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The number of lineups with the tag. */
+            lineups: number;
+        };
+        TagChange: {
+            /** @description 1 to 32 letters, digits, spaces, hyphens or underscores, starting and ending with a letter or digit; case is ignored. */
+            name: string;
+            /** @default false */
+            merge: boolean;
+        };
         Status: {
             /** @enum {string} */
             status: "ok";
@@ -1398,6 +1745,14 @@ export interface components {
         MediaId: string;
         /** @description The id of the demo. */
         DemoId: string;
+        /** @description The id of the account. */
+        AccountId: string;
+        /** @description The id of the invitation. */
+        InvitationId: string;
+        /** @description The id of the map. */
+        MapId: string;
+        /** @description The id of the tag. */
+        TagId: string;
         /** @description The secret part of a share link. */
         ShareToken: string;
         /** @description Only what is on the map with this slug. An unknown map has nothing. */
@@ -1565,6 +1920,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The password is right, but an admin has blocked the account (`account_blocked`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Too many failed logins from this address, for this user or in total (`too_many_attempts`). */
             429: {
                 headers: {
@@ -1629,6 +1993,56 @@ export interface operations {
             /** @description There is no valid session (`unauthenticated`). */
             401: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description The new password is set. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The password does not meet the rules (`invalid_input`) or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The token is unknown, expired, already used or replaced by a newer one (`invalid_reset`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many wrong tokens from this address (`too_many_attempts`). */
+            429: {
+                headers: {
+                    "Retry-After": components["headers"]["RetryAfter"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -4543,6 +4957,736 @@ export interface operations {
                 };
             };
             /** @description There is no demo with this id among yours (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accounts by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"][];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You are not an admin (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteAccount: {
+        parameters: {
+            query: {
+                /** @description What happens to the lineups, sets and strats. */
+                content: "transfer" | "delete";
+                /** @description The id of the account that gets the content. Only for `transfer`, which needs it. */
+                recipient?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The id of the account. */
+                id: components["parameters"]["AccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account is gone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The content cannot go to this account (`invalid_recipient`) or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You are not an admin (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no account with this id (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No admin who can log in would remain (`last_admin`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    changeAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the account. */
+                id: components["parameters"]["AccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountChange"];
+            };
+        };
+        responses: {
+            /** @description The account was changed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The username does not meet the rules (`invalid_input`) or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You are not an admin (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no account with this id (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The username is taken (`username_taken`), or no admin who can log in would remain (`last_admin`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the account. */
+                id: components["parameters"]["AccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The token was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordReset"];
+                };
+            };
+            /** @description The request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You are not an admin (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no account with this id (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listInvitations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invitations, the newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedInvitation"][];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You are not an admin (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    revokeInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the invitation. */
+                id: components["parameters"]["InvitationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The code does not work any more. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You are not an admin (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no open invitation with this id (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAllDemos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The demos, the newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnedDemo"][];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You are not an admin (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteAnyDemo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the demo. */
+                id: components["parameters"]["DemoId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The demo is gone. Lineups that were taken from it stay. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You are not an admin (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no demo with this id (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The storage in bytes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageUsage"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You are not an admin (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listMapPool: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The maps in display order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolMap"][];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You are not an admin (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setMapActive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the map. */
+                id: components["parameters"]["MapId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapState"];
+            };
+        };
+        responses: {
+            /** @description The map has the wanted state. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You are not an admin (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no map with this id (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAllTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tags by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagUsage"][];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You are not an admin (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    renameTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the tag. */
+                id: components["parameters"]["TagId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagChange"];
+            };
+        };
+        responses: {
+            /** @description The tag was renamed or merged. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The name does not meet the rules (`invalid_input`) or the request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You are not an admin (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no tag with this id (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is another tag with this name (`tag_exists`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the tag. */
+                id: components["parameters"]["TagId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tag is gone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description You are not an admin (`forbidden`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no tag with this id (`not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;

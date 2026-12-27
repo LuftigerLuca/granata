@@ -87,7 +87,7 @@ func (f *fakeDemos) Delete(_ context.Context, owner, id uuid.UUID) error {
 }
 
 func newDemoServer(f *fakeDemos, a *fakeAuth) http.Handler {
-	return server.New(fakePinger{}, a, &fakeMaps{}, &fakeLineups{}, f, &fakeStrats{}, live.NewHub(), server.Options{})
+	return server.New(fakePinger{}, a, &fakeMaps{}, &fakeLineups{}, f, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{})
 }
 
 var demoEndpoints = []endpoint{

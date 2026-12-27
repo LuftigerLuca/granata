@@ -17,7 +17,7 @@ import type { Lineup } from "@/lib/lineups/schema";
 import { cn } from "@/lib/utils";
 
 interface LineupPracticeProps {
-  lineup: Pick<Lineup, "id" | "owner" | "map" | "throw" | "pitch" | "yaw">;
+  lineup: Pick<Lineup, "id" | "editable" | "map" | "throw" | "pitch" | "yaw">;
 }
 
 /** The console commands to practice a lineup in the game, closed until somebody wants them. */
@@ -75,7 +75,7 @@ export function LineupPractice({ lineup }: LineupPracticeProps) {
           <p className="text-sm">
             The commands for the throw position are missing, because its
             altitude (Z) is not known.
-            {!lineup.owner && (
+            {lineup.editable && (
               <>
                 {" "}
                 <Link href={`/lineups/${lineup.id}/edit`} className="underline">

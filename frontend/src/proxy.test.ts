@@ -24,12 +24,15 @@ describe("proxy", () => {
     );
   });
 
-  it.each(["/login", "/register"])("lets everybody open %s", (path) => {
-    const response = proxy(request(path));
+  it.each(["/login", "/register", "/reset-password"])(
+    "lets everybody open %s",
+    (path) => {
+      const response = proxy(request(path));
 
-    expect(response.headers.get("location")).toBeNull();
-    expect(response.headers.get("x-middleware-next")).toBe("1");
-  });
+      expect(response.headers.get("location")).toBeNull();
+      expect(response.headers.get("x-middleware-next")).toBe("1");
+    },
+  );
 
   it("lets visitors with a session cookie through", () => {
     const response = proxy(request("/", "granata_session=token"));

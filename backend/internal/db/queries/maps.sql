@@ -13,3 +13,12 @@ SELECT * FROM maps WHERE slug = $1 AND active;
 
 -- name: ListLayersByMap :many
 SELECT * FROM map_layers WHERE map_id = $1 ORDER BY position;
+
+-- name: ListAllMaps :many
+SELECT id, slug, name, active FROM maps ORDER BY sort_order, name;
+
+-- name: SetMapActive :execrows
+UPDATE maps SET active = @active WHERE id = @id;
+
+-- name: DatabaseSize :one
+SELECT pg_database_size(current_database())::bigint;

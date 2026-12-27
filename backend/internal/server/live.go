@@ -27,8 +27,8 @@ func (s service) liveUser(ctx context.Context, session *string, id uuid.UUID) (l
 	if err != nil {
 		return live.User{}, strats.Strat{}, err
 	}
-	strat, _, err := s.strats.Get(ctx, user.ID, id)
-	return live.User{ID: user.ID, Name: user.Username, Owner: strat.Editable}, strat, err
+	strat, _, err := s.strats.Get(ctx, user.Access(), id)
+	return live.User{ID: user.ID, Name: user.Username, Owner: strat.Owner == ""}, strat, err
 }
 
 func (s service) WatchStrat(ctx context.Context, request api.WatchStratRequestObject) (api.WatchStratResponseObject, error) {
@@ -63,7 +63,7 @@ func (s service) PresentStrat(ctx context.Context, request api.PresentStratReque
 	case err != nil:
 		return nil, err
 	case !user.Owner:
-		return api.PresentStrat403JSONResponse(stratForbidden()), nil
+		return api.PresentStrat403JSONResponse(presentForbidden()), nil
 	}
 	s.live.Present(request.Id, strat.Version, request.Body.Phase, request.Body.GuestsDraw)
 	return api.PresentStrat204Response{}, nil
@@ -79,7 +79,7 @@ func (s service) EndLiveStrat(ctx context.Context, request api.EndLiveStratReque
 	case err != nil:
 		return nil, err
 	case !user.Owner:
-		return api.EndLiveStrat403JSONResponse(stratForbidden()), nil
+		return api.EndLiveStrat403JSONResponse(presentForbidden()), nil
 	}
 	s.live.End(request.Id)
 	return api.EndLiveStrat204Response{}, nil
@@ -124,6 +124,10 @@ func (s service) ClearLiveSketches(ctx context.Context, request api.ClearLiveSke
 		return nil, err
 	}
 	return api.ClearLiveSketches204Response{}, nil
+}
+
+func presentForbidden() api.Error {
+	return api.Error{Code: "forbidden", Message: "Only the owner can present this strat."}
 }
 
 func notLive() api.Error {

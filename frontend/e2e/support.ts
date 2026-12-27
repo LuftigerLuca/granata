@@ -9,17 +9,24 @@ export function uniqueUsername() {
   return `user_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/**
- * Creates the first invitation the way an operator does it: with the `invite`
- * command of the running backend container.
- */
-export function createInvitationCode() {
+/** Runs a command of the backend container, like an operator. */
+function server(...args: string[]) {
   const repoRoot = path.resolve(import.meta.dirname, "..", "..");
   return execFileSync(
     "docker",
-    ["compose", "exec", "-T", "backend", "server", "invite"],
+    ["compose", "exec", "-T", "backend", "server", ...args],
     { cwd: repoRoot, encoding: "utf8" },
   ).trim();
+}
+
+/** Creates the first invitation the way an operator does it. */
+export function createInvitationCode() {
+  return server("invite");
+}
+
+/** Makes an account an admin the way an operator does it. */
+export function makeAdmin(username: string) {
+  server("admin", username);
 }
 
 export async function register(page: Page, username: string, code: string) {

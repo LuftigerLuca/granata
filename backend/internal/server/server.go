@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/LuftigerLuca/granata/backend/internal/access"
 	"github.com/LuftigerLuca/granata/backend/internal/api"
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
@@ -25,6 +26,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
 	"github.com/LuftigerLuca/granata/backend/internal/stratplan"
 	"github.com/LuftigerLuca/granata/backend/internal/strats"
+	"github.com/LuftigerLuca/granata/backend/internal/usage"
 )
 
 const (
@@ -48,30 +50,40 @@ type Auth interface {
 	Logout(ctx context.Context, token string) error
 	Authenticate(ctx context.Context, token string) (auth.User, error)
 	CreateInvitation(ctx context.Context, createdBy uuid.NullUUID) (auth.Invitation, error)
+	ResetPassword(ctx context.Context, client, token, password string) (uuid.UUID, error)
+
+	Accounts(ctx context.Context) ([]auth.Account, error)
+	ChangeAccount(ctx context.Context, id uuid.UUID, change auth.AccountChange) error
+	DeleteAccount(ctx context.Context, id uuid.UUID, recipient uuid.NullUUID) (auth.Leftovers, error)
+	CreatePasswordReset(ctx context.Context, user uuid.UUID) (auth.PasswordReset, error)
+	Invitations(ctx context.Context) ([]auth.IssuedInvitation, error)
+	RevokeInvitation(ctx context.Context, id uuid.UUID) error
 }
 
 // Maps is what the handlers need from the map service.
 type Maps interface {
 	List(ctx context.Context) ([]maps.Map, error)
 	Get(ctx context.Context, slug string) (maps.Map, error)
+	Pool(ctx context.Context) ([]maps.PoolEntry, error)
+	SetActive(ctx context.Context, id uuid.UUID, active bool) error
 }
 
 // Lineups is what the handlers need from the lineup service.
 type Lineups interface {
 	Create(ctx context.Context, owner uuid.UUID, in lineups.Input) (lineups.Lineup, error)
 	CreateAll(ctx context.Context, owner uuid.UUID, inputs []lineups.Input) ([]lineups.Lineup, error)
-	Update(ctx context.Context, owner, id uuid.UUID, in lineups.Input) (lineups.Lineup, error)
-	Get(ctx context.Context, viewer, id uuid.UUID) (lineups.Lineup, error)
-	List(ctx context.Context, viewer uuid.UUID, filter lineups.Filter) (lineups.Page, error)
+	Update(ctx context.Context, user access.User, id uuid.UUID, in lineups.Input) (lineups.Lineup, error)
+	Get(ctx context.Context, viewer access.User, id uuid.UUID) (lineups.Lineup, error)
+	List(ctx context.Context, viewer access.User, filter lineups.Filter) (lineups.Page, error)
 	Tags(ctx context.Context, mapSlug string) ([]string, error)
 	CreateSet(ctx context.Context, owner uuid.UUID, mapSlug string, in lineups.SetInput) (lineups.Set, error)
-	UpdateSet(ctx context.Context, owner, id uuid.UUID, in lineups.SetInput) (lineups.Set, error)
-	DeleteSet(ctx context.Context, owner, id uuid.UUID) error
-	ListSets(ctx context.Context, viewer uuid.UUID) ([]lineups.Set, error)
-	GetSet(ctx context.Context, viewer, id uuid.UUID) (lineups.Set, []lineups.Lineup, error)
-	AddToSet(ctx context.Context, owner, set, lineup uuid.UUID) error
-	RemoveFromSet(ctx context.Context, owner, set, lineup uuid.UUID) error
-	SortSet(ctx context.Context, owner, set uuid.UUID, order []uuid.UUID) error
+	UpdateSet(ctx context.Context, user access.User, id uuid.UUID, in lineups.SetInput) (lineups.Set, error)
+	DeleteSet(ctx context.Context, user access.User, id uuid.UUID) error
+	ListSets(ctx context.Context, viewer access.User) ([]lineups.Set, error)
+	GetSet(ctx context.Context, viewer access.User, id uuid.UUID) (lineups.Set, []lineups.Lineup, error)
+	AddToSet(ctx context.Context, user access.User, set, lineup uuid.UUID) error
+	RemoveFromSet(ctx context.Context, user access.User, set, lineup uuid.UUID) error
+	SortSet(ctx context.Context, user access.User, set uuid.UUID, order []uuid.UUID) error
 	SetFavorite(ctx context.Context, user, lineup uuid.UUID, favorite bool) error
 	LineupShare(ctx context.Context, owner, id uuid.UUID) (string, error)
 	ShareLineup(ctx context.Context, owner, id uuid.UUID) (string, error)
@@ -85,10 +97,14 @@ type Lineups interface {
 	CopySharedSet(ctx context.Context, user uuid.UUID, token string) (id uuid.UUID, created bool, err error)
 	SharedLineupMedia(ctx context.Context, token string, media uuid.UUID) ([]byte, error)
 	SharedSetMedia(ctx context.Context, token string, media uuid.UUID) ([]byte, error)
-	Delete(ctx context.Context, owner, id uuid.UUID) error
-	AddMedia(ctx context.Context, owner, lineup uuid.UUID, data []byte) (lineups.Media, error)
+	Delete(ctx context.Context, user access.User, id uuid.UUID) error
+	AddMedia(ctx context.Context, user access.User, lineup uuid.UUID, data []byte) (lineups.Media, error)
 	ReadMedia(ctx context.Context, lineup, media uuid.UUID) ([]byte, error)
-	DeleteMedia(ctx context.Context, owner, lineup, media uuid.UUID) error
+	DeleteMedia(ctx context.Context, user access.User, lineup, media uuid.UUID) error
+	RemoveFiles(ctx context.Context, names []string)
+	AllTags(ctx context.Context) ([]lineups.TagUsage, error)
+	RenameTag(ctx context.Context, id uuid.UUID, name string, merge bool) error
+	DeleteTag(ctx context.Context, id uuid.UUID) error
 }
 
 // Demos is what the handlers need from the demo service.
@@ -99,16 +115,23 @@ type Demos interface {
 	Throws(ctx context.Context, owner, id uuid.UUID) ([]demos.Throw, error)
 	AddPart(ctx context.Context, owner, id uuid.UUID, offset int64, data []byte) (demos.Import, error)
 	Delete(ctx context.Context, owner, id uuid.UUID) error
+	ListAll(ctx context.Context) ([]demos.OwnedImport, error)
+	DeleteAny(ctx context.Context, id uuid.UUID) error
 }
 
 // Strats is what the handlers need from the strat service.
 type Strats interface {
 	Create(ctx context.Context, owner uuid.UUID, in strats.New) (strats.Strat, error)
-	List(ctx context.Context, viewer uuid.UUID, filter strats.Filter) ([]strats.Strat, error)
-	Get(ctx context.Context, viewer, id uuid.UUID) (strats.Strat, stratplan.Plan, error)
-	Update(ctx context.Context, owner, id uuid.UUID, in strats.Update) (strats.Strat, stratplan.Plan, error)
-	Delete(ctx context.Context, owner, id uuid.UUID) error
+	List(ctx context.Context, viewer access.User, filter strats.Filter) ([]strats.Strat, error)
+	Get(ctx context.Context, viewer access.User, id uuid.UUID) (strats.Strat, stratplan.Plan, error)
+	Update(ctx context.Context, user access.User, id uuid.UUID, in strats.Update) (strats.Strat, stratplan.Plan, error)
+	Delete(ctx context.Context, user access.User, id uuid.UUID) error
 	Copy(ctx context.Context, user, source uuid.UUID) (strats.Strat, error)
+}
+
+// Usage is what the handlers need from the service that measures the storage.
+type Usage interface {
+	Measure(ctx context.Context) (usage.Usage, error)
 }
 
 // Options configures the handler.
@@ -122,9 +145,9 @@ type Options struct {
 
 // New returns the HTTP handler of the backend. The routes and the shape of
 // every response are defined by api/openapi.yaml.
-func New(db Pinger, authSvc Auth, mapsSvc Maps, lineupsSvc Lineups, demosSvc Demos, stratsSvc Strats, hub *live.Hub, opts Options) http.Handler {
-	handler := newHandler(service{db: db, auth: authSvc, maps: mapsSvc, lineups: lineupsSvc, demos: demosSvc, strats: stratsSvc, live: hub, cookieSecure: opts.CookieSecure})
-	return withClient(handler, opts.TrustedProxies)
+func New(db Pinger, authSvc Auth, mapsSvc Maps, lineupsSvc Lineups, demosSvc Demos, stratsSvc Strats, usageSvc Usage, hub *live.Hub, opts Options) http.Handler {
+	svc := service{db: db, auth: authSvc, maps: mapsSvc, lineups: lineupsSvc, demos: demosSvc, strats: stratsSvc, usage: usageSvc, live: hub, cookieSecure: opts.CookieSecure}
+	return withClient(svc.adminOnly(newHandler(svc)), opts.TrustedProxies)
 }
 
 func newHandler(si api.StrictServerInterface) http.Handler {
@@ -148,6 +171,7 @@ type service struct {
 	lineups      Lineups
 	demos        Demos
 	strats       Strats
+	usage        Usage
 	live         *live.Hub
 	cookieSecure bool
 }
@@ -190,6 +214,8 @@ func (s service) Login(ctx context.Context, request api.LoginRequestObject) (api
 	switch {
 	case errors.Is(err, auth.ErrInvalidCredentials):
 		return api.Login401JSONResponse{Code: "invalid_credentials", Message: "Wrong username or password."}, nil
+	case errors.Is(err, auth.ErrBlocked):
+		return api.Login403JSONResponse{Code: "account_blocked", Message: "This account is blocked. Ask an admin about it."}, nil
 	case errors.As(err, &blocked):
 		return api.Login429JSONResponse{Body: tooManyAttempts(blocked), Headers: api.Login429ResponseHeaders{RetryAfter: new(blocked.Seconds())}}, nil
 	case err != nil:
@@ -288,7 +314,7 @@ func (s service) ListLineups(ctx context.Context, request api.ListLineupsRequest
 	case err != nil:
 		return nil, err
 	}
-	page, err := s.lineups.List(ctx, user.ID, toLineupFilter(request.Params))
+	page, err := s.lineups.List(ctx, user.Access(), toLineupFilter(request.Params))
 	switch {
 	case errors.Is(err, lineups.ErrInvalidInput):
 		return api.ListLineups400JSONResponse{Code: "invalid_input", Message: err.Error()}, nil
@@ -398,7 +424,7 @@ func (s service) GetLineup(ctx context.Context, request api.GetLineupRequestObje
 	case err != nil:
 		return nil, err
 	}
-	found, err := s.lineups.Get(ctx, user.ID, request.Id)
+	found, err := s.lineups.Get(ctx, user.Access(), request.Id)
 	switch {
 	case errors.Is(err, lineups.ErrNotFound):
 		return api.GetLineup404JSONResponse(lineupNotFound()), nil
@@ -416,7 +442,7 @@ func (s service) UpdateLineup(ctx context.Context, request api.UpdateLineupReque
 	case err != nil:
 		return nil, err
 	}
-	updated, err := s.lineups.Update(ctx, user.ID, request.Id, toLineupInput(*request.Body))
+	updated, err := s.lineups.Update(ctx, user.Access(), request.Id, toLineupInput(*request.Body))
 	switch {
 	case errors.Is(err, lineups.ErrInvalidInput):
 		return api.UpdateLineup400JSONResponse{Code: "invalid_input", Message: err.Error()}, nil
@@ -440,7 +466,7 @@ func (s service) DeleteLineup(ctx context.Context, request api.DeleteLineupReque
 	case err != nil:
 		return nil, err
 	}
-	err = s.lineups.Delete(ctx, user.ID, request.Id)
+	err = s.lineups.Delete(ctx, user.Access(), request.Id)
 	switch {
 	case errors.Is(err, lineups.ErrNotFound):
 		return api.DeleteLineup404JSONResponse(lineupNotFound()), nil
@@ -470,7 +496,7 @@ func (s service) AddLineupMedia(ctx context.Context, request api.AddLineupMediaR
 	if len(data) > maxUploadBytes {
 		return api.AddLineupMedia413JSONResponse{Code: "too_large", Message: "The file is larger than 10 MB."}, nil
 	}
-	media, err := s.lineups.AddMedia(ctx, user.ID, request.Id, data)
+	media, err := s.lineups.AddMedia(ctx, user.Access(), request.Id, data)
 	switch {
 	case errors.Is(err, imaging.ErrUnsupportedType):
 		return api.AddLineupMedia415JSONResponse{Code: "unsupported_type", Message: err.Error()}, nil
@@ -518,7 +544,7 @@ func (s service) DeleteLineupMedia(ctx context.Context, request api.DeleteLineup
 	case err != nil:
 		return nil, err
 	}
-	err = s.lineups.DeleteMedia(ctx, user.ID, request.Id, request.MediaId)
+	err = s.lineups.DeleteMedia(ctx, user.Access(), request.Id, request.MediaId)
 	switch {
 	case errors.Is(err, lineups.ErrNotFound):
 		return api.DeleteLineupMedia404JSONResponse(mediaNotFound()), nil
@@ -622,6 +648,7 @@ func toAPILineup(l lineups.Lineup) api.Lineup {
 		Pitch:  l.Pitch, Yaw: l.Yaw,
 		Tags:       l.Tags,
 		Owner:      optional(l.Owner),
+		Editable:   l.Editable,
 		CopiedFrom: optional(l.CopiedFrom),
 		Favorite:   l.Favorite,
 		Media:      media,
@@ -646,7 +673,7 @@ func mediaNotFound() api.Error {
 }
 
 func toAPIUser(u auth.User) api.User {
-	return api.User{Id: u.ID, Username: u.Username}
+	return api.User{Id: u.ID, Username: u.Username, Admin: u.Admin}
 }
 
 func unauthenticated() api.Error {

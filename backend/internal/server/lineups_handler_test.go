@@ -16,6 +16,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/LuftigerLuca/granata/backend/internal/access"
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
 	"github.com/LuftigerLuca/granata/backend/internal/imaging"
@@ -77,6 +78,8 @@ type fakeLineups struct {
 	set      *lineups.Set // GetSet answers with these if they are set
 	lineup   *lineups.Lineup
 	order    []uuid.UUID
+	removed  []string
+	merge    bool
 
 	notCopied  bool   // whether shared content is missing in the library
 	created    bool   // whether a copy is new
@@ -84,8 +87,8 @@ type fakeLineups struct {
 	token      string // the token that the service was asked for
 }
 
-func (f *fakeLineups) AddMedia(_ context.Context, owner, lineup uuid.UUID, data []byte) (lineups.Media, error) {
-	f.owner, f.id, f.data = owner, lineup, data
+func (f *fakeLineups) AddMedia(_ context.Context, user access.User, lineup uuid.UUID, data []byte) (lineups.Media, error) {
+	f.owner, f.id, f.data = user.ID, lineup, data
 	return testLineup.Media[0], f.err
 }
 
@@ -94,8 +97,8 @@ func (f *fakeLineups) ReadMedia(_ context.Context, lineup, media uuid.UUID) ([]b
 	return []byte("webp data"), f.err
 }
 
-func (f *fakeLineups) DeleteMedia(_ context.Context, owner, lineup, media uuid.UUID) error {
-	f.owner, f.id, f.media = owner, lineup, media
+func (f *fakeLineups) DeleteMedia(_ context.Context, user access.User, lineup, media uuid.UUID) error {
+	f.owner, f.id, f.media = user.ID, lineup, media
 	return f.err
 }
 
@@ -109,21 +112,21 @@ func (f *fakeLineups) CreateAll(_ context.Context, owner uuid.UUID, inputs []lin
 	return slices.Repeat([]lineups.Lineup{testLineup}, len(inputs)), f.err
 }
 
-func (f *fakeLineups) Update(_ context.Context, owner, id uuid.UUID, in lineups.Input) (lineups.Lineup, error) {
-	f.owner, f.id, f.input = owner, id, in
+func (f *fakeLineups) Update(_ context.Context, user access.User, id uuid.UUID, in lineups.Input) (lineups.Lineup, error) {
+	f.owner, f.id, f.input = user.ID, id, in
 	if f.echo {
-		return lineups.Lineup{ID: id, OwnerID: owner, Input: in}, f.err
+		return lineups.Lineup{ID: id, OwnerID: user.ID, Input: in}, f.err
 	}
 	return testLineup, f.err
 }
 
-func (f *fakeLineups) Get(_ context.Context, owner, id uuid.UUID) (lineups.Lineup, error) {
-	f.owner, f.id = owner, id
+func (f *fakeLineups) Get(_ context.Context, user access.User, id uuid.UUID) (lineups.Lineup, error) {
+	f.owner, f.id = user.ID, id
 	return testLineup, f.err
 }
 
-func (f *fakeLineups) List(_ context.Context, owner uuid.UUID, filter lineups.Filter) (lineups.Page, error) {
-	f.owner, f.filter = owner, filter
+func (f *fakeLineups) List(_ context.Context, user access.User, filter lineups.Filter) (lineups.Page, error) {
+	f.owner, f.filter = user.ID, filter
 	return f.page, f.err
 }
 
@@ -132,13 +135,13 @@ func (f *fakeLineups) Tags(_ context.Context, mapSlug string) ([]string, error) 
 	return f.tags, f.err
 }
 
-func (f *fakeLineups) Delete(_ context.Context, owner, id uuid.UUID) error {
-	f.owner, f.id = owner, id
+func (f *fakeLineups) Delete(_ context.Context, user access.User, id uuid.UUID) error {
+	f.owner, f.id = user.ID, id
 	return f.err
 }
 
 func newLineupServer(f *fakeLineups, a *fakeAuth) http.Handler {
-	return server.New(fakePinger{}, a, &fakeMaps{}, f, &fakeDemos{}, &fakeStrats{}, live.NewHub(), server.Options{})
+	return server.New(fakePinger{}, a, &fakeMaps{}, f, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{})
 }
 
 type endpoint struct {

@@ -152,7 +152,9 @@ const lockSetLineupsToCopy = `-- name: LockSetLineupsToCopy :many
 SELECT l.id, mine.id AS library_id
 FROM lineup_set_items i
 JOIN lineups l ON l.id = i.lineup_id
-LEFT JOIN lineups mine ON mine.owner_id = $1 AND (mine.id = l.id OR mine.copied_from_id = l.id)
+LEFT JOIN lineups mine ON mine.owner_id = $1 AND (mine.id = l.id OR (
+    mine.copied_from_id = l.id AND l.owner_id <> $1
+))
 WHERE i.set_id = $2
 ORDER BY i.position
 FOR KEY SHARE OF l
@@ -168,8 +170,8 @@ type LockSetLineupsToCopyRow struct {
 	LibraryID uuid.NullUUID
 }
 
-// The lineups of a set in order, each with what the user already has of it: a copy, or the
-// original as its owner. The lock keeps them from being deleted until the end of the transaction.
+// The lineups of a set in order, each with what the user already has of it: the original
+// as its owner, or else a copy. The lock keeps them from being deleted until the end of the transaction.
 func (q *Queries) LockSetLineupsToCopy(ctx context.Context, arg LockSetLineupsToCopyParams) ([]LockSetLineupsToCopyRow, error) {
 	rows, err := q.db.Query(ctx, lockSetLineupsToCopy, arg.OwnerID, arg.SetID)
 	if err != nil {

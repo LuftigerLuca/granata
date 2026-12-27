@@ -42,6 +42,7 @@ const lineup: Lineup = {
   yaw: 90,
   tags: ["b-site", "retake"],
   media: [{ id: "a" }, { id: "b" }],
+  editable: true,
   createdAt: "2026-12-25T00:00:00Z",
   updatedAt: "2026-12-25T00:00:00Z",
 };
@@ -126,7 +127,12 @@ describe("LineupDetails", () => {
 
     rerender(
       <LineupDetails
-        lineup={{ ...lineup, throwLayer: "default", media: [] }}
+        lineup={{
+          ...lineup,
+          throwLayer: "default",
+          media: [],
+          editable: false,
+        }}
         {...shared}
       />,
     );
@@ -140,6 +146,7 @@ describe("LineupDetails", () => {
           ...lineup,
           throwLayer: "default",
           owner: "bobby",
+          editable: false,
           media: [],
         }}
         map={mirage}

@@ -17,9 +17,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LuftigerLuca/granata/backend/internal/app"
+	"github.com/LuftigerLuca/granata/backend/internal/auth"
+	"github.com/LuftigerLuca/granata/backend/internal/db"
 	"github.com/LuftigerLuca/granata/backend/internal/testutil"
 )
 
@@ -244,6 +247,42 @@ func TestInviteFailures(t *testing.T) {
 	})
 }
 
+func TestMakeAdmin(t *testing.T) {
+	ctx := context.Background()
+	url := testutil.StartPostgres(t)
+	env := envFrom(map[string]string{"DATABASE_URL": url})
+	pool, err := db.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	svc := auth.NewService(pool)
+	var out bytes.Buffer
+
+	// Also the first command on an empty database works.
+	if err := app.Execute(ctx, []string{"admin", "alice"}, env, &out, discardLogger()); !errors.Is(err, auth.ErrNotFound) || out.Len() != 0 {
+		t.Errorf("Execute(admin) of an unknown user = %v, output %q, want ErrNotFound", err, out.String())
+	}
+	invitation, err := svc.CreateInvitation(ctx, uuid.NullUUID{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, session, err := svc.Register(ctx, "192.0.2.1", "alice", "a perfectly fine password", invitation.Code)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := app.Execute(ctx, []string{"admin", "alice"}, env, &out, discardLogger()); err != nil || out.String() != "alice is an admin now.\n" {
+		t.Errorf("Execute(admin) = %v, output %q", err, out.String())
+	}
+	if user, err := svc.Authenticate(ctx, session.Token); err != nil || !user.Admin {
+		t.Errorf("Authenticate() = %+v, %v, want an admin", user, err)
+	}
+	if err := app.MakeAdmin(ctx, "alice", envFrom(nil), io.Discard); err == nil {
+		t.Error("MakeAdmin() without DATABASE_URL = nil, want error")
+	}
+}
+
 func TestExecute(t *testing.T) {
 	ctx := context.Background()
 
@@ -263,7 +302,7 @@ func TestExecute(t *testing.T) {
 		}
 	})
 
-	for _, args := range [][]string{{"nope"}, {"invite", "extra"}} {
+	for _, args := range [][]string{{"nope"}, {"invite", "extra"}, {"admin"}, {"admin", "alice", "extra"}} {
 		t.Run("rejects "+strings.Join(args, " "), func(t *testing.T) {
 			err := app.Execute(ctx, args, envFrom(nil), io.Discard, discardLogger())
 			if err == nil || !strings.Contains(err.Error(), "unknown command") {

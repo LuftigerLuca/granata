@@ -20,7 +20,15 @@ docker compose up -d --wait
 docker compose exec -T backend server invite   # prints the code for the first account
 ```
 
-Register at `https://<your domain>/register`.
+Register at `https://<your domain>/register`. Then make your account an admin, with the name that you chose:
+
+```sh
+docker compose exec -T backend server admin <name>
+```
+
+Admins have the link "Admin" on top of every page. There they manage accounts, invitations, demos, maps and tags, and make others admins. The command is only needed for the first one, or when no admin can log in any more. It does not unblock an account and does not change a password.
+
+Granata sends no e-mails. When somebody forgot their password, an admin creates a link under "Admin" and sends it to them. It works once and for 24 hours.
 
 At the first start the frontend downloads the radar images from GitHub and checks them, so it needs access to the internet. They stay in the volume `radar-data`. They are not part of the published image, because they belong to Valve (see [radar-data.md](radar-data.md)).
 

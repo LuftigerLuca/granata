@@ -10,7 +10,9 @@ vi.mock("@/components/lineups/lineup-commands", () => ({
 vi.mock("@/lib/lineups/queries", () => ({
   getLineup: async (id: string) => ({
     id,
-    owner: id === "8" ? "alice" : undefined,
+    owner: id === "7" ? undefined : "alice",
+    // Number 9 is what an admin gets.
+    editable: id !== "8",
     map: "nuke",
     title: "Vent smoke",
     media: [{ id: "m1" }],
@@ -115,6 +117,7 @@ describe("LineupContent", () => {
       "href",
       "/lineups/7/edit",
     );
+    expect(screen.queryByRole("note")).toBeNull();
     expect(screen.getByText("star of Vent smoke")).toBeInTheDocument();
     expect(screen.getByText("practice of Vent smoke")).toBeInTheDocument();
     expect(
@@ -138,6 +141,27 @@ describe("the lineup of somebody else", () => {
 
   it("has no form", async () => {
     await expect(EditLineupContent({ params })).rejects.toThrow("not found");
+  });
+
+  it("can be changed by an admin, but not shared", async () => {
+    const foreign = Promise.resolve({ id: "9" });
+    const { unmount } = render(await LineupContent({ params: foreign }));
+
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "This lineup belongs to alice.",
+    );
+    expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute(
+      "href",
+      "/lineups/9/edit",
+    );
+    expect(screen.queryByText(/^share/)).toBeNull();
+    unmount();
+
+    render(await EditLineupContent({ params: foreign }));
+    expect(screen.getByRole("note")).toHaveTextContent("belongs to alice");
+    expect(
+      screen.getByText("form for Vent smoke on Map nuke"),
+    ).toBeInTheDocument();
   });
 });
 

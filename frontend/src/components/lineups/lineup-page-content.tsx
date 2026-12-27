@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ForeignNotice } from "@/components/admin/foreign-notice";
 import { LineupCommands } from "@/components/lineups/lineup-commands";
 import { LineupDetails } from "@/components/lineups/lineup-details";
 import { LineupForm } from "@/components/lineups/lineup-form";
@@ -37,7 +38,7 @@ export async function LineupContent({
 }) {
   const { id } = await params;
   const lineup = await getLineup(id);
-  // Only the owner can change and share it.
+  // Only the owner can share it, also when an admin can change it.
   const own = !lineup.owner;
   const [map, token] = await Promise.all([
     getMap(lineup.map),
@@ -57,7 +58,7 @@ export async function LineupContent({
         </div>
         <div className="flex items-center gap-3">
           <LineupFavorite lineup={lineup} />
-          {own && (
+          {lineup.editable && (
             <Link
               href={`/lineups/${lineup.id}/edit`}
               className={cn(buttonVariants({ variant: "outline" }))}
@@ -67,6 +68,7 @@ export async function LineupContent({
           )}
         </div>
       </div>
+      {lineup.editable && <ForeignNotice kind="lineup" owner={lineup.owner} />}
       <LineupDetails lineup={lineup} map={map} />
       <LineupPractice lineup={lineup} />
       {own && (
@@ -86,7 +88,7 @@ export async function EditLineupContent({
 }) {
   const { id } = await params;
   const lineup = await getLineup(id);
-  if (lineup.owner) {
+  if (!lineup.editable) {
     notFound();
   }
   const map = await getMap(lineup.map);
@@ -96,6 +98,7 @@ export async function EditLineupContent({
       <Link href={`/lineups/${lineup.id}`} className="text-sm underline">
         Back to the lineup
       </Link>
+      <ForeignNotice kind="lineup" owner={lineup.owner} />
       {/* A changed lineup starts a fresh form instead of showing old values. */}
       <LineupForm
         key={`${lineup.id} ${lineup.updatedAt}`}

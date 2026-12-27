@@ -94,7 +94,7 @@ const plan = {
   ],
 };
 const map = { slug: "mirage", name: "Mirage", layers: [] };
-const strat = { id: "7", version: 3, editable: true, live: false };
+const strat = { id: "7", version: 3, live: false };
 const props = { strat, map, plan };
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const phase = () => screen.getByRole("region", { name: "Phase" });
@@ -157,7 +157,7 @@ describe("a live strat", () => {
   };
   const guest = {
     ...props,
-    strat: { ...strat, editable: false, owner: "olga" },
+    strat: { ...strat, owner: "olga" },
   };
   const line = [place, place];
 
@@ -335,7 +335,7 @@ describe("the playback", () => {
       viewers: [],
       sketches: [],
     };
-    const guest = { ...strat, editable: false, owner: "olga" };
+    const guest = { ...strat, owner: "olga" };
     render(<StratView {...view} strat={guest} />);
     press("Play");
     expect(button("Follow the phases")).toHaveAttribute(

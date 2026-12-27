@@ -25,20 +25,25 @@ RETURNING share_token;
 UPDATE lineup_sets SET share_token = NULL WHERE id = @id AND owner_id = @owner_id
 RETURNING id;
 
--- library_id is what the viewer has of it: their copy, or the original as its owner.
+-- library_id is what the viewer has of it: the original as its owner, or else their copy. They
+-- can have both when they got the content of a deleted account.
 -- name: FindSharedLineup :one
 SELECT l.id, l.owner_id, u.username AS owner_name, mine.id AS library_id
 FROM lineups l
+JOIN maps m ON m.id = l.map_id
 JOIN users u ON u.id = l.owner_id
 LEFT JOIN lineups mine ON mine.owner_id = @viewer AND (mine.id = l.id OR mine.copied_from_id = l.id)
-WHERE l.share_token = @token::text;
+WHERE l.share_token = @token::text AND m.active
+ORDER BY (mine.id = l.id) DESC LIMIT 1;
 
 -- name: FindSharedSet :one
 SELECT s.id, s.owner_id, u.username AS owner_name, mine.id AS library_id
 FROM lineup_sets s
+JOIN maps m ON m.id = s.map_id
 JOIN users u ON u.id = s.owner_id
 LEFT JOIN lineup_sets mine ON mine.owner_id = @viewer AND (mine.id = s.id OR mine.copied_from_id = s.id)
-WHERE s.share_token = @token::text;
+WHERE s.share_token = @token::text AND m.active
+ORDER BY (mine.id = s.id) DESC LIMIT 1;
 
 -- The lineup that a screenshot belongs to, if it is in the shared set.
 -- name: FindSharedSetMedia :one

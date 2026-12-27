@@ -1,5 +1,5 @@
 // Package strats stores the plans of a team for one side of a map. Every user can read and copy
-// all of them, but only the owner can change one.
+// all of them, but only the owner and admins can change one.
 package strats
 
 import (
@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/LuftigerLuca/granata/backend/internal/access"
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
 	"github.com/LuftigerLuca/granata/backend/internal/stratplan"
 )
@@ -119,14 +120,14 @@ func (s *Service) Create(ctx context.Context, owner uuid.UUID, in New) (Strat, e
 		if err != nil {
 			return Strat{}, fmt.Errorf("create strat: %w", err)
 		}
-		strat, _, err := read(ctx, q, owner, id)
+		strat, _, err := read(ctx, q, access.User{ID: owner}, id)
 		return strat, err
 	})
 }
 
 // List returns the strats of all users that match the filter as the viewer sees them, the
 // newest first.
-func (s *Service) List(ctx context.Context, viewer uuid.UUID, filter Filter) ([]Strat, error) {
+func (s *Service) List(ctx context.Context, viewer access.User, filter Filter) ([]Strat, error) {
 	if filter.Side != "" && !filter.Side.Valid() {
 		return nil, invalid("unknown side %q", filter.Side)
 	}
@@ -145,20 +146,20 @@ func (s *Service) List(ctx context.Context, viewer uuid.UUID, filter Filter) ([]
 }
 
 // Get returns a strat and its plan as the viewer sees them. The throws are as their lineups are now.
-func (s *Service) Get(ctx context.Context, viewer, id uuid.UUID) (Strat, stratplan.Plan, error) {
+func (s *Service) Get(ctx context.Context, viewer access.User, id uuid.UUID) (Strat, stratplan.Plan, error) {
 	return read(ctx, s.q, viewer, id)
 }
 
-// Update replaces the name, the description and the plan of a strat of the owner. A throw whose
+// Update replaces the name, the description and the plan of a strat that the user can change. A throw whose
 // lineup was deleted in the meantime becomes one without a lineup.
-func (s *Service) Update(ctx context.Context, owner, id uuid.UUID, in Update) (Strat, stratplan.Plan, error) {
+func (s *Service) Update(ctx context.Context, user access.User, id uuid.UUID, in Update) (Strat, stratplan.Plan, error) {
 	text, err := in.normalized()
 	if err != nil {
 		return Strat{}, stratplan.Plan{}, err
 	}
 	var plan stratplan.Plan
 	strat, err := inTx(ctx, s, func(q *dbgen.Queries) (Strat, error) {
-		stored, err := lock(ctx, q, owner, id)
+		stored, err := lock(ctx, q, user, id)
 		if err != nil {
 			return Strat{}, err
 		}
@@ -182,7 +183,7 @@ func (s *Service) Update(ctx context.Context, owner, id uuid.UUID, in Update) (S
 			return Strat{}, fmt.Errorf("store lineups: %w", err)
 		}
 		var strat Strat
-		strat, plan, err = read(ctx, q, owner, id)
+		strat, plan, err = read(ctx, q, user, id)
 		return strat, err
 	})
 	if err != nil {
@@ -191,10 +192,10 @@ func (s *Service) Update(ctx context.Context, owner, id uuid.UUID, in Update) (S
 	return strat, plan, nil
 }
 
-// Delete removes a strat of the owner. The lineups in it stay.
-func (s *Service) Delete(ctx context.Context, owner, id uuid.UUID) error {
+// Delete removes a strat that the user can change. The lineups in it stay.
+func (s *Service) Delete(ctx context.Context, user access.User, id uuid.UUID) error {
 	_, err := inTx(ctx, s, func(q *dbgen.Queries) (struct{}, error) {
-		if _, err := lock(ctx, q, owner, id); err != nil {
+		if _, err := lock(ctx, q, user, id); err != nil {
 			return struct{}{}, err
 		}
 		if err := q.DeleteStrat(ctx, id); err != nil {
@@ -216,19 +217,19 @@ func (s *Service) Copy(ctx context.Context, user, source uuid.UUID) (Strat, erro
 		if err := q.CopyStratLineups(ctx, dbgen.CopyStratLineupsParams{CopyID: id, SourceID: source}); err != nil {
 			return Strat{}, fmt.Errorf("copy lineups: %w", err)
 		}
-		strat, _, err := read(ctx, q, user, id)
+		strat, _, err := read(ctx, q, access.User{ID: user}, id)
 		return strat, err
 	})
 }
 
-// lock makes sure that the user owns the strat and that nobody else changes it until the end of
+// lock makes sure that the user can change the strat and that nobody else changes it until the end of
 // the transaction.
-func lock(ctx context.Context, q *dbgen.Queries, user, id uuid.UUID) (dbgen.LockStratRow, error) {
+func lock(ctx context.Context, q *dbgen.Queries, user access.User, id uuid.UUID) (dbgen.LockStratRow, error) {
 	stored, err := q.LockStrat(ctx, id)
 	if err != nil {
 		return stored, notFoundOr("lock strat", err)
 	}
-	if stored.OwnerID != user {
+	if !user.CanChange(stored.OwnerID) {
 		return stored, ErrForbidden
 	}
 	return stored, nil
@@ -270,7 +271,7 @@ func validate(ctx context.Context, q *dbgen.Queries, mapID uuid.UUID, plan strat
 	return nil
 }
 
-func read(ctx context.Context, q *dbgen.Queries, viewer, id uuid.UUID) (Strat, stratplan.Plan, error) {
+func read(ctx context.Context, q *dbgen.Queries, viewer access.User, id uuid.UUID) (Strat, stratplan.Plan, error) {
 	row, err := q.GetStrat(ctx, id)
 	if err != nil {
 		return Strat{}, stratplan.Plan{}, notFoundOr("get strat", err)
@@ -300,18 +301,18 @@ func toPlanLineup(row dbgen.LockLineupsForStratRow) stratplan.Lineup {
 	}
 }
 
-func toStrat(viewer uuid.UUID, row dbgen.ListStratsRow) Strat {
+func toStrat(viewer access.User, row dbgen.ListStratsRow) Strat {
 	strat := Strat{
 		ID:         row.ID,
 		New:        New{Map: row.MapSlug, Side: row.Side, Text: Text{Name: row.Name, Description: row.Description}},
 		Version:    int(row.Version),
 		PhaseCount: int(row.PhaseCount),
-		Editable:   row.OwnerID == viewer,
+		Editable:   viewer.CanChange(row.OwnerID),
 		CopiedFrom: row.CopiedFromOwner.String,
 		CreatedAt:  row.CreatedAt.Time,
 		UpdatedAt:  row.UpdatedAt.Time,
 	}
-	if row.OwnerID != viewer {
+	if row.OwnerID != viewer.ID {
 		strat.Owner = row.OwnerName
 	}
 	return strat

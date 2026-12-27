@@ -1,4 +1,4 @@
-// Package maps reads the map pool and the layers of each map.
+// Package maps reads the map pool and the layers of each map, and takes maps in or out of it.
 package maps
 
 import (
@@ -45,6 +45,14 @@ type Map struct {
 	Slug   string
 	Name   string
 	Layers []Layer
+}
+
+// PoolEntry is a map as the admins see it, whether it is active or not.
+type PoolEntry struct {
+	ID     uuid.UUID
+	Slug   string
+	Name   string
+	Active bool
 }
 
 // Service reads maps from the database.
@@ -97,6 +105,31 @@ func (s *Service) Get(ctx context.Context, slug string) (Map, error) {
 		layers = append(layers, toLayer(l))
 	}
 	return Map{ID: m.ID, Slug: m.Slug, Name: m.Name, Layers: layers}, nil
+}
+
+// Pool returns all maps in display order, also the inactive ones.
+func (s *Service) Pool(ctx context.Context) ([]PoolEntry, error) {
+	rows, err := s.q.ListAllMaps(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list all maps: %w", err)
+	}
+	pool := make([]PoolEntry, len(rows))
+	for i, row := range rows {
+		pool[i] = PoolEntry(row)
+	}
+	return pool, nil
+}
+
+// SetActive shows or hides a map with everything on it. Nothing is deleted.
+func (s *Service) SetActive(ctx context.Context, id uuid.UUID, active bool) error {
+	changed, err := s.q.SetMapActive(ctx, dbgen.SetMapActiveParams{ID: id, Active: active})
+	if err != nil {
+		return fmt.Errorf("set map active: %w", err)
+	}
+	if changed == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func orEmpty(layers []Layer) []Layer {

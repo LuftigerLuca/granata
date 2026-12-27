@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/LuftigerLuca/granata/backend/internal/access"
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/live"
@@ -72,6 +73,8 @@ type fakeStrats struct {
 	title string // the title of the lineup in the plan
 	// foreign makes the strat belong to somebody else.
 	foreign bool
+	// admin makes a foreign strat editable.
+	admin bool
 
 	user, id uuid.UUID
 	filter   strats.Filter
@@ -94,25 +97,27 @@ func (f *fakeStrats) Create(_ context.Context, owner uuid.UUID, in strats.New) (
 	return testStrat, f.err
 }
 
-func (f *fakeStrats) List(_ context.Context, viewer uuid.UUID, filter strats.Filter) ([]strats.Strat, error) {
-	f.user, f.filter = viewer, filter
+func (f *fakeStrats) List(_ context.Context, viewer access.User, filter strats.Filter) ([]strats.Strat, error) {
+	f.user, f.filter = viewer.ID, filter
 	return []strats.Strat{testStrat}, f.err
 }
 
-func (f *fakeStrats) Get(_ context.Context, viewer, id uuid.UUID) (strats.Strat, stratplan.Plan, error) {
-	f.user, f.id = viewer, id
+func (f *fakeStrats) Get(_ context.Context, viewer access.User, id uuid.UUID) (strats.Strat, stratplan.Plan, error) {
+	f.user, f.id = viewer.ID, id
 	strat := testStrat
-	strat.Editable = !f.foreign
+	if f.foreign {
+		strat.Editable, strat.Owner = f.admin, "bobby"
+	}
 	return strat, f.plan(), f.err
 }
 
-func (f *fakeStrats) Update(_ context.Context, owner, id uuid.UUID, in strats.Update) (strats.Strat, stratplan.Plan, error) {
-	f.user, f.id, f.update = owner, id, in
+func (f *fakeStrats) Update(_ context.Context, user access.User, id uuid.UUID, in strats.Update) (strats.Strat, stratplan.Plan, error) {
+	f.user, f.id, f.update = user.ID, id, in
 	return testStrat, f.plan(), f.err
 }
 
-func (f *fakeStrats) Delete(_ context.Context, owner, id uuid.UUID) error {
-	f.user, f.id = owner, id
+func (f *fakeStrats) Delete(_ context.Context, user access.User, id uuid.UUID) error {
+	f.user, f.id = user.ID, id
 	return f.err
 }
 
@@ -122,7 +127,7 @@ func (f *fakeStrats) Copy(_ context.Context, user, source uuid.UUID) (strats.Str
 }
 
 func newStratServer(f *fakeStrats, a *fakeAuth) http.Handler {
-	return server.New(fakePinger{}, a, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, f, live.NewHub(), server.Options{})
+	return server.New(fakePinger{}, a, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, f, &fakeUsage{}, live.NewHub(), server.Options{})
 }
 
 func TestStratEndpoints(t *testing.T) {

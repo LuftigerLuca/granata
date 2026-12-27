@@ -39,20 +39,51 @@ func (q *Queries) CreateInvitation(ctx context.Context, arg CreateInvitationPara
 	return i, err
 }
 
+const createPasswordReset = `-- name: CreatePasswordReset :one
+INSERT INTO password_resets (user_id, token_hash, expires_at)
+SELECT u.id, $1, $2 FROM users u WHERE u.id = $3
+ON CONFLICT (user_id) DO UPDATE SET token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at
+RETURNING user_id
+`
+
+type CreatePasswordResetParams struct {
+	TokenHash string
+	ExpiresAt pgtype.Timestamptz
+	UserID    uuid.UUID
+}
+
+// A user has one link at a time.
+func (q *Queries) CreatePasswordReset(ctx context.Context, arg CreatePasswordResetParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, createPasswordReset, arg.TokenHash, arg.ExpiresAt, arg.UserID)
+	var user_id uuid.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
+}
+
 const createSession = `-- name: CreateSession :one
 INSERT INTO sessions (token_hash, user_id, expires_at)
-VALUES ($1, $2, $3)
+SELECT $1, u.id, $2 FROM users u
+WHERE u.id = $3 AND u.password_hash = $4 AND u.blocked_at IS NULL
+FOR SHARE
 RETURNING id, token_hash, user_id, created_at, expires_at
 `
 
 type CreateSessionParams struct {
-	TokenHash string
-	UserID    uuid.UUID
-	ExpiresAt pgtype.Timestamptz
+	TokenHash    string
+	ExpiresAt    pgtype.Timestamptz
+	UserID       uuid.UUID
+	PasswordHash string
 }
 
+// No row is added when the user was blocked or got a new password since the password was checked.
+// The lock makes a change that is under way finish first.
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error) {
-	row := q.db.QueryRow(ctx, createSession, arg.TokenHash, arg.UserID, arg.ExpiresAt)
+	row := q.db.QueryRow(ctx, createSession,
+		arg.TokenHash,
+		arg.ExpiresAt,
+		arg.UserID,
+		arg.PasswordHash,
+	)
 	var i Session
 	err := row.Scan(
 		&i.ID,
@@ -67,7 +98,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (username, password_hash)
 VALUES ($1, $2)
-RETURNING id, username, password_hash, created_at
+RETURNING id, username, password_hash, created_at, is_admin, blocked_at
 `
 
 type CreateUserParams struct {
@@ -83,6 +114,8 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Username,
 		&i.PasswordHash,
 		&i.CreatedAt,
+		&i.IsAdmin,
+		&i.BlockedAt,
 	)
 	return i, err
 }
@@ -96,11 +129,20 @@ func (q *Queries) DeleteSession(ctx context.Context, tokenHash string) error {
 	return err
 }
 
+const deleteSessionsOfUser = `-- name: DeleteSessionsOfUser :exec
+DELETE FROM sessions WHERE user_id = $1
+`
+
+func (q *Queries) DeleteSessionsOfUser(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteSessionsOfUser, userID)
+	return err
+}
+
 const getUserBySessionTokenHash = `-- name: GetUserBySessionTokenHash :one
-SELECT u.id, u.username, u.password_hash, u.created_at
+SELECT u.id, u.username, u.password_hash, u.created_at, u.is_admin, u.blocked_at
 FROM sessions s
 JOIN users u ON u.id = s.user_id
-WHERE s.token_hash = $1 AND s.expires_at > now()
+WHERE s.token_hash = $1 AND s.expires_at > now() AND u.blocked_at IS NULL
 `
 
 func (q *Queries) GetUserBySessionTokenHash(ctx context.Context, tokenHash string) (User, error) {
@@ -111,12 +153,14 @@ func (q *Queries) GetUserBySessionTokenHash(ctx context.Context, tokenHash strin
 		&i.Username,
 		&i.PasswordHash,
 		&i.CreatedAt,
+		&i.IsAdmin,
+		&i.BlockedAt,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, password_hash, created_at FROM users WHERE username = $1
+SELECT id, username, password_hash, created_at, is_admin, blocked_at FROM users WHERE username = $1
 `
 
 func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
@@ -127,6 +171,8 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.Username,
 		&i.PasswordHash,
 		&i.CreatedAt,
+		&i.IsAdmin,
+		&i.BlockedAt,
 	)
 	return i, err
 }
@@ -164,4 +210,31 @@ type MarkInvitationUsedParams struct {
 func (q *Queries) MarkInvitationUsed(ctx context.Context, arg MarkInvitationUsedParams) error {
 	_, err := q.db.Exec(ctx, markInvitationUsed, arg.ID, arg.UsedBy)
 	return err
+}
+
+const setPassword = `-- name: SetPassword :one
+UPDATE users SET password_hash = $1 WHERE id = $2 RETURNING username
+`
+
+type SetPasswordParams struct {
+	PasswordHash string
+	ID           uuid.UUID
+}
+
+func (q *Queries) SetPassword(ctx context.Context, arg SetPasswordParams) (string, error) {
+	row := q.db.QueryRow(ctx, setPassword, arg.PasswordHash, arg.ID)
+	var username string
+	err := row.Scan(&username)
+	return username, err
+}
+
+const usePasswordReset = `-- name: UsePasswordReset :one
+DELETE FROM password_resets WHERE token_hash = $1 AND expires_at > now() RETURNING user_id
+`
+
+func (q *Queries) UsePasswordReset(ctx context.Context, tokenHash string) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, usePasswordReset, tokenHash)
+	var user_id uuid.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
 }

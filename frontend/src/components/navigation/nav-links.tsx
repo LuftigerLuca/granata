@@ -18,6 +18,21 @@ export function NavLinks() {
   return <NavList pathname={usePathname()} />;
 }
 
+/** The link to the area of the admins. */
+export function AdminLink() {
+  const pathname = usePathname();
+  const inside = pathname === "/admin" || pathname.startsWith("/admin/");
+  return (
+    <Link
+      href="/admin"
+      aria-current={pathname === "/admin" ? "page" : inside || undefined}
+      className={buttonVariants({ variant: inside ? "secondary" : "outline" })}
+    >
+      Admin
+    </Link>
+  );
+}
+
 /** The links for a path; without one, nothing is marked. */
 export function NavList({ pathname }: { pathname?: string }) {
   return (

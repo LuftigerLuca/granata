@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/LuftigerLuca/granata/backend/internal/access"
 	"github.com/LuftigerLuca/granata/backend/internal/db"
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
@@ -51,6 +52,9 @@ func fixture(t *testing.T) (*lineups.Service, *pgxpool.Pool) {
 	}
 	return newService(pool, newFakeFiles()), pool
 }
+
+// member is a user without the admin role.
+func member(id uuid.UUID) access.User { return access.User{ID: id} }
 
 // valid is a lineup on Nuke that throws from the upper to the lower level.
 func valid() lineups.Input {
@@ -127,7 +131,7 @@ func TestCreateAll(t *testing.T) {
 			t.Errorf("%s: CreateAll() = %v, want ErrInvalidInput containing %q", name, err, tc.want)
 		}
 	}
-	page, err := svc.List(ctx, alice, everything)
+	page, err := svc.List(ctx, member(alice), everything)
 	if err != nil || len(page.Lineups) != 2 {
 		t.Errorf("%d lineups are stored, %v, want only the first two", len(page.Lineups), err)
 	}
@@ -152,7 +156,7 @@ func TestAnUnknownAltitudeStaysUnknown(t *testing.T) {
 	in.Throw.Z = nil
 
 	created := mustCreate(t, svc, alice, in)
-	stored, err := svc.Get(context.Background(), alice, created.ID)
+	stored, err := svc.Get(context.Background(), member(alice), created.ID)
 
 	if err != nil {
 		t.Fatal(err)
@@ -180,7 +184,7 @@ func TestGet(t *testing.T) {
 	svc, _ := fixture(t)
 	created := mustCreate(t, svc, alice, valid())
 
-	got, err := svc.Get(context.Background(), alice, created.ID)
+	got, err := svc.Get(context.Background(), member(alice), created.ID)
 
 	if err != nil {
 		t.Fatal(err)
@@ -195,18 +199,18 @@ func TestAnotherUsersLineupCanOnlyBeRead(t *testing.T) {
 	ctx := context.Background()
 	created := mustCreate(t, svc, alice, valid())
 
-	if got, err := svc.Get(ctx, bobby, created.ID); err != nil || got.Owner != "alice" || got.Title != created.Title {
+	if got, err := svc.Get(ctx, member(bobby), created.ID); err != nil || got.Owner != "alice" || got.Title != created.Title {
 		t.Errorf("Get() = %+v, %v, want the lineup of alice", got, err)
 	}
-	if _, err := svc.Update(ctx, bobby, created.ID, valid()); !errors.Is(err, lineups.ErrNotFound) {
+	if _, err := svc.Update(ctx, member(bobby), created.ID, valid()); !errors.Is(err, lineups.ErrNotFound) {
 		t.Errorf("Update() = %v, want ErrNotFound", err)
 	}
-	if err := svc.Delete(ctx, bobby, created.ID); !errors.Is(err, lineups.ErrNotFound) {
+	if err := svc.Delete(ctx, member(bobby), created.ID); !errors.Is(err, lineups.ErrNotFound) {
 		t.Errorf("Delete() = %v, want ErrNotFound", err)
 	}
 
 	// and nothing happened to it
-	still, err := svc.Get(ctx, alice, created.ID)
+	still, err := svc.Get(ctx, member(alice), created.ID)
 	if err != nil || still.Title != created.Title || !still.UpdatedAt.Equal(created.UpdatedAt) {
 		t.Errorf("the lineup changed: %+v, %v", still, err)
 	}
@@ -217,13 +221,13 @@ func TestUnknownLineup(t *testing.T) {
 	ctx := context.Background()
 	id := uuid.New()
 
-	if _, err := svc.Get(ctx, alice, id); !errors.Is(err, lineups.ErrNotFound) {
+	if _, err := svc.Get(ctx, member(alice), id); !errors.Is(err, lineups.ErrNotFound) {
 		t.Errorf("Get() = %v, want ErrNotFound", err)
 	}
-	if _, err := svc.Update(ctx, alice, id, valid()); !errors.Is(err, lineups.ErrNotFound) {
+	if _, err := svc.Update(ctx, member(alice), id, valid()); !errors.Is(err, lineups.ErrNotFound) {
 		t.Errorf("Update() = %v, want ErrNotFound", err)
 	}
-	if err := svc.Delete(ctx, alice, id); !errors.Is(err, lineups.ErrNotFound) {
+	if err := svc.Delete(ctx, member(alice), id); !errors.Is(err, lineups.ErrNotFound) {
 		t.Errorf("Delete() = %v, want ErrNotFound", err)
 	}
 }
@@ -232,7 +236,7 @@ func TestList(t *testing.T) {
 	svc, _ := fixture(t)
 	ctx := context.Background()
 
-	empty, err := svc.List(ctx, alice, everything)
+	empty, err := svc.List(ctx, member(alice), everything)
 	if err != nil || empty.Lineups == nil || len(empty.Lineups) != 0 || empty.HasMore {
 		t.Fatalf("List() of nobody = %#v, %v, want an empty, non-nil list", empty, err)
 	}
@@ -247,11 +251,11 @@ func TestList(t *testing.T) {
 	mustCreate(t, svc, alice, second)
 	mustCreate(t, svc, bobby, valid())
 
-	all, err := svc.List(ctx, alice, everything)
+	all, err := svc.List(ctx, member(alice), everything)
 	if err != nil || len(all.Lineups) != 3 || all.Lineups[0].Owner != "bobby" || all.Lineups[1].Owner != "" {
 		t.Errorf("List() = %+v, %v, want the lineups of everybody with the names of the others", all.Lineups, err)
 	}
-	page, err := svc.List(ctx, alice, mine)
+	page, err := svc.List(ctx, member(alice), mine)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,7 +319,7 @@ func TestListFilters(t *testing.T) {
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			tt.filter.Limit, tt.filter.Mine = 200, true
-			page, err := svc.List(context.Background(), alice, tt.filter)
+			page, err := svc.List(context.Background(), member(alice), tt.filter)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -341,7 +345,7 @@ func TestListPages(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			tt.filter.Mine = true
-			page, err := svc.List(context.Background(), alice, tt.filter)
+			page, err := svc.List(context.Background(), member(alice), tt.filter)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -370,7 +374,7 @@ func TestInvalidFilters(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			filter := everything
 			change(&filter)
-			if _, err := svc.List(context.Background(), alice, filter); !errors.Is(err, lineups.ErrInvalidInput) {
+			if _, err := svc.List(context.Background(), member(alice), filter); !errors.Is(err, lineups.ErrInvalidInput) {
 				t.Errorf("List() = %v, want ErrInvalidInput", err)
 			}
 		})
@@ -413,7 +417,7 @@ func TestUpdateReplacesEverything(t *testing.T) {
 		Throw: lineups.Position{X: 1, Y: 2, Z: new(3.0)}, Target: lineups.Position{X: 4, Y: 5, Z: new(6.0)},
 		Pitch: 45, Yaw: -170, Tags: []string{"mid"},
 	}
-	got, err := svc.Update(context.Background(), alice, created.ID, in)
+	got, err := svc.Update(context.Background(), member(alice), created.ID, in)
 
 	if err != nil {
 		t.Fatal(err)
@@ -427,7 +431,7 @@ func TestUpdateReplacesEverything(t *testing.T) {
 	if !got.CreatedAt.Equal(created.CreatedAt) || !got.UpdatedAt.After(created.UpdatedAt) {
 		t.Errorf("created %v -> %v, updated %v -> %v; want created kept and updated moved forward", created.CreatedAt, got.CreatedAt, created.UpdatedAt, got.UpdatedAt)
 	}
-	again, _ := svc.Get(context.Background(), alice, created.ID)
+	again, _ := svc.Get(context.Background(), member(alice), created.ID)
 	if again.Title != "Window flash" || !slices.Equal(again.Tags, []string{"mid"}) {
 		t.Errorf("stored lineup = %+v", again)
 	}
@@ -447,11 +451,11 @@ func TestAFailedUpdateChangesNothing(t *testing.T) {
 			in.Title = "Changed"
 			change(&in)
 
-			if _, err := svc.Update(context.Background(), alice, created.ID, in); !errors.Is(err, lineups.ErrInvalidInput) {
+			if _, err := svc.Update(context.Background(), member(alice), created.ID, in); !errors.Is(err, lineups.ErrInvalidInput) {
 				t.Fatalf("Update() = %v, want ErrInvalidInput", err)
 			}
 
-			still, _ := svc.Get(context.Background(), alice, created.ID)
+			still, _ := svc.Get(context.Background(), member(alice), created.ID)
 			if still.Title != "Vent smoke" {
 				t.Errorf("title = %q, want it unchanged", still.Title)
 			}
@@ -464,14 +468,14 @@ func TestDelete(t *testing.T) {
 	ctx := context.Background()
 	created := mustCreate(t, svc, alice, valid())
 
-	if err := svc.Delete(ctx, alice, created.ID); err != nil {
+	if err := svc.Delete(ctx, member(alice), created.ID); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := svc.Get(ctx, alice, created.ID); !errors.Is(err, lineups.ErrNotFound) {
+	if _, err := svc.Get(ctx, member(alice), created.ID); !errors.Is(err, lineups.ErrNotFound) {
 		t.Errorf("Get() after deleting = %v, want ErrNotFound", err)
 	}
-	if err := svc.Delete(ctx, alice, created.ID); !errors.Is(err, lineups.ErrNotFound) {
+	if err := svc.Delete(ctx, member(alice), created.ID); !errors.Is(err, lineups.ErrNotFound) {
 		t.Errorf("a second Delete() = %v, want ErrNotFound", err)
 	}
 	var links, tags int
@@ -579,12 +583,15 @@ func TestADatabaseFailureIsReported(t *testing.T) {
 		_, err := s.CreateAll(ctx, alice, []lineups.Input{in, in})
 		return err
 	})
-	sweep("update", func(s *lineups.Service) error { _, err := s.Update(ctx, alice, existing.ID, in); return err })
-	sweep("get", func(s *lineups.Service) error { _, err := s.Get(ctx, alice, existing.ID); return err })
-	sweep("list", func(s *lineups.Service) error { _, err := s.List(ctx, alice, everything); return err })
+	sweep("update", func(s *lineups.Service) error { _, err := s.Update(ctx, member(alice), existing.ID, in); return err })
+	sweep("get", func(s *lineups.Service) error { _, err := s.Get(ctx, member(alice), existing.ID); return err })
+	sweep("list", func(s *lineups.Service) error { _, err := s.List(ctx, member(alice), everything); return err })
 	sweep("tags", func(s *lineups.Service) error { _, err := s.Tags(ctx, ""); return err })
-	sweep("add media", func(s *lineups.Service) error { _, err := s.AddMedia(ctx, alice, existing.ID, picture); return err })
-	media, err := seed.AddMedia(ctx, alice, existing.ID, picture)
+	sweep("add media", func(s *lineups.Service) error {
+		_, err := s.AddMedia(ctx, member(alice), existing.ID, picture)
+		return err
+	})
+	media, err := seed.AddMedia(ctx, member(alice), existing.ID, picture)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -596,6 +603,6 @@ func TestADatabaseFailureIsReported(t *testing.T) {
 		}
 		return err
 	})
-	sweep("delete media", func(s *lineups.Service) error { return s.DeleteMedia(ctx, alice, existing.ID, media.ID) })
-	sweep("delete", func(s *lineups.Service) error { return s.Delete(ctx, alice, existing.ID) })
+	sweep("delete media", func(s *lineups.Service) error { return s.DeleteMedia(ctx, member(alice), existing.ID, media.ID) })
+	sweep("delete", func(s *lineups.Service) error { return s.Delete(ctx, member(alice), existing.ID) })
 }

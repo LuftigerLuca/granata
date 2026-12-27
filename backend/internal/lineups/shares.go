@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/LuftigerLuca/granata/backend/internal/access"
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
 )
 
@@ -81,11 +82,11 @@ func (s *Service) SharedLineup(ctx context.Context, viewer uuid.UUID, token stri
 	if err != nil {
 		return Share{}, Lineup{}, err
 	}
-	lineup, err := s.Get(ctx, found.OwnerID, found.ID)
+	lineup, err := s.Get(ctx, access.User{ID: found.OwnerID}, found.ID)
 	if err != nil {
 		return Share{}, Lineup{}, err
 	}
-	lineup.Favorite = nil // it is the owner's
+	lineup.Favorite, lineup.Editable = nil, false // both are the owner's
 	return Share{Owner: found.OwnerName, LibraryID: found.LibraryID}, lineup, nil
 }
 
@@ -98,12 +99,12 @@ func (s *Service) SharedSet(ctx context.Context, viewer uuid.UUID, token string)
 	if err != nil {
 		return Share{}, Set{}, nil, notFoundOr("find shared set", err)
 	}
-	set, lineups, err := s.GetSet(ctx, found.OwnerID, found.ID)
+	set, lineups, err := s.GetSet(ctx, access.User{ID: found.OwnerID}, found.ID)
 	if err != nil {
 		return Share{}, Set{}, nil, err
 	}
 	for i := range lineups {
-		lineups[i].Favorite = nil // it is the owner's
+		lineups[i].Favorite, lineups[i].Editable = nil, false // both are the owner's
 	}
 	set.Editable = false
 	return Share{Owner: found.OwnerName, LibraryID: found.LibraryID}, set, lineups, nil

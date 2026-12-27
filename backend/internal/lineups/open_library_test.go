@@ -22,14 +22,14 @@ func TestASetWithLineupsOfOthersIsSharedAndCopiedAsAWhole(t *testing.T) {
 		in := valid()
 		in.Title = title
 		id := mustCreate(t, svc, owner, in).ID
-		if err := svc.AddToSet(ctx, alice, set, id); err != nil {
+		if err := svc.AddToSet(ctx, member(alice), set, id); err != nil {
 			t.Fatal(err)
 		}
 		return id
 	}
 	add(alice, "Hers")
 	his := add(bobby, "His")
-	media, mediaErr := svc.AddMedia(ctx, bobby, his, picture)
+	media, mediaErr := svc.AddMedia(ctx, member(bobby), his, picture)
 	token, shareErr := svc.ShareSet(ctx, alice, set)
 	if err := errors.Join(mediaErr, shareErr); err != nil {
 		t.Fatal(err)
@@ -51,7 +51,7 @@ func TestASetWithLineupsOfOthersIsSharedAndCopiedAsAWhole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, list, err := svc.GetSet(ctx, bobby, id); err != nil || len(list) != 2 || list[1].ID != his || count(t, svc, bobby) != 2 {
+	if _, list, err := svc.GetSet(ctx, member(bobby), id); err != nil || len(list) != 2 || list[1].ID != his || count(t, svc, bobby) != 2 {
 		t.Errorf("GetSet() of the copy = %+v, %v, want the own lineup in it", list, err)
 	}
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { FormError } from "@/components/auth/form-error";
 import {
   AlertDialog,
@@ -29,6 +29,8 @@ interface ConfirmActionProps {
   onConfirm: () => Promise<Outcome<unknown>>;
   /** Called after it worked. */
   onDone: () => void;
+  /** What there is to choose before confirming. */
+  children?: ReactNode;
 }
 
 /** A button for something that cannot be undone, which asks first. */
@@ -41,6 +43,7 @@ export function ConfirmAction({
   action,
   onConfirm,
   onDone,
+  children,
 }: ConfirmActionProps) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -71,6 +74,7 @@ export function ConfirmAction({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         <FormError message={error} />
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>

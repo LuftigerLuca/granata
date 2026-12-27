@@ -31,13 +31,15 @@ export function StratView({
   map,
   plan,
 }: {
-  strat: Pick<Strat, "id" | "version" | "owner" | "editable" | "live">;
+  strat: Pick<Strat, "id" | "version" | "owner" | "live">;
   map: StratMapData;
   plan: StratPlan;
 }) {
   const router = useRouter();
   const live = useLive(strat.id, strat.live);
   const { session } = live;
+  // Only the owner presents, also when an admin can change the strat.
+  const own = !strat.owner;
   // The id of a phase, because the strat can change while somebody reads it.
   const [chosen, setChosen] = useState(plan.phases[0].id);
   const [slot, setSlot] = useState<number>();
@@ -58,7 +60,7 @@ export function StratView({
     return more;
   });
 
-  const follows = session !== undefined && !strat.editable && following;
+  const follows = session !== undefined && !own && following;
   // The owner can show a phase that is not saved yet; then the last one stays.
   if (
     follows &&
@@ -77,13 +79,13 @@ export function StratView({
     }
   }, [outdated, newest, router]);
 
-  const canDraw = session && (strat.editable || session.guestsDraw);
+  const canDraw = session && (own || session.guestsDraw);
 
   function show(next: number) {
     const { id } = plan.phases[next];
     setChosen(id);
     setFollowing(false);
-    if (session && strat.editable) {
+    if (session && own) {
       void live.present(id, session.guestsDraw);
     }
   }

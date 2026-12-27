@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ForeignNotice } from "@/components/admin/foreign-notice";
 import { SideName } from "@/components/lineups/side-name";
 import { CopiedFrom } from "@/components/shares/copied-from";
 import { CopyStrat, DeleteStrat } from "@/components/strats/strat-actions";
@@ -94,17 +95,19 @@ export async function StratContent({
           </p>
           <CopiedFrom owner={strat.copiedFrom} />
         </div>
-        {strat.editable ? (
-          <Link
-            href={`/strats/${strat.id}/edit`}
-            className={buttonVariants({ variant: "outline" })}
-          >
-            Edit
-          </Link>
-        ) : (
-          <CopyStrat id={strat.id} />
-        )}
+        <div className="flex flex-wrap items-start gap-3">
+          {strat.editable && (
+            <Link
+              href={`/strats/${strat.id}/edit`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Edit
+            </Link>
+          )}
+          {strat.owner && <CopyStrat id={strat.id} />}
+        </div>
       </div>
+      {strat.editable && <ForeignNotice kind="strat" owner={strat.owner} />}
       {strat.description && (
         <p className="break-words whitespace-pre-line">{strat.description}</p>
       )}
@@ -133,6 +136,7 @@ export async function EditStratContent({
       <p className="text-sm text-muted-foreground">
         {map.name} · <SideName side={strat.side} />
       </p>
+      <ForeignNotice kind="strat" owner={strat.owner} />
       {/* Another version from the server starts a fresh editor instead of showing old data. */}
       <StratEditor
         key={`${strat.id} ${strat.version}`}

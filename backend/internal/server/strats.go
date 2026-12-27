@@ -21,7 +21,7 @@ func (s service) ListStrats(ctx context.Context, request api.ListStratsRequestOb
 	case err != nil:
 		return nil, err
 	}
-	list, err := s.strats.List(ctx, user.ID, strats.Filter{
+	list, err := s.strats.List(ctx, user.Access(), strats.Filter{
 		Map: valueOr(request.Params.Map, ""), Side: dbgen.TeamSide(valueOr(request.Params.Side, "")),
 	})
 	switch {
@@ -66,7 +66,7 @@ func (s service) GetStrat(ctx context.Context, request api.GetStratRequestObject
 	case err != nil:
 		return nil, err
 	}
-	strat, plan, err := s.strats.Get(ctx, user.ID, request.Id)
+	strat, plan, err := s.strats.Get(ctx, user.Access(), request.Id)
 	switch {
 	case errors.Is(err, strats.ErrNotFound):
 		return api.GetStrat404JSONResponse(stratNotFound()), nil
@@ -84,7 +84,7 @@ func (s service) UpdateStrat(ctx context.Context, request api.UpdateStratRequest
 	case err != nil:
 		return nil, err
 	}
-	strat, plan, err := s.strats.Update(ctx, user.ID, request.Id, strats.Update{
+	strat, plan, err := s.strats.Update(ctx, user.Access(), request.Id, strats.Update{
 		Version: request.Body.Version,
 		Text:    strats.Text{Name: request.Body.Name, Description: request.Body.Description},
 		Plan:    toPlan(request.Body.Plan),
@@ -113,7 +113,7 @@ func (s service) DeleteStrat(ctx context.Context, request api.DeleteStratRequest
 	case err != nil:
 		return nil, err
 	}
-	err = s.strats.Delete(ctx, user.ID, request.Id)
+	err = s.strats.Delete(ctx, user.Access(), request.Id)
 	switch {
 	case errors.Is(err, strats.ErrForbidden):
 		return api.DeleteStrat403JSONResponse(stratForbidden()), nil
@@ -145,7 +145,7 @@ func (s service) CopyStrat(ctx context.Context, request api.CopyStratRequestObje
 }
 
 func stratForbidden() api.Error {
-	return api.Error{Code: "forbidden", Message: "Only the owner can change this strat."}
+	return api.Error{Code: "forbidden", Message: "Only the owner and admins can change this strat."}
 }
 
 func stratNotFound() api.Error {

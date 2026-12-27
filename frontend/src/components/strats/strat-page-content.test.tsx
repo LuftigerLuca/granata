@@ -137,6 +137,27 @@ describe("StratContent", () => {
   });
 });
 
+describe("the strat of somebody else for an admin", () => {
+  it("can be changed and copied", async () => {
+    getStrat.mockResolvedValue({
+      strat: { ...strat, owner: "bob" },
+      plan: "the plan",
+    });
+    const { unmount } = render(await StratContent({ params }));
+
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "This strat belongs to bob.",
+    );
+    expect(screen.getByRole("link", { name: "Edit" })).toBeInTheDocument();
+    expect(screen.getByText(/^copy/)).toBeInTheDocument();
+    unmount();
+
+    render(await EditStratContent({ params }));
+    expect(screen.getByRole("note")).toHaveTextContent("belongs to bob");
+    expect(screen.getByText(/^editor/)).toBeInTheDocument();
+  });
+});
+
 describe("EditStratContent", () => {
   it("offers the lineups of the map", async () => {
     render(await EditStratContent({ params }));

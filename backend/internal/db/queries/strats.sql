@@ -12,7 +12,7 @@ SELECT s.id, s.owner_id, s.side, s.name, s.description, s.version, s.copied_from
 FROM strats s
 JOIN maps m ON m.id = s.map_id
 JOIN users u ON u.id = s.owner_id
-WHERE s.id = @id;
+WHERE s.id = @id AND m.active;
 
 -- An empty filter matches everything.
 -- name: ListStrats :many
@@ -22,7 +22,8 @@ SELECT s.id, s.owner_id, s.side, s.name, s.description, s.version, s.copied_from
 FROM strats s
 JOIN maps m ON m.id = s.map_id
 JOIN users u ON u.id = s.owner_id
-WHERE (@map::text = '' OR m.slug = @map::text)
+WHERE m.active
+  AND (@map::text = '' OR m.slug = @map::text)
   AND (@side::text = '' OR s.side::text = @side::text)
 ORDER BY s.created_at DESC, s.id;
 

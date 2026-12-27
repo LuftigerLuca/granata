@@ -119,7 +119,7 @@ SELECT s.id, s.owner_id, s.side, s.name, s.description, s.version, s.copied_from
 FROM strats s
 JOIN maps m ON m.id = s.map_id
 JOIN users u ON u.id = s.owner_id
-WHERE s.id = $1
+WHERE s.id = $1 AND m.active
 `
 
 type GetStratRow struct {
@@ -221,7 +221,8 @@ SELECT s.id, s.owner_id, s.side, s.name, s.description, s.version, s.copied_from
 FROM strats s
 JOIN maps m ON m.id = s.map_id
 JOIN users u ON u.id = s.owner_id
-WHERE ($1::text = '' OR m.slug = $1::text)
+WHERE m.active
+  AND ($1::text = '' OR m.slug = $1::text)
   AND ($2::text = '' OR s.side::text = $2::text)
 ORDER BY s.created_at DESC, s.id
 `

@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/LuftigerLuca/granata/backend/internal/access"
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
 )
 
@@ -37,7 +38,7 @@ const (
 	stratLineupKey   = "strat_lineups_lineup_fkey"
 )
 
-// SetInput is what the owner of a set can change.
+// SetInput is what can change in a set.
 type SetInput struct {
 	Name        string
 	Description string
@@ -78,31 +79,31 @@ func (s *Service) CreateSet(ctx context.Context, owner uuid.UUID, mapSlug string
 		if err != nil {
 			return Set{}, fmt.Errorf("create set: %w", err)
 		}
-		return getSet(ctx, q, owner, id)
+		return getSet(ctx, q, access.User{ID: owner}, id)
 	})
 }
 
-// UpdateSet changes the name and the description of a set of the owner.
-func (s *Service) UpdateSet(ctx context.Context, owner, id uuid.UUID, in SetInput) (Set, error) {
+// UpdateSet changes the name and the description of a set that the user can change.
+func (s *Service) UpdateSet(ctx context.Context, user access.User, id uuid.UUID, in SetInput) (Set, error) {
 	in, err := in.normalized()
 	if err != nil {
 		return Set{}, err
 	}
 	return inTx(ctx, s, func(q *dbgen.Queries) (Set, error) {
-		if err := lockSet(ctx, q, owner, id); err != nil {
+		if err := lockSet(ctx, q, user, id); err != nil {
 			return Set{}, err
 		}
 		if err := q.UpdateSet(ctx, dbgen.UpdateSetParams{ID: id, Name: in.Name, Description: in.Description}); err != nil {
 			return Set{}, fmt.Errorf("update set: %w", err)
 		}
-		return getSet(ctx, q, owner, id)
+		return getSet(ctx, q, user, id)
 	})
 }
 
-// DeleteSet removes a set of the owner. Its lineups stay.
-func (s *Service) DeleteSet(ctx context.Context, owner, id uuid.UUID) error {
+// DeleteSet removes a set that the user can change. Its lineups stay.
+func (s *Service) DeleteSet(ctx context.Context, user access.User, id uuid.UUID) error {
 	_, err := inTx(ctx, s, func(q *dbgen.Queries) (struct{}, error) {
-		if err := lockSet(ctx, q, owner, id); err != nil {
+		if err := lockSet(ctx, q, user, id); err != nil {
 			return struct{}{}, err
 		}
 		if err := q.DeleteSet(ctx, id); err != nil {
@@ -114,7 +115,7 @@ func (s *Service) DeleteSet(ctx context.Context, owner, id uuid.UUID) error {
 }
 
 // ListSets returns the sets of all users as the viewer sees them, the newest first.
-func (s *Service) ListSets(ctx context.Context, viewer uuid.UUID) ([]Set, error) {
+func (s *Service) ListSets(ctx context.Context, viewer access.User) ([]Set, error) {
 	rows, err := s.q.ListSets(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list sets: %w", err)
@@ -127,7 +128,7 @@ func (s *Service) ListSets(ctx context.Context, viewer uuid.UUID) ([]Set, error)
 }
 
 // GetSet returns a set and its lineups in order as the viewer sees them.
-func (s *Service) GetSet(ctx context.Context, viewer, id uuid.UUID) (Set, []Lineup, error) {
+func (s *Service) GetSet(ctx context.Context, viewer access.User, id uuid.UUID) (Set, []Lineup, error) {
 	set, err := getSet(ctx, s.q, viewer, id)
 	if err != nil {
 		return Set{}, nil, err
@@ -147,7 +148,7 @@ func (s *Service) GetSet(ctx context.Context, viewer, id uuid.UUID) (Set, []Line
 	return set, lineups, nil
 }
 
-func getSet(ctx context.Context, q *dbgen.Queries, viewer, id uuid.UUID) (Set, error) {
+func getSet(ctx context.Context, q *dbgen.Queries, viewer access.User, id uuid.UUID) (Set, error) {
 	row, err := q.GetSet(ctx, id)
 	if err != nil {
 		return Set{}, notFoundOr("get set", err)
@@ -155,9 +156,9 @@ func getSet(ctx context.Context, q *dbgen.Queries, viewer, id uuid.UUID) (Set, e
 	return toSet(viewer, row), nil
 }
 
-// AddToSet puts any lineup of the map of the set at the end of a set of the user. A lineup
+// AddToSet puts any lineup of the map of the set at the end of a set that the user can change. A lineup
 // that is already in the set stays where it is.
-func (s *Service) AddToSet(ctx context.Context, user, set, lineup uuid.UUID) error {
+func (s *Service) AddToSet(ctx context.Context, user access.User, set, lineup uuid.UUID) error {
 	return s.changeSet(ctx, user, set, func(q *dbgen.Queries, current []uuid.UUID) error {
 		if slices.Contains(current, lineup) {
 			return nil
@@ -176,8 +177,8 @@ func (s *Service) AddToSet(ctx context.Context, user, set, lineup uuid.UUID) err
 	})
 }
 
-// RemoveFromSet takes a lineup out of a set of the user. The lineup itself stays.
-func (s *Service) RemoveFromSet(ctx context.Context, user, set, lineup uuid.UUID) error {
+// RemoveFromSet takes a lineup out of a set that the user can change. The lineup itself stays.
+func (s *Service) RemoveFromSet(ctx context.Context, user access.User, set, lineup uuid.UUID) error {
 	return s.changeSet(ctx, user, set, func(q *dbgen.Queries, _ []uuid.UUID) error {
 		removed, err := q.RemoveSetLineup(ctx, dbgen.RemoveSetLineupParams{SetID: set, LineupID: lineup})
 		if err != nil {
@@ -192,7 +193,7 @@ func (s *Service) RemoveFromSet(ctx context.Context, user, set, lineup uuid.UUID
 
 // SortSet brings the lineups of a set into the given order, which has to name each
 // of them once.
-func (s *Service) SortSet(ctx context.Context, user, set uuid.UUID, order []uuid.UUID) error {
+func (s *Service) SortSet(ctx context.Context, user access.User, set uuid.UUID, order []uuid.UUID) error {
 	return s.changeSet(ctx, user, set, func(q *dbgen.Queries, current []uuid.UUID) error {
 		if !sameIDs(order, current) {
 			return invalid("the order must name every lineup of the set once")
@@ -206,7 +207,7 @@ func (s *Service) SortSet(ctx context.Context, user, set uuid.UUID, order []uuid
 
 // changeSet runs change with the ids of the lineups in the set, while nobody else
 // can add or sort lineups.
-func (s *Service) changeSet(ctx context.Context, user, set uuid.UUID, change func(q *dbgen.Queries, current []uuid.UUID) error) error {
+func (s *Service) changeSet(ctx context.Context, user access.User, set uuid.UUID, change func(q *dbgen.Queries, current []uuid.UUID) error) error {
 	_, err := inTx(ctx, s, func(q *dbgen.Queries) (struct{}, error) {
 		if err := lockSet(ctx, q, user, set); err != nil {
 			return struct{}{}, err
@@ -220,14 +221,14 @@ func (s *Service) changeSet(ctx context.Context, user, set uuid.UUID, change fun
 	return err
 }
 
-// lockSet makes sure that the user owns the set and that nobody else changes it until the
+// lockSet makes sure that the user can change the set and that nobody else changes it until the
 // end of the transaction.
-func lockSet(ctx context.Context, q *dbgen.Queries, user, set uuid.UUID) error {
+func lockSet(ctx context.Context, q *dbgen.Queries, user access.User, set uuid.UUID) error {
 	owner, err := q.LockSet(ctx, set)
 	if err != nil {
 		return notFoundOr("lock set", err)
 	}
-	if owner != user {
+	if !user.CanChange(owner) {
 		return ErrForbidden
 	}
 	return nil
@@ -255,18 +256,18 @@ func violates(err error, constraint string) bool {
 	return errors.As(err, &pgErr) && pgErr.ConstraintName == constraint
 }
 
-func toSet(viewer uuid.UUID, row dbgen.GetSetRow) Set {
+func toSet(viewer access.User, row dbgen.GetSetRow) Set {
 	set := Set{
 		ID:          row.ID,
 		Map:         row.MapSlug,
 		SetInput:    SetInput{Name: row.Name, Description: row.Description},
 		LineupCount: int(row.LineupCount),
-		Editable:    row.OwnerID == viewer,
+		Editable:    viewer.CanChange(row.OwnerID),
 		CopiedFrom:  row.CopiedFromOwner.String,
 		CreatedAt:   row.CreatedAt.Time,
 		UpdatedAt:   row.UpdatedAt.Time,
 	}
-	if row.OwnerID != viewer {
+	if row.OwnerID != viewer.ID {
 		set.Owner = row.OwnerName
 	}
 	return set

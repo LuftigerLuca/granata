@@ -75,6 +75,13 @@ describe("DemoUploads", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
+  it("offers nothing to pick from a demo on an inactive map", () => {
+    render(<DemoUploads maps={maps} demos={[demo({ map: "train" })]} />);
+
+    expect(rows()[0]).toHaveTextContent("train: 312 throws");
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
   it("says when there are no demos", () => {
     render(<DemoUploads maps={maps} demos={[]} />);
 

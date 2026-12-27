@@ -539,6 +539,12 @@ type MapLayer struct {
 	RadarScale     pgtype.Float8
 }
 
+type PasswordReset struct {
+	UserID    uuid.UUID
+	TokenHash string
+	ExpiresAt pgtype.Timestamptz
+}
+
 type Session struct {
 	ID        uuid.UUID
 	TokenHash string
@@ -577,4 +583,6 @@ type User struct {
 	Username     string
 	PasswordHash string
 	CreatedAt    pgtype.Timestamptz
+	IsAdmin      bool
+	BlockedAt    pgtype.Timestamptz
 }
