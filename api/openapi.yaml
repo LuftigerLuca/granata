@@ -2221,7 +2221,8 @@ paths:
       summary: The grenade throws of a demo
       description: |
         The throws in the order of the match, as candidates for lineups. The list is empty
-        until the demo is done.
+        until the demo is done. Every throw is compared with the lineups that are on the map
+        at the time of the request.
       tags: [demos]
       security:
         - sessionCookie: []
@@ -3727,6 +3728,30 @@ components:
         yaw:
           type: number
           format: double
+        match:
+          $ref: "#/components/schemas/LineupMatch"
+    LineupMatch:
+      description: |
+        The most similar lineup with the same grenade, side, throw position and view angles as
+        a throw. It is absent when the library has none.
+      type: object
+      required: [lineupId, title, hit, distance, otherLevel]
+      properties:
+        lineupId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        hit:
+          type: boolean
+          description: Whether the grenade landed at the target of the lineup.
+        distance:
+          type: number
+          format: double
+          description: The horizontal distance from the landing point to the target in game units.
+        otherLevel:
+          type: boolean
+          description: Whether the grenade landed on another layer than the target. Then it is no hit.
     ResetPasswordRequest:
       type: object
       required: [token, password]

@@ -2,8 +2,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
+import type { DemoThrow } from "../src/lib/demos/throws";
 import {
   createInvitationCode,
+  createLineup,
   formError,
   register,
   registerViaApi,
@@ -141,4 +143,85 @@ test("throws of a demo become lineups", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Continue with 0 picked" }),
   ).toBeDisabled();
+});
+
+test("throws that are in the library are recognized", async ({ page }) => {
+  await register(page, uniqueUsername(), createInvitationCode());
+  await page.goto("/demos");
+  const picker = page.getByLabel("Upload a demo");
+  await expect(picker).toBeEnabled();
+  await picker.setInputFiles(demoFile("match.dem", inferno));
+  const open = page.getByRole("link", { name: "Pick lineups from match.dem" });
+  await expect(open).toBeVisible({ timeout: 20_000 });
+
+  // Lineups that are newer than the demo: the smoke as it was thrown, and the molotov with a
+  // target 500 units away. Own ones come first, so lineups of other tests do not matter.
+  const [{ id }] = await (await page.request.get("/api/demos")).json();
+  const throws: DemoThrow[] = await (
+    await page.request.get(`/api/demos/${id}/throws`)
+  ).json();
+  const create = (type: string, title: string, shift: number) => {
+    const {
+      throw: from,
+      target,
+      ...found
+    } = throws.find((t) => t.grenadeType === type)!;
+    return createLineup(page, {
+      map: "inferno",
+      title,
+      grenadeType: type,
+      side: found.side,
+      technique: found.technique,
+      strength: found.strength,
+      throwLayer: found.throwLayer,
+      targetLayer: found.targetLayer,
+      throw: from,
+      target: { x: target.x + shift, y: target.y },
+      pitch: found.pitch,
+      yaw: found.yaw,
+    });
+  };
+  await create("smoke", "Known smoke", 0);
+  await create("molotov", "Known molotov", 500);
+
+  await open.click();
+  await expect(
+    page.getByText("2 of 3 throws are known lineups, 1 of them missed."),
+  ).toBeVisible();
+  const list = page.getByRole("region", { name: "Throws" });
+  await expect(list.getByText(/^Known, on target: Known smoke/)).toBeVisible();
+  await expect(
+    list.getByText("landed 500 units from the target"),
+  ).toBeVisible();
+  await expect(list.getByText("Not in the library")).toBeVisible();
+  if (process.env.SHOTS) {
+    await page.screenshot({
+      path: `${process.env.SHOTS}/demo.png`,
+      fullPage: true,
+    });
+  }
+
+  const library = page.getByRole("group", { name: "Library" });
+  const boxes = page.getByRole("checkbox");
+  await library.getByRole("button", { name: "Known, missed" }).click();
+  await expect(boxes).toHaveCount(1);
+  await page.getByLabel("Round", { exact: true }).selectOption("Round 1");
+  await expect(page.getByText("No throws match the filters.")).toBeVisible();
+  await library.getByRole("button", { name: "Known, missed" }).click();
+  await expect(boxes).toHaveCount(1);
+
+  await page.getByRole("checkbox", { name: "Smoke" }).click();
+  await page.getByRole("button", { name: "Continue with 1 picked" }).click();
+  const note = page.getByRole("note");
+  await expect(note).toContainText("probably in the library");
+  if (process.env.SHOTS) {
+    await page.screenshot({ path: `${process.env.SHOTS}/review.png` });
+  }
+  const opened = page.waitForEvent("popup");
+  await note.getByRole("link", { name: "Known smoke" }).click();
+  await expect(
+    (await opened).getByRole("heading", { name: "Known smoke" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Create 1 lineup" }).click();
+  await expect(page).toHaveURL(/\/maps\/inferno$/);
 });

@@ -427,6 +427,77 @@ func (q *Queries) ListDemos(ctx context.Context, ownerID uuid.UUID) ([]ListDemos
 	return items, nil
 }
 
+const listLineupsOnMapOfDemo = `-- name: ListLineupsOnMapOfDemo :many
+SELECT l.id, l.title, l.grenade_type, l.side, l.technique, l.strength, a.slug AS throw_layer_slug, b.slug AS target_layer_slug,
+    l.throw_x, l.throw_y, l.target_x, l.target_y, l.pitch, l.yaw
+FROM demo_imports d
+JOIN maps m ON m.id = d.map_id
+JOIN lineups l ON l.map_id = m.id
+JOIN map_layers a ON a.id = l.throw_layer_id
+JOIN map_layers b ON b.id = l.target_layer_id
+WHERE d.id = $1 AND m.active
+ORDER BY (l.owner_id = $2) DESC, l.created_at, l.id
+`
+
+type ListLineupsOnMapOfDemoParams struct {
+	DemoID   uuid.UUID
+	ViewerID uuid.UUID
+}
+
+type ListLineupsOnMapOfDemoRow struct {
+	ID              uuid.UUID
+	Title           string
+	GrenadeType     GrenadeType
+	Side            TeamSide
+	Technique       ThrowTechnique
+	Strength        ThrowStrength
+	ThrowLayerSlug  string
+	TargetLayerSlug string
+	ThrowX          float64
+	ThrowY          float64
+	TargetX         float64
+	TargetY         float64
+	Pitch           float64
+	Yaw             float64
+}
+
+// The lineups on the map of a demo, to compare them with its throws. Of lineups that are
+// equally similar the first one counts: an own one, then the oldest, so not a copy.
+func (q *Queries) ListLineupsOnMapOfDemo(ctx context.Context, arg ListLineupsOnMapOfDemoParams) ([]ListLineupsOnMapOfDemoRow, error) {
+	rows, err := q.db.Query(ctx, listLineupsOnMapOfDemo, arg.DemoID, arg.ViewerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLineupsOnMapOfDemoRow
+	for rows.Next() {
+		var i ListLineupsOnMapOfDemoRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.GrenadeType,
+			&i.Side,
+			&i.Technique,
+			&i.Strength,
+			&i.ThrowLayerSlug,
+			&i.TargetLayerSlug,
+			&i.ThrowX,
+			&i.ThrowY,
+			&i.TargetX,
+			&i.TargetY,
+			&i.Pitch,
+			&i.Yaw,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUnfinishedDemos = `-- name: ListUnfinishedDemos :many
 SELECT id FROM demo_imports WHERE status IN ('uploading', 'waiting', 'running')
 `

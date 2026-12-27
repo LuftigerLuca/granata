@@ -97,6 +97,11 @@ func (s service) ListDemoThrows(ctx context.Context, request api.ListDemoThrowsR
 			Target: api.GamePosition{X: t.Target.X, Y: t.Target.Y, Z: &t.Target.Z},
 			Pitch:  t.Pitch, Yaw: t.Yaw,
 		}
+		if m := t.Match; m != nil {
+			body[i].Match = &api.LineupMatch{
+				LineupId: m.LineupID, Title: m.Title, Hit: m.Hit, Distance: m.Distance, OtherLevel: m.OtherLevel,
+			}
+		}
 	}
 	return body, nil
 }

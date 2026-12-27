@@ -73,6 +73,7 @@ func (f *fakeDemos) Throws(_ context.Context, owner, id uuid.UUID) ([]demos.Thro
 			Position: demofile.Position{X: 1.5, Y: -2}, Target: demofile.Position{X: 4, Y: 5, Z: -600},
 			Pitch: -12.5, Yaw: 90,
 		},
+		Match: &demos.Match{LineupID: demoID, Title: "Window", Distance: 200.5, OtherLevel: true},
 	}}, f.err
 }
 
@@ -141,7 +142,7 @@ func TestDemoEndpoints(t *testing.T) {
 		"get":      {demoEndpoints[2], http.StatusOK, demoJSON, fakeDemos{owner: testUser.ID, id: demoID}},
 		"add part": {demoEndpoints[3], http.StatusOK, demoJSON, fakeDemos{owner: testUser.ID, id: demoID, offset: 40, data: "part"}},
 		"delete":   {demoEndpoints[4], http.StatusNoContent, "", fakeDemos{owner: testUser.ID, id: demoID}},
-		"list throws": {demoEndpoints[5], http.StatusOK, `[{"grenadeType":"smoke","id":"` + lineupID.String() + `","pitch":-12.5,"player":"s1mple","round":3,"side":"t","strength":"both_clicks",` +
+		"list throws": {demoEndpoints[5], http.StatusOK, `[{"grenadeType":"smoke","id":"` + lineupID.String() + `","match":{"distance":200.5,"hit":false,"lineupId":"` + demoID.String() + `","otherLevel":true,"title":"Window"},"pitch":-12.5,"player":"s1mple","round":3,"side":"t","strength":"both_clicks",` +
 			`"target":{"x":4,"y":5,"z":-600},"targetLayer":"lower","technique":"jump","throw":{"x":1.5,"y":-2,"z":0},"throwLayer":"default","yaw":90}]`, fakeDemos{owner: testUser.ID, id: demoID}},
 	} {
 		f := &fakeDemos{}
