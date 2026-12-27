@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { createInvitationCode, register, uniqueUsername } from "./support";
+import {
+  createInvitationCode,
+  createLineup,
+  register,
+  uniqueUsername,
+} from "./support";
 
 test("a lineup is shown with its throw, and with a screenshot once it has one", async ({
   page,
@@ -96,4 +101,94 @@ test("an upload on the edit page shows up on the page of the lineup", async ({
   await page.getByRole("link", { name: "Back to the lineup" }).click();
 
   await expect(page.getByRole("img", { name: /full size$/ })).toBeVisible();
+});
+
+test("the screenshots open in a popup, also on a shared page on a phone", async ({
+  page,
+  context,
+}) => {
+  await register(page, uniqueUsername(), createInvitationCode());
+  await createLineup(page, { title: "Window smoke" });
+  const { items } = await (
+    await page.request.get("/api/lineups?mine=true")
+  ).json();
+  const { id } = items[0];
+  for (let i = 0; i < 2; i++) {
+    const uploaded = await page.request.post(`/api/lineups/${id}/media`, {
+      headers: { "Content-Type": "image/png" },
+      data: await page.screenshot(),
+    });
+    expect(uploaded.status()).toBe(201);
+  }
+  const share = await page.request.put(`/api/lineups/${id}/share`);
+  const { token } = await share.json();
+
+  const popup = page.getByRole("dialog", { name: "Screenshots" });
+  const next = popup.getByRole("button", { name: "Next screenshot" });
+  const previous = popup.getByRole("button", { name: "Previous screenshot" });
+  const first = page.getByRole("button", { name: /^Screenshot 1/ });
+
+  /** The picture is loaded, not distorted, inside of the window and fills it in one direction. */
+  async function expectLargePicture(name: string) {
+    const picture = popup.getByRole("img", { name });
+    await expect
+      .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBe(1920);
+    // The popup grows while it opens.
+    await expect
+      .poll(async () => {
+        const box = (await picture.boundingBox())!;
+        const window = page.viewportSize()!;
+        return (
+          box.x >= 0 &&
+          box.y >= 0 &&
+          box.x + box.width <= window.width &&
+          box.y + box.height <= window.height &&
+          Math.abs(box.width / box.height - 16 / 9) < 0.02 &&
+          (window.width - box.width <= 40 || window.height - box.height <= 80)
+        );
+      })
+      .toBe(true);
+  }
+
+  await page.goto(`/lineups/${id}`);
+  await first.click();
+  await expectLargePicture("Screenshot 1");
+  await expect(popup.getByText("1 / 2")).toBeVisible();
+  await expect(previous).toBeDisabled();
+  await next.click();
+  await expectLargePicture("Screenshot 2");
+  await expect(popup.getByText("2 / 2")).toBeVisible();
+  await expect(next).toBeDisabled();
+  await page.keyboard.press("ArrowLeft");
+  await expect(popup.getByText("1 / 2")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(popup).toHaveCount(0);
+  await expect(first).toBeFocused();
+
+  // With the keyboard alone, and closed by the button.
+  await page.keyboard.press("Enter");
+  await expect(popup).toBeVisible();
+  await popup.getByRole("button", { name: "Close" }).click();
+  await expect(popup).toHaveCount(0);
+
+  for (const viewport of [
+    { width: 375, height: 700 },
+    { width: 700, height: 375 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`/shared/lineups/${token}`);
+    await first.click();
+    await expectLargePicture("Screenshot 1");
+    if (process.env.SHOTS) {
+      await page.screenshot({
+        path: `${process.env.SHOTS}/popup-${viewport.width}.png`,
+      });
+    }
+    // Next to the popup.
+    await page.mouse.click(3, 3);
+    await expect(popup).toHaveCount(0);
+    await expect(first).toBeFocused();
+  }
+  expect(context.pages()).toHaveLength(1);
 });
