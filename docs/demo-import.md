@@ -122,4 +122,33 @@ The test files in `testdata/demos` are the starts of two of these demos, see the
 
 `/demos/{id}` shows the throws (`GET /demos/{id}/throws`) in a list and on the map, with filters for player, round and grenade. The filters work in the browser, because even a long match has only about 600 throws.
 
-The picked throws, at most 50 at a time, become forms that are filled in from the demo. `POST /lineups/batch` creates all of the lineups or, when one is not valid, none. They are ordinary lineups without a link to the demo, so deleting the demo does not touch them. Taking over the same throw twice creates two lineups.
+The picked throws, at most 50 at a time, become forms that are filled in from the demo. `POST /lineups/batch` creates all of the lineups or, when one is not valid, none. They are ordinary lineups without a link to the demo, so deleting the demo does not touch them. Taking over the same throw twice creates two lineups, but the form says that the lineup is known, see below.
+
+## Known lineups
+
+`GET /demos/{id}/throws` compares every throw with all lineups on the map (`backend/internal/demos/match.go`). A throw repeats a lineup when all of this fits:
+
+| Compared | Rule |
+|---|---|
+| Grenade and side | the same |
+| Throw position | on the same layer and at most **50 units** away, seen from above |
+| Direction of view | at most **2 degrees** apart. The angle is the one between the two directions, so 180 and -180 degrees are the same |
+
+When several lineups fit, one with the same technique and strength comes first, then the one with the smallest deviation of position and angle, then an own one, then the oldest. Where the grenade landed does not decide, or a failed throw would be taken for another lineup.
+
+| Status | Meaning |
+|---|---|
+| Known, on target | landed on the layer of the target and at most **150 units** away from it, seen from above |
+| Known, missed | landed farther away or on another layer; the page shows the distance |
+| Not in the library | no lineup fits |
+
+- **Always up to date:** the comparison is made for every request and not stored. New, changed and deleted lineups count at once, also for old demos.
+- **Private:** the result is only in the answer for the owner of the demo. A lineup does not show that it occurs in a demo.
+- **Lineups made by hand:** they follow the same rules. The altitude is not compared, because it can be missing. The angles are required, and nothing says how exact they are, so a lineup with wrong angles is not found. Leaving out the angle for them was rejected: of the pairs of throws with the same position and target, about half have clearly different angles.
+- **Throws on the move:** the demo only knows the position of the release, not the start of the lineup, so they are recognized less reliably. That is most throws (2813 of 3603), and the page says so.
+
+**The tolerances were checked** on 2026-12-27 with 11 public demos from [akiver/cs-demos](https://gitlab.com/akiver/cs-demos) (7 of Mirage, 2 of Nuke, 1 each of Ancient and Train) and 3603 throws. There are 2509 pairs of throws that fit each other by the rules above and have the same technique and strength:
+
+- Half of them landed at most 23 units apart, 84 % at most 100 and 87 % at most 150. Beyond that there is no clear gain: 200 units give 90 %. A second group at 300 to 450 units are other throws from the same place.
+- With another technique only 55 % of 288 pairs landed within 150 units, so the technique is a good way to choose between lineups.
+- The altitude of the throw positions differed by more than 50 units in 1 of 2858 pairs, so the layer is enough.

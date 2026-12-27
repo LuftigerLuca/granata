@@ -11,6 +11,8 @@ import {
   TextareaField,
   TextField,
 } from "@/components/lineups/fields";
+import { StatusOfThrow } from "@/components/demos/throw-status";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FieldLegend, FieldSet } from "@/components/ui/field";
 import { callApi } from "@/lib/api/call";
@@ -106,6 +108,15 @@ export function ThrowReview({
             <FieldLegend className="px-1 break-words">
               {throwLabel(t)}
             </FieldLegend>
+            {t.match && (
+              <Alert role="note">
+                <AlertTitle>This lineup is probably in the library</AlertTitle>
+                <AlertDescription>
+                  <StatusOfThrow demoThrow={t} newTab />
+                  You can still create it.
+                </AlertDescription>
+              </Alert>
+            )}
             <TextField
               label="Title"
               error={problems?.title}

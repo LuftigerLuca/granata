@@ -190,10 +190,13 @@ type Throw struct {
 	demofile.Throw
 	// ThrowLayer and TargetLayer are slugs of layers of the map.
 	ThrowLayer, TargetLayer string
+	// Match is the lineup of the library that the throw repeats, or nil if there is none.
+	Match *Match
 }
 
 // Throws returns the throws of a demo of the owner in the order of the match. Their path
-// is left out.
+// is left out. They are compared with the lineups that are in the library now, and nothing of
+// that is stored: only the owner of the demo learns that a lineup occurs in it.
 func (s *Service) Throws(ctx context.Context, owner, id uuid.UUID) ([]Throw, error) {
 	if _, err := s.Get(ctx, owner, id); err != nil {
 		return nil, err
@@ -202,6 +205,11 @@ func (s *Service) Throws(ctx context.Context, owner, id uuid.UUID) ([]Throw, err
 	if err != nil {
 		return nil, fmt.Errorf("list throws: %w", err)
 	}
+	known, err := s.q.ListLineupsOnMapOfDemo(ctx, dbgen.ListLineupsOnMapOfDemoParams{DemoID: id, ViewerID: owner})
+	if err != nil {
+		return nil, fmt.Errorf("list lineups: %w", err)
+	}
+	lineups := candidates(known)
 	throws := make([]Throw, len(rows))
 	for i, row := range rows {
 		t := row.DemoThrow
@@ -215,6 +223,7 @@ func (s *Service) Throws(ctx context.Context, owner, id uuid.UUID) ([]Throw, err
 				Pitch:    t.Pitch, Yaw: t.Yaw,
 			},
 		}
+		throws[i].Match = findMatch(throws[i].Throw, row.ThrowLayerSlug, row.TargetLayerSlug, lineups)
 	}
 	return throws, nil
 }

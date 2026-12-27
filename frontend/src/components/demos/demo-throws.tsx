@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ThrowReview } from "@/components/demos/throw-review";
+import { StatusIcon, StatusOfThrow } from "@/components/demos/throw-status";
 import { GrenadeIcon } from "@/components/lineups/grenade-symbol";
 import { SideName } from "@/components/lineups/side-name";
 import { FilterButton, toggle } from "@/components/lineups/lineup-filters";
@@ -19,8 +20,11 @@ import {
 } from "@/components/ui/native-select";
 import {
   filterThrows,
+  isMoving,
   MAX_BATCH,
   NO_THROW_FILTERS,
+  summarize,
+  THROW_STATUSES,
   throwLabel,
   type DemoThrow,
 } from "@/lib/demos/throws";
@@ -96,6 +100,18 @@ export function DemoThrows({ map, throws }: DemoThrowsProps) {
 
   return (
     <>
+      {throws.length > 0 && (
+        <div className="flex w-full max-w-6xl flex-col gap-1">
+          <p className="font-medium">{summarize(throws)}</p>
+          {throws.some(isMoving) && (
+            <p className="text-sm text-muted-foreground">
+              When a player moves, the demo only tells where the grenade left
+              the hand, not where the lineup starts. Such throws are recognized
+              less reliably.
+            </p>
+          )}
+        </div>
+      )}
       <section
         aria-label="Filters"
         className="flex w-full max-w-6xl flex-wrap items-center gap-2"
@@ -115,6 +131,23 @@ export function DemoThrows({ map, throws }: DemoThrowsProps) {
             >
               <GrenadeIcon type={type} />
               {GRENADE_TYPES[type]}
+            </FilterButton>
+          ))}
+        </div>
+        <div role="group" aria-label="Library" className="flex flex-wrap gap-2">
+          {valuesOf(THROW_STATUSES).map((status) => (
+            <FilterButton
+              key={status}
+              pressed={filters.statuses.includes(status)}
+              onClick={() =>
+                setFilters({
+                  ...filters,
+                  statuses: toggle(filters.statuses, status),
+                })
+              }
+            >
+              <StatusIcon status={status} />
+              {THROW_STATUSES[status]}
             </FilterButton>
           ))}
         </div>
@@ -218,8 +251,11 @@ export function DemoThrows({ map, throws }: DemoThrowsProps) {
               {shown.map((t) => {
                 const landsOn = levelName(t, t.targetLayer);
                 return (
-                  <li key={t.id}>
-                    <label className="flex cursor-pointer items-center gap-3 rounded-lg border bg-card px-3 py-2 transition-colors hover:border-primary/60 hover:bg-muted">
+                  <li
+                    key={t.id}
+                    className="rounded-lg border bg-card transition-colors hover:border-primary/60 hover:bg-muted"
+                  >
+                    <label className="flex cursor-pointer items-center gap-3 px-3 pt-2 pb-1">
                       <Checkbox
                         aria-label={throwLabel(t)}
                         checked={picked.includes(t.id)}
@@ -237,6 +273,10 @@ export function DemoThrows({ map, throws }: DemoThrowsProps) {
                         </span>
                       </span>
                     </label>
+                    {/* Outside of the label, so that the link does not pick the throw. */}
+                    <div className="px-3 pb-2">
+                      <StatusOfThrow demoThrow={t} />
+                    </div>
                   </li>
                 );
               })}

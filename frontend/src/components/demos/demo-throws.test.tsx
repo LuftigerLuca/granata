@@ -224,6 +224,102 @@ describe("picking throws", () => {
   });
 });
 
+describe("known lineups", () => {
+  const match = {
+    lineupId: "l1",
+    title: "Window smoke",
+    hit: true,
+    distance: 12.4,
+    otherLevel: false,
+  };
+  const known = [
+    demoThrow("a", { match }),
+    demoThrow("b", {
+      player: "Magisk",
+      grenadeType: "flash",
+      match: { ...match, title: "Mid flash", hit: false, distance: 320.6 },
+    }),
+    demoThrow("c", {
+      round: 2,
+      grenadeType: "molotov",
+      match: { ...match, hit: false, distance: 40, otherLevel: true },
+    }),
+    demoThrow("d", { round: 3 }),
+  ];
+  const VENT = "Round 3, ropz: Smoke";
+  const item = (name: string) =>
+    within(checkbox(name).closest("li") as HTMLElement);
+
+  it("sums up and says for each throw what is known", () => {
+    render(<DemoThrows map={map} throws={known} />);
+
+    expect(
+      screen.getByText("3 of 4 throws are known lineups, 2 of them missed."),
+    ).toBeVisible();
+    expect(item(SMOKE).getByText(/^Known, on target/)).not.toHaveTextContent(
+      "landed",
+    );
+    expect(
+      item(SMOKE).getByRole("link", { name: "Window smoke" }),
+    ).toHaveAttribute("href", "/lineups/l1");
+    expect(item(FLASH).getByText(/^Known, missed/)).toHaveTextContent(
+      "Known, missed: Mid flash · landed 321 units from the target",
+    );
+    expect(item(MOLOTOV).getByText(/^Known, missed/)).toHaveTextContent(
+      "landed on another level, 40 units from the target",
+    );
+    expect(item(VENT).getByText("Not in the library")).toBeVisible();
+    expect(item(VENT).queryByRole("link")).toBeNull();
+  });
+
+  it("says that throws of moving players are less reliable", () => {
+    const { rerender } = render(<DemoThrows map={map} throws={known} />);
+    expect(screen.queryByText(/less reliably/)).toBeNull();
+    rerender(
+      <DemoThrows
+        map={map}
+        throws={[...known, demoThrow("e", { round: 4, technique: "run" })]}
+      />,
+    );
+    expect(screen.getByText(/less reliably/)).toBeVisible();
+  });
+
+  it("filters by status together with the others", async () => {
+    const user = userEvent.setup();
+    render(<DemoThrows map={map} throws={known} />);
+
+    await user.click(button("Known, missed"));
+    expect(listed()).toEqual([FLASH, MOLOTOV]);
+    await user.selectOptions(screen.getByLabelText("Round"), "Round 2");
+    expect(listed()).toEqual([MOLOTOV]);
+    await user.selectOptions(screen.getByLabelText("Round"), "All rounds");
+    await user.click(button("Known, missed"));
+    await user.click(button("Not in the library"));
+    expect(listed()).toEqual([VENT]);
+    // The summary is about the whole demo.
+    expect(screen.getByText(/^3 of 4 throws are known/)).toBeVisible();
+  });
+
+  it("warns about a known lineup and still creates it", async () => {
+    post.mockResolvedValue({ data: [], response: { ok: true } });
+    const user = userEvent.setup();
+    render(<DemoThrows map={map} throws={known} />);
+    await user.click(checkbox(SMOKE));
+    await user.click(checkbox(VENT));
+    await user.click(button("Continue with 2 picked"));
+
+    const note = form(SMOKE).getByRole("note");
+    expect(note).toHaveTextContent("probably in the library");
+    const link = within(note).getByRole("link", { name: /^Window smoke/ });
+    expect(link).toHaveAttribute("href", "/lineups/l1");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(form(VENT).queryByRole("note")).toBeNull();
+
+    await user.click(button("Create 2 lineups"));
+    expect(post).toHaveBeenCalledOnce();
+  });
+});
+
 describe("creating the lineups", () => {
   async function review(...names: string[]) {
     const user = userEvent.setup();

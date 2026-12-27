@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { lineupSchema, toLineupInput } from "@/lib/lineups/schema";
 import {
   filterThrows,
+  isMoving,
   NO_THROW_FILTERS,
+  statusOf,
+  summarize,
   throwToFormValues,
   type DemoThrow,
 } from "./throws";
@@ -22,8 +25,26 @@ const smoke: DemoThrow = {
   pitch: -3.2869720458,
   yaw: 70.0817,
 };
-const flash: DemoThrow = { ...smoke, id: "2", round: 4, grenadeType: "flash" };
-const other: DemoThrow = { ...smoke, id: "3", player: "s1mple" };
+const match = {
+  lineupId: "l",
+  title: "Window",
+  hit: true,
+  distance: 10,
+  otherLevel: false,
+};
+const flash: DemoThrow = {
+  ...smoke,
+  id: "2",
+  round: 4,
+  grenadeType: "flash",
+  match,
+};
+const other: DemoThrow = {
+  ...smoke,
+  id: "3",
+  player: "s1mple",
+  match: { ...match, hit: false },
+};
 
 describe("filterThrows", () => {
   it.each([
@@ -32,6 +53,9 @@ describe("filterThrows", () => {
     [{ round: 3 }, ["1", "3"]],
     [{ types: ["flash" as const, "he" as const] }, ["2"]],
     [{ player: "s1mple", round: 4 }, []],
+    [{ statuses: ["hit" as const] }, ["2"]],
+    [{ statuses: ["missed" as const, "unknown" as const] }, ["1", "3"]],
+    [{ statuses: ["unknown" as const], player: "s1mple" }, []],
   ])("with %j", (filters, ids) => {
     const found = filterThrows([smoke, flash, other], {
       ...NO_THROW_FILTERS,
@@ -39,6 +63,29 @@ describe("filterThrows", () => {
     });
     expect(found.map((t) => t.id)).toEqual(ids);
   });
+});
+
+it("every throw has one status", () => {
+  expect([smoke, flash, other].map(statusOf)).toEqual([
+    "unknown",
+    "hit",
+    "missed",
+  ]);
+  expect(summarize([smoke, flash, other])).toBe(
+    "2 of 3 throws are known lineups, 1 of them missed.",
+  );
+  expect(summarize([smoke])).toBe("0 of 1 throws are known lineups.");
+});
+
+it.each([
+  ["standing", false],
+  ["crouch", false],
+  ["jump", false],
+  ["walk", true],
+  ["run", true],
+  ["run_jump", true],
+] as const)("a player with the technique %s moves: %s", (technique, moving) => {
+  expect(isMoving({ ...smoke, technique })).toBe(moving);
 });
 
 it("a throw becomes a valid lineup", () => {

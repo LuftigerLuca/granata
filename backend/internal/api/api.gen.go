@@ -315,7 +315,11 @@ type DemoStatus string
 type DemoThrow struct {
 	GrenadeType GrenadeType        `json:"grenadeType"`
 	Id          openapi_types.UUID `json:"id"`
-	Pitch       float64            `json:"pitch"`
+
+	// Match The most similar lineup with the same grenade, side, throw position and view angles as
+	// a throw. It is absent when the library has none.
+	Match *LineupMatch `json:"match,omitempty"`
+	Pitch float64      `json:"pitch"`
 
 	// Player The name of the player in the demo.
 	Player string `json:"player"`
@@ -503,6 +507,21 @@ type LineupInput struct {
 
 	// Yaw View angle left and right in degrees, -180 to 180.
 	Yaw float64 `json:"yaw"`
+}
+
+// LineupMatch The most similar lineup with the same grenade, side, throw position and view angles as
+// a throw. It is absent when the library has none.
+type LineupMatch struct {
+	// Distance The horizontal distance from the landing point to the target in game units.
+	Distance float64 `json:"distance"`
+
+	// Hit Whether the grenade landed at the target of the lineup.
+	Hit      bool               `json:"hit"`
+	LineupId openapi_types.UUID `json:"lineupId"`
+
+	// OtherLevel Whether the grenade landed on another layer than the target. Then it is no hit.
+	OtherLevel bool   `json:"otherLevel"`
+	Title      string `json:"title"`
 }
 
 // LineupMedia A screenshot. The file is at `/lineups/{id}/media/{mediaId}`.

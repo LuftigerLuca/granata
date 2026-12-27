@@ -277,3 +277,56 @@ func TestThrowsOfADemo(t *testing.T) {
 		t.Errorf("Throws() for another user = %v, want %v", err, demos.ErrNotFound)
 	}
 }
+
+func TestThrowsAreComparedWithTheLibrary(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t, oneThrow)
+	id := f.upload(t, validDemo)
+	if err := f.ProcessWaiting(ctx); err != nil {
+		t.Fatal(err)
+	}
+	match := func() *demos.Match {
+		t.Helper()
+		throws, err := f.Throws(ctx, alice, id)
+		if err != nil || len(throws) != 1 {
+			t.Fatalf("Throws() = %v, %v, want one", throws, err)
+		}
+		return throws[0].Match
+	}
+	// store adds the lineup of testThrow, days after the first one.
+	store := func(owner uuid.UUID, mapSlug, title string, days int) {
+		t.Helper()
+		f.exec(t, `INSERT INTO lineups (owner_id, map_id, throw_layer_id, target_layer_id, title, grenade_type, side, technique, strength,
+			throw_x, throw_y, target_x, target_y, pitch, yaw, created_at)
+			SELECT $1, m.id, a.id, b.id, $3, 'smoke', 't', 'jump', 'left_click', 1, 2, 4, 105, -12.5, 90, now() + make_interval(days => $4)
+			FROM maps m JOIN map_layers a ON a.map_id = m.id AND a.slug = 'default' JOIN map_layers b ON b.map_id = m.id
+			WHERE m.slug = $2 ORDER BY b.slug = 'lower' DESC LIMIT 1`, owner, mapSlug, title, days)
+	}
+
+	store(alice, "mirage", "on another map", 0)
+	if got := match(); got != nil {
+		t.Errorf("match without lineups on the map = %+v", got)
+	}
+
+	// Lineups that are stored after the import count as well, those of everybody.
+	store(bobby, "nuke", "newer", 2)
+	store(bobby, "nuke", "older", 1)
+	got := match()
+	if got == nil || got.Title != "older" || !got.Hit || got.Distance != 100 || got.OtherLevel || got.LineupID == uuid.Nil {
+		t.Errorf("match = %+v, want a hit of the older one", got)
+	}
+	store(alice, "nuke", "own", 3)
+	if got := match(); got == nil || got.Title != "own" {
+		t.Errorf("match = %+v, want the own one", got)
+	}
+
+	f.exec(t, `UPDATE lineups SET yaw = 0`)
+	if got := match(); got != nil {
+		t.Errorf("match after a change of the lineups = %+v", got)
+	}
+	f.exec(t, `UPDATE lineups SET yaw = 90`)
+	f.exec(t, `UPDATE maps SET active = false WHERE slug = 'nuke'`)
+	if got := match(); got != nil {
+		t.Errorf("match on an inactive map = %+v", got)
+	}
+}
