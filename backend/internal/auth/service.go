@@ -209,19 +209,40 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 	return nil
 }
 
-// Authenticate returns the user of a session token, or ErrUnauthenticated.
+// Authenticate returns the user of a session token, or ErrUnauthenticated. It counts as activity
+// of the user, which decides when a visit ends (see the query MarkActive).
 func (s *Service) Authenticate(ctx context.Context, token string) (User, error) {
+	row, err := s.findSession(ctx, token)
+	if err != nil {
+		return User{}, err
+	}
+	if row.ActivityOutdated {
+		if err := s.q.MarkActive(ctx, row.User.ID); err != nil {
+			return User{}, fmt.Errorf("mark user active: %w", err)
+		}
+	}
+	return toUser(row.User), nil
+}
+
+// CheckSession is Authenticate for what the app does on its own, like keeping a stream open. It
+// does not count as activity of the user.
+func (s *Service) CheckSession(ctx context.Context, token string) (User, error) {
+	row, err := s.findSession(ctx, token)
+	return toUser(row.User), err
+}
+
+func (s *Service) findSession(ctx context.Context, token string) (dbgen.GetUserBySessionTokenHashRow, error) {
 	if token == "" {
-		return User{}, ErrUnauthenticated
+		return dbgen.GetUserBySessionTokenHashRow{}, ErrUnauthenticated
 	}
 	row, err := s.q.GetUserBySessionTokenHash(ctx, hashToken(token))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return User{}, ErrUnauthenticated
+		return dbgen.GetUserBySessionTokenHashRow{}, ErrUnauthenticated
 	}
 	if err != nil {
-		return User{}, fmt.Errorf("find session: %w", err)
+		return dbgen.GetUserBySessionTokenHashRow{}, fmt.Errorf("find session: %w", err)
 	}
-	return toUser(row), nil
+	return row, nil
 }
 
 // CreateInvitation creates an invitation code. createdBy is not valid for the

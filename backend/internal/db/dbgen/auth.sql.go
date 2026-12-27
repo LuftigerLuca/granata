@@ -98,7 +98,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (username, password_hash)
 VALUES ($1, $2)
-RETURNING id, username, password_hash, created_at, is_admin, blocked_at
+RETURNING id, username, password_hash, created_at, is_admin, blocked_at, last_active_at, news_since
 `
 
 type CreateUserParams struct {
@@ -116,6 +116,8 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.CreatedAt,
 		&i.IsAdmin,
 		&i.BlockedAt,
+		&i.LastActiveAt,
+		&i.NewsSince,
 	)
 	return i, err
 }
@@ -139,28 +141,36 @@ func (q *Queries) DeleteSessionsOfUser(ctx context.Context, userID uuid.UUID) er
 }
 
 const getUserBySessionTokenHash = `-- name: GetUserBySessionTokenHash :one
-SELECT u.id, u.username, u.password_hash, u.created_at, u.is_admin, u.blocked_at
+SELECT u.id, u.username, u.password_hash, u.created_at, u.is_admin, u.blocked_at, u.last_active_at, u.news_since, (u.last_active_at < now() - interval '1 minute')::boolean AS activity_outdated
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.expires_at > now() AND u.blocked_at IS NULL
 `
 
-func (q *Queries) GetUserBySessionTokenHash(ctx context.Context, tokenHash string) (User, error) {
+type GetUserBySessionTokenHashRow struct {
+	User             User
+	ActivityOutdated bool
+}
+
+func (q *Queries) GetUserBySessionTokenHash(ctx context.Context, tokenHash string) (GetUserBySessionTokenHashRow, error) {
 	row := q.db.QueryRow(ctx, getUserBySessionTokenHash, tokenHash)
-	var i User
+	var i GetUserBySessionTokenHashRow
 	err := row.Scan(
-		&i.ID,
-		&i.Username,
-		&i.PasswordHash,
-		&i.CreatedAt,
-		&i.IsAdmin,
-		&i.BlockedAt,
+		&i.User.ID,
+		&i.User.Username,
+		&i.User.PasswordHash,
+		&i.User.CreatedAt,
+		&i.User.IsAdmin,
+		&i.User.BlockedAt,
+		&i.User.LastActiveAt,
+		&i.User.NewsSince,
+		&i.ActivityOutdated,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, password_hash, created_at, is_admin, blocked_at FROM users WHERE username = $1
+SELECT id, username, password_hash, created_at, is_admin, blocked_at, last_active_at, news_since FROM users WHERE username = $1
 `
 
 func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
@@ -173,6 +183,8 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.CreatedAt,
 		&i.IsAdmin,
 		&i.BlockedAt,
+		&i.LastActiveAt,
+		&i.NewsSince,
 	)
 	return i, err
 }
@@ -196,6 +208,23 @@ func (q *Queries) LockUsableInvitation(ctx context.Context, codeHash string) (In
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const markActive = `-- name: MarkActive :exec
+UPDATE users SET
+    news_since = CASE WHEN last_active_at < now() - interval '4 hours' THEN last_active_at - interval '30 seconds' ELSE news_since END,
+    last_active_at = now()
+WHERE id = $1 AND last_active_at < now() - interval '1 minute'
+`
+
+// After 4 hours without activity a new visit starts, and the news are what was added since the
+// last one ended. The 30 seconds before that are for content that was still being written then:
+// created_at is the start of the transaction, and a copy can take 15 seconds (copyTimeout in
+// internal/lineups) until others see it. Requests arrive in parallel: the second one waits for the first, sees the new
+// time and changes nothing.
+func (q *Queries) MarkActive(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, markActive, id)
+	return err
 }
 
 const markInvitationUsed = `-- name: MarkInvitationUsed :exec

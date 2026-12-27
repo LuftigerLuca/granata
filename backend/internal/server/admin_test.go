@@ -132,7 +132,7 @@ func newAdminFakes(err error) *adminFakes {
 }
 
 func (f *adminFakes) send(method, path, body string) *httptest.ResponseRecorder {
-	h := server.New(fakePinger{}, &f.auth, &f.maps, &f.lineups, &f.demos, &fakeStrats{}, &f.usage, f.hub, server.Options{})
+	h := server.New(fakePinger{}, &f.auth, &f.maps, &f.lineups, &f.demos, &fakeStrats{}, &f.usage, &fakeNews{}, f.hub, server.Options{})
 	return send(h, method, path, body, true)
 }
 
@@ -252,7 +252,7 @@ func TestOnlyAdminsReachTheAdminOperations(t *testing.T) {
 				"a user":         {fakeAuth{}, true, failure{403, "forbidden"}},
 				"a broken check": {fakeAuth{user: testAdmin, authenticateErr: errors.New("down")}, true, failure{500, "internal_error"}},
 			} {
-				h := server.New(fakePinger{}, &tc.auth, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{})
+				h := server.New(fakePinger{}, &tc.auth, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{})
 				if rec := send(h, method, path, "{}", tc.session); rec.Code != tc.want.status || errorCode(t, rec) != tc.want.code {
 					t.Errorf("%s %s as %s = %d %s, want %+v", method, path, name, rec.Code, rec.Body, tc.want)
 				}

@@ -9,14 +9,33 @@ export function uniqueUsername() {
   return `user_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/** Runs a command of the backend container, like an operator. */
-function server(...args: string[]) {
+/** Runs a command in a container of the stack. */
+function compose(service: string, ...command: string[]) {
   const repoRoot = path.resolve(import.meta.dirname, "..", "..");
   return execFileSync(
     "docker",
-    ["compose", "exec", "-T", "backend", "server", ...args],
+    ["compose", "exec", "-T", service, ...command],
     { cwd: repoRoot, encoding: "utf8" },
   ).trim();
+}
+
+/** Runs a command of the backend, like an operator. */
+function server(...args: string[]) {
+  return compose("backend", "server", ...args);
+}
+
+/** Changes the database directly, for what only time can do. Usernames are safe to put into the SQL. */
+export function sql(statement: string) {
+  compose(
+    "db",
+    "psql",
+    "-U",
+    "granata",
+    "-v",
+    "ON_ERROR_STOP=1",
+    "-c",
+    statement,
+  );
 }
 
 /** Creates the first invitation the way an operator does it. */

@@ -49,8 +49,12 @@ func (a *expiringAuth) Authenticate(context.Context, string) (auth.User, error) 
 	return testUser, nil
 }
 
+func (a *expiringAuth) CheckSession(ctx context.Context, token string) (auth.User, error) {
+	return a.Authenticate(ctx, token)
+}
+
 func liveServer(a server.Auth, s *fakeStrats, hub *live.Hub) http.Handler {
-	return server.New(fakePinger{}, a, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, s, &fakeUsage{}, hub, server.Options{})
+	return server.New(fakePinger{}, a, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, s, &fakeUsage{}, &fakeNews{}, hub, server.Options{})
 }
 
 func TestLiveErrors(t *testing.T) {
@@ -251,6 +255,22 @@ func TestLiveEventsStopWithTheConnection(t *testing.T) {
 		leave()
 		if got := sent(); got != "" {
 			t.Fatalf("sent %q after the visitor left", got)
+		}
+		hub.End(stratID)
+	})
+}
+
+// An open page alone must not keep the visit of a user going.
+func TestLiveEventsAreNotActivityOfTheUser(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		a := &fakeAuth{}
+		hub := live.NewHub()
+		hub.Present(stratID, 1, uuid.New(), false)
+		_, leave := watch(t, liveServer(a, &fakeStrats{}, hub))
+		time.Sleep(time.Minute)
+		leave()
+		if len(a.authenticate) != 0 || len(a.checked) < 4 || a.checked[0] != "session-token" {
+			t.Errorf("authenticated %q and checked %q, want only checks", a.authenticate, a.checked)
 		}
 		hub.End(stratID)
 	})

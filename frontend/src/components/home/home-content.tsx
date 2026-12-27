@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { InviteButton } from "@/components/auth/invite-button";
-import { SetLinks } from "@/components/sets/set-links";
+import { NewsList } from "@/components/home/news-list";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -11,35 +11,32 @@ import {
 } from "@/components/ui/card";
 import { hasOwnLineups } from "@/lib/lineups/queries";
 import { getMaps } from "@/lib/maps";
-import { getSets } from "@/lib/sets/queries";
+import { getNews } from "@/lib/news";
 import { cn } from "@/lib/utils";
-
-/** The number of sets on the start page. */
-const LATEST_SETS = 5;
 
 /** What follows the maps on the start page. Reads the session, so it needs a Suspense boundary. */
 export async function HomeContent() {
-  const [started, sets, maps] = await Promise.all([
+  const [started, news, maps] = await Promise.all([
     hasOwnLineups(),
-    getSets(),
+    getNews(),
     getMaps(),
   ]);
   return (
     <>
       {!started && <FirstLineups />}
-      <section aria-labelledby="latest-sets" className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between gap-4">
-          <h2 id="latest-sets">Latest sets</h2>
-          <Link href="/sets" className="text-sm underline">
-            {sets.length === 0 ? "Create a set" : "All sets"}
-          </Link>
-        </div>
-        {sets.length === 0 ? (
+      <section aria-labelledby="news" className="flex flex-col gap-3">
+        <h2 id="news">New since your last visit</h2>
+        {news.total === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Sets group lineups, for example for an execute.
+            Nobody has added anything since then.
           </p>
         ) : (
-          <SetLinks sets={sets.slice(0, LATEST_SETS)} maps={maps} />
+          <NewsList entries={news.items} maps={maps} />
+        )}
+        {news.total > news.items.length && (
+          <p className="text-sm text-muted-foreground">
+            The newest {news.items.length} of {news.total} entries.
+          </p>
         )}
       </section>
       <section

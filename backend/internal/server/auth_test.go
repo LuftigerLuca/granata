@@ -39,6 +39,7 @@ type fakeAuth struct {
 
 	loggedOut    []string
 	authenticate []string
+	checked      []string
 	inviter      uuid.NullUUID
 	client       string
 }
@@ -62,6 +63,14 @@ func (f *fakeAuth) Authenticate(_ context.Context, token string) (auth.User, err
 	f.authenticate = append(f.authenticate, token)
 	if f.user != (auth.User{}) {
 		return f.user, f.authenticateErr
+	}
+	return testUser, f.authenticateErr
+}
+
+func (f *fakeAuth) CheckSession(_ context.Context, token string) (auth.User, error) {
+	f.checked = append(f.checked, token)
+	if token == "" {
+		return auth.User{}, auth.ErrUnauthenticated
 	}
 	return testUser, f.authenticateErr
 }
@@ -114,7 +123,7 @@ func TestRegister(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := server.New(fakePinger{}, &fakeAuth{registerErr: tt.err}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{})
+			h := server.New(fakePinger{}, &fakeAuth{registerErr: tt.err}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{})
 			rec := send(h, http.MethodPost, "/auth/register", credentials, false)
 
 			if rec.Code != tt.wantStatus {
@@ -140,7 +149,7 @@ func TestRegister(t *testing.T) {
 	}
 
 	t.Run("malformed body", func(t *testing.T) {
-		h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{})
+		h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{})
 		rec := send(h, http.MethodPost, "/auth/register", "{", false)
 		if rec.Code != http.StatusBadRequest || errorCode(t, rec) != "invalid_request" {
 			t.Errorf("answer = %d %s, want 400 invalid_request", rec.Code, rec.Body)
@@ -161,7 +170,7 @@ func TestLogin(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := server.New(fakePinger{}, &fakeAuth{loginErr: tt.err}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{})
+			h := server.New(fakePinger{}, &fakeAuth{loginErr: tt.err}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{})
 			rec := send(h, http.MethodPost, "/auth/login", `{"username":"alice","password":"x"}`, false)
 
 			if rec.Code != tt.wantStatus {
@@ -184,7 +193,7 @@ func TestTooManyAttempts(t *testing.T) {
 		1500 * time.Millisecond: {"2", "Too many failed attempts. Try again in 1 minute."},
 	} {
 		blocked := &auth.TooManyAttemptsError{RetryAfter: wait}
-		h := server.New(fakePinger{}, &fakeAuth{loginErr: blocked, registerErr: blocked}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{})
+		h := server.New(fakePinger{}, &fakeAuth{loginErr: blocked, registerErr: blocked}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{})
 		for _, path := range []string{"/auth/login", "/auth/register"} {
 			rec := send(h, http.MethodPost, path, `{"username":"alice","password":"x","invitationCode":"y"}`, false)
 
@@ -204,7 +213,7 @@ func TestTooManyAttempts(t *testing.T) {
 func TestLogout(t *testing.T) {
 	t.Run("ends the session and clears the cookie", func(t *testing.T) {
 		f := &fakeAuth{}
-		rec := send(server.New(fakePinger{}, f, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{}), http.MethodPost, "/auth/logout", "", true)
+		rec := send(server.New(fakePinger{}, f, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{}), http.MethodPost, "/auth/logout", "", true)
 
 		if rec.Code != http.StatusNoContent {
 			t.Fatalf("status = %d, want 204", rec.Code)
@@ -220,14 +229,14 @@ func TestLogout(t *testing.T) {
 
 	t.Run("succeeds without a session", func(t *testing.T) {
 		f := &fakeAuth{}
-		rec := send(server.New(fakePinger{}, f, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{}), http.MethodPost, "/auth/logout", "", false)
+		rec := send(server.New(fakePinger{}, f, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{}), http.MethodPost, "/auth/logout", "", false)
 		if rec.Code != http.StatusNoContent || len(f.loggedOut) != 0 {
 			t.Errorf("status = %d, Logout calls = %v, want 204 and none", rec.Code, f.loggedOut)
 		}
 	})
 
 	t.Run("unexpected failure", func(t *testing.T) {
-		rec := send(server.New(fakePinger{}, &fakeAuth{logoutErr: errors.New("boom")}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{}), http.MethodPost, "/auth/logout", "", true)
+		rec := send(server.New(fakePinger{}, &fakeAuth{logoutErr: errors.New("boom")}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{}), http.MethodPost, "/auth/logout", "", true)
 		if rec.Code != http.StatusInternalServerError {
 			t.Errorf("status = %d, want 500", rec.Code)
 		}
@@ -251,7 +260,7 @@ func TestCurrentUser(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := &fakeAuth{authenticateErr: tt.err}
-			rec := send(server.New(fakePinger{}, f, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{}), http.MethodGet, "/auth/me", "", tt.session)
+			rec := send(server.New(fakePinger{}, f, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{}), http.MethodGet, "/auth/me", "", tt.session)
 
 			if rec.Code != tt.wantStatus {
 				t.Fatalf("status = %d, want %d", rec.Code, tt.wantStatus)
@@ -269,7 +278,7 @@ func TestCurrentUser(t *testing.T) {
 func TestCreateInvitation(t *testing.T) {
 	t.Run("creates an invitation for the logged-in user", func(t *testing.T) {
 		f := &fakeAuth{}
-		rec := send(server.New(fakePinger{}, f, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{}), http.MethodPost, "/invitations", "", true)
+		rec := send(server.New(fakePinger{}, f, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{}), http.MethodPost, "/invitations", "", true)
 
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("status = %d, want 201 (%s)", rec.Code, rec.Body)
@@ -299,7 +308,7 @@ func TestCreateInvitation(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rec := send(server.New(fakePinger{}, tt.f, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{}), http.MethodPost, "/invitations", "", tt.session)
+			rec := send(server.New(fakePinger{}, tt.f, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{}), http.MethodPost, "/invitations", "", tt.session)
 			if rec.Code != tt.wantStatus {
 				t.Errorf("status = %d, want %d", rec.Code, tt.wantStatus)
 			}
@@ -310,7 +319,7 @@ func TestCreateInvitation(t *testing.T) {
 func TestSessionCookieAttributes(t *testing.T) {
 	for _, secure := range []bool{true, false} {
 		t.Run("secure="+map[bool]string{true: "true", false: "false"}[secure], func(t *testing.T) {
-			h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{CookieSecure: secure})
+			h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{CookieSecure: secure})
 
 			set := send(h, http.MethodPost, "/auth/login", `{"username":"alice","password":"x"}`, false).Result().Cookies()
 			cleared := send(h, http.MethodPost, "/auth/logout", "", true).Result().Cookies()

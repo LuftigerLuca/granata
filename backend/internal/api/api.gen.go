@@ -114,6 +114,27 @@ func (e IssuedInvitationStatus) Valid() bool {
 	}
 }
 
+// Defines values for NewsEntryKind.
+const (
+	NewsEntryKindLineup NewsEntryKind = "lineup"
+	NewsEntryKindSet    NewsEntryKind = "set"
+	NewsEntryKindStrat  NewsEntryKind = "strat"
+)
+
+// Valid indicates whether the value is a known member of the NewsEntryKind enum.
+func (e NewsEntryKind) Valid() bool {
+	switch e {
+	case NewsEntryKindLineup:
+		return true
+	case NewsEntryKindSet:
+		return true
+	case NewsEntryKindStrat:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StatusStatus.
 const (
 	Ok StatusStatus = "ok"
@@ -669,6 +690,39 @@ type NewStrat struct {
 	Name string   `json:"name"`
 	Side TeamSide `json:"side"`
 }
+
+// News defines model for News.
+type News struct {
+	Items []NewsEntry `json:"items"`
+
+	// Total The number of entries, including the ones that are not in `items`.
+	Total int `json:"total"`
+}
+
+// NewsEntry defines model for NewsEntry.
+type NewsEntry struct {
+	// Count How many new lineups the entry stands for. Always 1 for a set and a strat.
+	Count int `json:"count"`
+
+	// CreatedAt When it was added. Of several lineups it is the time of the newest one.
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Id The lineup, set or strat. Of several lineups it is the newest one.
+	Id   openapi_types.UUID `json:"id"`
+	Kind NewsEntryKind      `json:"kind"`
+
+	// Map The slug of the map.
+	Map string `json:"map"`
+
+	// Owner The username of the owner.
+	Owner string `json:"owner"`
+
+	// Title The title or name of what `id` stands for.
+	Title string `json:"title"`
+}
+
+// NewsEntryKind defines model for NewsEntry.Kind.
+type NewsEntryKind string
 
 // OwnedDemo defines model for OwnedDemo.
 type OwnedDemo struct {
@@ -1253,6 +1307,13 @@ type GetMapParams struct {
 	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
 }
 
+// ListNewsParams defines parameters for ListNews.
+type ListNewsParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
 // ListSetsParams defines parameters for ListSets.
 type ListSetsParams struct {
 	// GranataSession The session token. Optional in the contract so that a missing cookie is
@@ -1647,6 +1708,9 @@ type ServerInterface interface {
 	// GetMap One map with its layers
 	// (GET /maps/{slug})
 	GetMap(w http.ResponseWriter, r *http.Request, slug string, params GetMapParams)
+	// ListNews What other users have added since the last visit of the user
+	// (GET /news)
+	ListNews(w http.ResponseWriter, r *http.Request, params ListNewsParams)
 	// GetReadiness Readiness probe
 	// (GET /readyz)
 	GetReadiness(w http.ResponseWriter, r *http.Request)
@@ -3248,6 +3312,41 @@ func (siw *ServerInterfaceWrapper) GetMap(w http.ResponseWriter, r *http.Request
 	handler.ServeHTTP(w, r)
 }
 
+// ListNews operation middleware
+func (siw *ServerInterfaceWrapper) ListNews(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListNewsParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNews(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetReadiness operation middleware
 func (siw *ServerInterfaceWrapper) GetReadiness(w http.ResponseWriter, r *http.Request) {
 
@@ -4701,6 +4800,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lineups", wrapper.ListLineups)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/lineups", wrapper.CreateLineup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tags", wrapper.ListTags)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/news", wrapper.ListNews)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sets", wrapper.ListSets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sets", wrapper.CreateSet)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/sets/{id}", wrapper.DeleteSet)
@@ -7488,6 +7588,42 @@ func (response GetMap404JSONResponse) VisitGetMapResponse(w http.ResponseWriter)
 	return err
 }
 
+type ListNewsRequestObject struct {
+	Params ListNewsParams
+}
+
+type ListNewsResponseObject interface {
+	VisitListNewsResponse(w http.ResponseWriter) error
+}
+
+type ListNews200JSONResponse News
+
+func (response ListNews200JSONResponse) VisitListNewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNews401JSONResponse Error
+
+func (response ListNews401JSONResponse) VisitListNewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetReadinessRequestObject struct {
 }
 
@@ -9669,6 +9805,9 @@ type StrictServerInterface interface {
 	// GetMap One map with its layers
 	// (GET /maps/{slug})
 	GetMap(ctx context.Context, request GetMapRequestObject) (GetMapResponseObject, error)
+	// ListNews What other users have added since the last visit of the user
+	// (GET /news)
+	ListNews(ctx context.Context, request ListNewsRequestObject) (ListNewsResponseObject, error)
 	// GetReadiness Readiness probe
 	// (GET /readyz)
 	GetReadiness(ctx context.Context, request GetReadinessRequestObject) (GetReadinessResponseObject, error)
@@ -10968,6 +11107,32 @@ func (sh *strictHandler) GetMap(w http.ResponseWriter, r *http.Request, slug str
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMapResponseObject); ok {
 		if err := validResponse.VisitGetMapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListNews operation middleware
+func (sh *strictHandler) ListNews(w http.ResponseWriter, r *http.Request, params ListNewsParams) {
+	var request ListNewsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListNews(ctx, request.(ListNewsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListNews")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListNewsResponseObject); ok {
+		if err := validResponse.VisitListNewsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

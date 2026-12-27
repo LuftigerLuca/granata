@@ -55,6 +55,7 @@ type contractCase struct {
 	demos   fakeDemos
 	strats  fakeStrats
 	usage   fakeUsage
+	news    fakeNews
 	live    bool
 	want    int
 }
@@ -100,6 +101,8 @@ func TestResponsesMatchTheContract(t *testing.T) {
 		{name: "list tags", method: "GET", path: "/tags", session: true, want: 200},
 		{name: "list tags without session", method: "GET", path: "/tags", want: 401},
 		{name: "list lineups without session", method: "GET", path: "/lineups", want: 401},
+		{name: "list the news", method: "GET", path: "/news", session: true, news: fakeNews{news: testNews}, want: 200},
+		{name: "list the news without session", method: "GET", path: "/news", want: 401},
 		{name: "list sets", method: "GET", path: "/sets", session: true, want: 200},
 		{name: "list sets without session", method: "GET", path: "/sets", want: 401},
 		{name: "create a set", method: "POST", path: "/sets", body: newSetBody, session: true, want: 201},
@@ -313,7 +316,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 				hub.Present(stratID, 1, stratID, false)
 				defer hub.Close()
 			}
-			handler := server.New(fakePinger{err: tt.pingErr}, &tt.auth, &tt.maps, &tt.lineups, &tt.demos, &tt.strats, &tt.usage, hub, server.Options{})
+			handler := server.New(fakePinger{err: tt.pingErr}, &tt.auth, &tt.maps, &tt.lineups, &tt.demos, &tt.strats, &tt.usage, &tt.news, hub, server.Options{})
 
 			// The same request is built twice: once for the router lookup, once
 			// to be served (a request body can only be read once).
@@ -358,7 +361,7 @@ func TestResponsesMatchTheContract(t *testing.T) {
 // operation that the handler does not answer.
 func TestEverySpecOperationIsServed(t *testing.T) {
 	doc := loadSpec(t)
-	h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, live.NewHub(), server.Options{})
+	h := server.New(fakePinger{}, &fakeAuth{}, &fakeMaps{}, &fakeLineups{}, &fakeDemos{}, &fakeStrats{}, &fakeUsage{}, &fakeNews{}, live.NewHub(), server.Options{})
 
 	for path, item := range doc.Paths.Map() {
 		for method := range item.Operations() {

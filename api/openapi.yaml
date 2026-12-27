@@ -435,6 +435,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /news:
+    get:
+      operationId: listNews
+      summary: What other users have added since the last visit of the user
+      description: |
+        New lineups, sets and strats on active maps, the newest first. A visit ends after
+        4 hours without a request; what is new stays in the list until the next
+        visit starts. On the very first visit only what was added since the registration
+        is new. Several new lineups of one user on the same map are one entry.
+      tags: [news]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The news of the user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/News"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /sets:
     get:
       operationId: listSets
@@ -3094,6 +3121,47 @@ components:
         updatedAt:
           type: string
           format: date-time
+    News:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/NewsEntry"
+        total:
+          type: integer
+          minimum: 0
+          description: The number of entries, including the ones that are not in `items`.
+    NewsEntry:
+      type: object
+      required: [kind, id, title, count, map, owner, createdAt]
+      properties:
+        kind:
+          type: string
+          enum: [lineup, set, strat]
+        id:
+          type: string
+          format: uuid
+          description: The lineup, set or strat. Of several lineups it is the newest one.
+        title:
+          type: string
+          description: The title or name of what `id` stands for.
+        count:
+          type: integer
+          minimum: 1
+          description: How many new lineups the entry stands for. Always 1 for a set and a strat.
+        map:
+          type: string
+          description: The slug of the map.
+        owner:
+          type: string
+          description: The username of the owner.
+        createdAt:
+          type: string
+          format: date-time
+          description: When it was added. Of several lineups it is the time of the newest one.
     NewLineupSet:
       description: The data of a new set.
       allOf:

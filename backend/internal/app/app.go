@@ -23,6 +23,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/live"
 	"github.com/LuftigerLuca/granata/backend/internal/maps"
+	"github.com/LuftigerLuca/granata/backend/internal/news"
 	"github.com/LuftigerLuca/granata/backend/internal/server"
 	"github.com/LuftigerLuca/granata/backend/internal/storage"
 	"github.com/LuftigerLuca/granata/backend/internal/strats"
@@ -80,7 +81,7 @@ func Run(ctx context.Context, getenv func(string) string, log *slog.Logger) erro
 	defer context.AfterFunc(ctx, hub.Close)()
 
 	log.Info("listening", "addr", ln.Addr().String())
-	handler := server.New(pool, auth.NewService(pool), maps.NewService(pool), lineups.NewService(pool, screenshots, imaging.Normalize), demoSvc, strats.NewService(pool), usage.NewService(pool, screenshots, demoFiles), hub, server.Options{CookieSecure: cfg.CookieSecure, TrustedProxies: cfg.TrustedProxies})
+	handler := server.New(pool, auth.NewService(pool), maps.NewService(pool), lineups.NewService(pool, screenshots, imaging.Normalize), demoSvc, strats.NewService(pool), usage.NewService(pool, screenshots, demoFiles), news.NewService(pool), hub, server.Options{CookieSecure: cfg.CookieSecure, TrustedProxies: cfg.TrustedProxies})
 	return server.Serve(ctx, ln, handler)
 }
 

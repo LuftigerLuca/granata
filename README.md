@@ -35,6 +35,9 @@ The app is private for now: access is invitation-only.
 - Present a strat live: the others follow the phases and draw along if the owner allows it
 - Play a strat: the players run their paths and throw their grenades, phase by phase
 
+### Start page
+- Shows the lineups, sets and strats that others have added since your last visit
+
 ### Demo import
 - Upload a CS2 demo (`.dem`) and pick grenade throws from it
 - Position, angles, trajectory and landing point are extracted, so lineups need no manual input
