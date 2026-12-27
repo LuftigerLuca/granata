@@ -31,7 +31,7 @@ var (
 var validDemo = "PBDEMS2\x00" + strings.Repeat("content ", 130)
 
 var testThrow = demofile.Throw{
-	Round: 3, Tick: 4000, Player: "s1mple",
+	Round: 3, Tick: 4000, Player: "s1mple", PlayerID: 7,
 	GrenadeType: dbgen.GrenadeTypeSmoke, Side: dbgen.TeamSideT,
 	Technique: dbgen.ThrowTechniqueJump, Strength: dbgen.ThrowStrengthLeftClick,
 	Position: demofile.Position{X: 1, Y: 2, Z: -100}, Target: demofile.Position{X: 4, Y: 5, Z: -600},
@@ -39,14 +39,29 @@ var testThrow = demofile.Throw{
 	Path: []demofile.Position{{X: 1, Y: 2, Z: -36}, {X: 4, Y: 5, Z: -600}},
 }
 
+// testRound is the round of testThrow: ten seconds in which a player goes downstairs and plants.
+var testRound = demofile.Round{
+	Number: 3, Start: 2880, FreezeEnd: 3840, End: 4480,
+	Plant: &demofile.Plant{Tick: 4160, Position: demofile.Position{X: 640, Z: -600}},
+	Players: []demofile.RoundPlayer{
+		{ID: 7, Name: "s1mple", Side: dbgen.TeamSideT, Died: 4320, Carried: []demofile.Span{{From: 3840, To: 4160}}, Track: []demofile.TrackPoint{
+			{Tick: 3840, Position: demofile.Position{X: 0, Z: -100}, Yaw: 90.4},
+			{Tick: 4000, Position: demofile.Position{X: 320, Z: -100}, Yaw: 90},
+			{Tick: 4160, Position: demofile.Position{X: 640, Z: -600}, Yaw: 90},
+			{Tick: 4320, Position: demofile.Position{X: 640, Z: -600}, Yaw: 90},
+		}},
+		{ID: 8, Name: "ropz", Side: dbgen.TeamSideCt, Track: []demofile.TrackPoint{{Tick: 3840}}},
+	},
+}
+
 // nothing finds no throws in any demo.
 func nothing(context.Context, io.Reader) (demofile.Demo, error) {
 	return demofile.Demo{Map: "de_nuke"}, nil
 }
 
-// oneThrow finds the same throw in every demo.
+// oneThrow finds the same throw and the same round in every demo.
 func oneThrow(context.Context, io.Reader) (demofile.Demo, error) {
-	return demofile.Demo{Map: "de_nuke", Throws: []demofile.Throw{testThrow}}, nil
+	return demofile.Demo{Map: "de_nuke", Throws: []demofile.Throw{testThrow}, Rounds: []demofile.Round{testRound}}, nil
 }
 
 // testFiles is a real directory whose operations can fail.
@@ -401,29 +416,35 @@ func TestDeleteAlsoRemovesTheFile(t *testing.T) {
 
 func TestDatabaseFailuresSurface(t *testing.T) {
 	ctx := context.Background()
-	f := newFixture(t, nothing)
+	f := newFixture(t, oneThrow)
 	content := []byte(validDemo)
+	done := f.upload(t, validDemo)
+	if err := f.ProcessWaiting(ctx); err != nil {
+		t.Fatal(err)
+	}
 	notADemo := []byte(strings.Repeat("x", len(content)))
 
 	for name, op := range map[string]func(s *demos.Service) error{
 		"create": func(s *demos.Service) error {
-			f.exec(t, `DELETE FROM demo_imports`)
+			f.exec(t, `DELETE FROM demo_imports WHERE id <> $1`, done)
 			_, err := s.Create(ctx, alice, "a.dem", 100)
 			return err
 		},
 		"list": func(s *demos.Service) error { _, err := s.List(ctx, alice); return err },
 		"list the throws": func(s *demos.Service) error {
-			f.exec(t, `DELETE FROM demo_imports`)
+			f.exec(t, `DELETE FROM demo_imports WHERE id <> $1`, done)
 			_, err := s.Throws(ctx, alice, f.create(t, validDemo).ID)
 			return err
 		},
+		"list the rounds": func(s *demos.Service) error { _, err := s.Rounds(ctx, alice, done); return err },
+		"get a round":     func(s *demos.Service) error { _, err := s.Round(ctx, alice, done, 3); return err },
 		"add a part": func(s *demos.Service) error {
-			f.exec(t, `DELETE FROM demo_imports`)
+			f.exec(t, `DELETE FROM demo_imports WHERE id <> $1`, done)
 			_, err := s.AddPart(ctx, alice, f.create(t, validDemo).ID, 0, content)
 			return err
 		},
 		"refuse a file": func(s *demos.Service) error {
-			f.exec(t, `DELETE FROM demo_imports`)
+			f.exec(t, `DELETE FROM demo_imports WHERE id <> $1`, done)
 			_, err := s.AddPart(ctx, alice, f.create(t, validDemo).ID, 0, notADemo)
 			if errors.Is(err, demos.ErrNotADemo) {
 				return nil
@@ -431,7 +452,7 @@ func TestDatabaseFailuresSurface(t *testing.T) {
 			return err
 		},
 		"process": func(s *demos.Service) error {
-			f.exec(t, `DELETE FROM demo_imports`)
+			f.exec(t, `DELETE FROM demo_imports WHERE id <> $1`, done)
 			f.upload(t, validDemo)
 			return s.ProcessWaiting(ctx)
 		},

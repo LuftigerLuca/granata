@@ -95,13 +95,75 @@ func (s service) ListDemoThrows(ctx context.Context, request api.ListDemoThrowsR
 			ThrowLayer: t.ThrowLayer, TargetLayer: t.TargetLayer,
 			Throw:  api.GamePosition{X: t.Position.X, Y: t.Position.Y, Z: &t.Position.Z},
 			Target: api.GamePosition{X: t.Target.X, Y: t.Target.Y, Z: &t.Target.Z},
-			Pitch:  t.Pitch, Yaw: t.Yaw,
+			Pitch:  t.Pitch, Yaw: t.Yaw, Match: toAPIMatch(t.Match),
 		}
-		if m := t.Match; m != nil {
-			body[i].Match = &api.LineupMatch{
-				LineupId: m.LineupID, Title: m.Title, Hit: m.Hit, Distance: m.Distance, OtherLevel: m.OtherLevel,
+	}
+	return body, nil
+}
+
+func toAPIMatch(m *demos.Match) *api.LineupMatch {
+	if m == nil {
+		return nil
+	}
+	return &api.LineupMatch{
+		LineupId: m.LineupID, Title: m.Title, Hit: m.Hit, Distance: m.Distance, OtherLevel: m.OtherLevel,
+	}
+}
+
+func (s service) ListDemoRounds(ctx context.Context, request api.ListDemoRoundsRequestObject) (api.ListDemoRoundsResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.ListDemoRounds401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	rounds, err := s.demos.Rounds(ctx, user.ID, request.Id)
+	switch {
+	case errors.Is(err, demos.ErrNotFound):
+		return api.ListDemoRounds404JSONResponse(demoNotFound()), nil
+	case err != nil:
+		return nil, err
+	}
+	return api.ListDemoRounds200JSONResponse(each(rounds, toAPIRound)), nil
+}
+
+func (s service) GetDemoRound(ctx context.Context, request api.GetDemoRoundRequestObject) (api.GetDemoRoundResponseObject, error) {
+	user, err := s.authenticate(ctx, request.Params.GranataSession)
+	switch {
+	case errors.Is(err, auth.ErrUnauthenticated):
+		return api.GetDemoRound401JSONResponse(unauthenticated()), nil
+	case err != nil:
+		return nil, err
+	}
+	round, err := s.demos.Round(ctx, user.ID, request.Id, request.Number)
+	switch {
+	case errors.Is(err, demos.ErrNotFound):
+		return api.GetDemoRound404JSONResponse{Code: "not_found", Message: "There is no such round in your demos."}, nil
+	case err != nil:
+		return nil, err
+	}
+	point := func(p demos.RoundPosition) api.StratPoint { return api.StratPoint{X: p.X, Y: p.Y, Layer: p.Layer} }
+	body := api.GetDemoRound200JSONResponse{
+		Round: toAPIRound(round.Round),
+		Players: each(round.Players, func(p demos.RoundPlayer) api.DemoRoundPlayer {
+			return api.DemoRoundPlayer{
+				Id: p.ID, Name: p.Name, Side: api.TeamSide(p.Side), Died: p.Died,
+				Carried: each(p.Carried, func(c demos.RoundSpan) api.DemoRoundSpan { return api.DemoRoundSpan(c) }),
+				Path: each(p.Path, func(at demos.RoundPoint) api.DemoRoundPoint {
+					return api.DemoRoundPoint{Time: at.Time, At: point(at.RoundPosition), Yaw: at.Yaw}
+				}),
 			}
-		}
+		}),
+		Throws: each(round.Throws, func(t demos.RoundThrow) api.DemoRoundThrow {
+			return api.DemoRoundThrow{
+				PlayerId: t.PlayerID, Time: t.Time, GrenadeType: api.GrenadeType(t.GrenadeType), From: point(t.From), To: point(t.To),
+				Match: toAPIMatch(t.Match),
+			}
+		}),
+	}
+	if round.PlantedAt != nil {
+		body.PlantedAt = new(point(*round.PlantedAt))
 	}
 	return body, nil
 }
@@ -159,7 +221,7 @@ func (s service) DeleteDemo(ctx context.Context, request api.DeleteDemoRequestOb
 func toAPIDemo(d demos.Import) api.Demo {
 	demo := api.Demo{
 		Id: d.ID, FileName: d.FileName, Size: d.Size, Received: d.Received,
-		Status: api.DemoStatus(d.Status), CreatedAt: d.CreatedAt,
+		Status: api.DemoStatus(d.Status), Rounds: d.Rounds, CreatedAt: d.CreatedAt,
 	}
 	if d.Problem != "" {
 		demo.Problem = new(api.DemoProblem(d.Problem))
@@ -168,6 +230,10 @@ func toAPIDemo(d demos.Import) api.Demo {
 		demo.Map, demo.Throws = &d.Map, &d.Throws
 	}
 	return demo
+}
+
+func toAPIRound(r demos.Round) api.DemoRound {
+	return api.DemoRound{Number: r.Number, Duration: r.Duration, Planted: r.Planted}
 }
 
 func demoNotFound() api.Error {

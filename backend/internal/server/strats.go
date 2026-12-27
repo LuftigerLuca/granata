@@ -45,10 +45,14 @@ func (s service) CreateStrat(ctx context.Context, request api.CreateStratRequest
 	case err != nil:
 		return nil, err
 	}
+	plan := stratplan.New()
+	if request.Body.Plan != nil {
+		plan = toPlan(*request.Body.Plan)
+	}
 	strat, err := s.strats.Create(ctx, user.ID, strats.New{
 		Map: request.Body.Map, Side: dbgen.TeamSide(request.Body.Side),
 		Text: strats.Text{Name: request.Body.Name, Description: valueOr(request.Body.Description, "")},
-	})
+	}, plan)
 	switch {
 	case errors.Is(err, strats.ErrInvalidInput):
 		return api.CreateStrat400JSONResponse{Code: "invalid_input", Message: err.Error()}, nil

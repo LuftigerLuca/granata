@@ -4,7 +4,7 @@ The starts of two real CS2 demos, for the tests of the parser (`backend/internal
 
 | File | Content | Made from |
 |---|---|---|
-| `inferno.dem.gz` | a smoke, an HE grenade and a molotov on Inferno | `s2/arsham_infernocs2_1stSept23.dem` |
+| `inferno.dem.gz` | a smoke, an HE grenade and a molotov on Inferno, one whole round with a plant and the start of the second | `s2/arsham_infernocs2_1stSept23.dem` |
 | `ancient-warmup.dem.gz` | four throws in the warmup on Ancient | `s2/cs2_valve_mm_8thAug23_ancient.dem` |
 
 They were cut after 3 MB and 1 MB, without the animation data (commands 16 and 18) and all full packets but the first, and got an end mark (three zero bytes). That is a valid demo, because it is a list of frames: command, tick and size as varints, then the data.

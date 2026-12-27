@@ -94,8 +94,8 @@ func NewService(db DB) *Service {
 	return &Service{db: db, q: dbgen.New(db)}
 }
 
-// Create stores a new strat of the owner with an empty plan.
-func (s *Service) Create(ctx context.Context, owner uuid.UUID, in New) (Strat, error) {
+// Create stores a new strat of the owner. A strat without a finished plan starts with stratplan.New.
+func (s *Service) Create(ctx context.Context, owner uuid.UUID, in New, plan stratplan.Plan) (Strat, error) {
 	text, err := in.normalized()
 	if err != nil {
 		return Strat{}, err
@@ -114,11 +114,18 @@ func (s *Service) Create(ctx context.Context, owner uuid.UUID, in New) (Strat, e
 		if err != nil {
 			return Strat{}, fmt.Errorf("find map: %w", err)
 		}
+		lineups, err := preparePlan(ctx, q, m.ID, plan)
+		if err != nil {
+			return Strat{}, err
+		}
 		id, err := q.CreateStrat(ctx, dbgen.CreateStratParams{
-			OwnerID: owner, MapID: m.ID, Side: in.Side, Name: text.Name, Description: text.Description, Plan: stratplan.New(),
+			OwnerID: owner, MapID: m.ID, Side: in.Side, Name: text.Name, Description: text.Description, Plan: plan,
 		})
 		if err != nil {
 			return Strat{}, fmt.Errorf("create strat: %w", err)
+		}
+		if err := q.AddStratLineups(ctx, dbgen.AddStratLineupsParams{StratID: id, LineupIds: lineups, MapID: m.ID}); err != nil {
+			return Strat{}, fmt.Errorf("store lineups: %w", err)
 		}
 		strat, _, err := read(ctx, q, access.User{ID: owner}, id)
 		return strat, err
@@ -166,11 +173,8 @@ func (s *Service) Update(ctx context.Context, user access.User, id uuid.UUID, in
 		if int(stored.Version) != in.Version {
 			return Strat{}, ErrOutdated
 		}
-		lineups, err := useLineups(ctx, q, stored.MapID, in.Plan)
+		lineups, err := preparePlan(ctx, q, stored.MapID, in.Plan)
 		if err != nil {
-			return Strat{}, err
-		}
-		if err := validate(ctx, q, stored.MapID, in.Plan); err != nil {
 			return Strat{}, err
 		}
 		if err := q.UpdateStrat(ctx, dbgen.UpdateStratParams{ID: id, Name: text.Name, Description: text.Description, Plan: in.Plan}); err != nil {
@@ -233,6 +237,15 @@ func lock(ctx context.Context, q *dbgen.Queries, user access.User, id uuid.UUID)
 		return stored, ErrForbidden
 	}
 	return stored, nil
+}
+
+// preparePlan checks a plan before it is stored. It returns the lineups that the plan uses.
+func preparePlan(ctx context.Context, q *dbgen.Queries, mapID uuid.UUID, plan stratplan.Plan) ([]uuid.UUID, error) {
+	lineups, err := useLineups(ctx, q, mapID, plan)
+	if err != nil {
+		return nil, err
+	}
+	return lineups, validate(ctx, q, mapID, plan)
 }
 
 // useLineups brings the throws of the plan up to date with their lineups and returns the ids of

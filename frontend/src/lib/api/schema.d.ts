@@ -864,6 +864,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/demos/{id}/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rounds of a demo
+         * @description The rounds that the demo has to their end, without the warmup. The list is empty until the
+         *     demo is done and for demos without `rounds`.
+         */
+        get: operations["listDemoRounds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/demos/{id}/rounds/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A round of a demo
+         * @description What everybody did in the round, to make a strat of it.
+         */
+        get: operations["getDemoRound"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users": {
         parameters: {
             query?: never;
@@ -1345,6 +1386,8 @@ export interface components {
             name: string;
             /** @description At most 4000 characters. Empty if left out. */
             description?: string;
+            /** @description The plan to start with, e.g. from a round of a demo. Five players and an empty phase if left out. */
+            plan?: components["schemas"]["StratPlan"];
         };
         StratInput: {
             /** @description The version of the strat that the change is based on. */
@@ -1621,7 +1664,7 @@ export interface components {
          * @description Why a demo failed: the file ends too early (`incomplete`), is `damaged`, is on a
          *     map that Granata does not have (`unknown_map`), or something went wrong on the
          *     server (`internal`). A demo that is `done` can be `incomplete` or `damaged` as
-         *     well; then only the throws before the problem were found.
+         *     well; then only the throws and rounds before the problem were found.
          * @enum {string}
          */
         DemoProblem: "incomplete" | "damaged" | "unknown_map" | "internal";
@@ -1645,6 +1688,11 @@ export interface components {
             map?: string;
             /** @description The number of grenade throws that were found, as soon as the demo is done. */
             throws?: number;
+            /**
+             * @description The number of rounds that can become a strat, as soon as the demo is done. Absent for a
+             *     demo that was processed before Granata read rounds; it has to be uploaded again for that.
+             */
+            rounds?: number;
             /** Format: date-time */
             createdAt: string;
         };
@@ -1689,6 +1737,70 @@ export interface components {
             distance: number;
             /** @description Whether the grenade landed on another layer than the target. Then it is no hit. */
             otherLevel: boolean;
+        };
+        /** @description A round that the demo has to its end. All times are in seconds since the end of the freeze time. */
+        DemoRound: {
+            /** @description The round of the match, starting with 1. */
+            number: number;
+            /** Format: double */
+            duration: number;
+            /**
+             * Format: double
+             * @description When the bomb was planted. Absent when it was not.
+             */
+            planted?: number;
+        };
+        DemoRoundDetails: {
+            round: components["schemas"]["DemoRound"];
+            plantedAt?: components["schemas"]["StratPoint"];
+            /** @description The players of both sides. */
+            players: components["schemas"]["DemoRoundPlayer"][];
+            /** @description The grenades of both sides in their order, without decoys. */
+            throws: components["schemas"]["DemoRoundThrow"][];
+        };
+        DemoRoundPlayer: {
+            /** @description Tells the players of the demo apart. */
+            id: number;
+            /** @description The name of the player in the demo. */
+            name: string;
+            side: components["schemas"]["TeamSide"];
+            /**
+             * Format: double
+             * @description When the player died. Absent for a player who survived.
+             */
+            died?: number;
+            /** @description The times in which the player had the bomb. */
+            carried: components["schemas"]["DemoRoundSpan"][];
+            /**
+             * @description At least one point. The path ends with the death of the player or the round. Between two
+             *     points the player moved evenly.
+             */
+            path: components["schemas"]["DemoRoundPoint"][];
+        };
+        DemoRoundSpan: {
+            /** Format: double */
+            from: number;
+            /** Format: double */
+            to: number;
+        };
+        DemoRoundPoint: {
+            /** Format: double */
+            time: number;
+            at: components["schemas"]["StratPoint"];
+            /**
+             * Format: double
+             * @description The direction of view in degrees from -180 to 180.
+             */
+            yaw: number;
+        };
+        DemoRoundThrow: {
+            playerId: number;
+            /** Format: double */
+            time: number;
+            grenadeType: components["schemas"]["GrenadeType"];
+            from: components["schemas"]["StratPoint"];
+            to: components["schemas"]["StratPoint"];
+            match?: components["schemas"]["LineupMatch"];
         };
         ResetPasswordRequest: {
             token: string;
@@ -5119,6 +5231,120 @@ export interface operations {
                 };
             };
             /** @description There is no demo with this id among yours (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listDemoRounds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the demo. */
+                id: components["parameters"]["DemoId"];
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rounds in their order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoRound"][];
+                };
+            };
+            /** @description The id is not a UUID (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no demo with this id among yours (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDemoRound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the demo. */
+                id: components["parameters"]["DemoId"];
+                /** @description The number of the round. */
+                number: number;
+            };
+            cookie?: {
+                /**
+                 * @description The session token. Optional in the contract so that a missing cookie is
+                 *     answered with the `unauthenticated` error instead of a request error.
+                 */
+                granata_session?: components["parameters"]["SessionCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The round. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoRoundDetails"];
+                };
+            };
+            /** @description The id is not a UUID or the number is malformed (`invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no valid session (`unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description There is no such round or no demo with this id among yours (`not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;

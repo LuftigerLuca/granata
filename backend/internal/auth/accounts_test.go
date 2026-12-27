@@ -15,6 +15,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/db"
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
+	"github.com/LuftigerLuca/granata/backend/internal/stratplan"
 	"github.com/LuftigerLuca/granata/backend/internal/strats"
 )
 
@@ -121,7 +122,7 @@ func TestAccounts(t *testing.T) {
 	lineup := f.lineup(t, f.bobby, "Vent")
 	f.lineup(t, f.bobby, "Ramp")
 	f.set(t, f.bobby, lineup.ID)
-	must[strats.Strat](t)(f.strats.Create(ctx, f.bobby.ID, strats.New{Map: "nuke", Side: "t", Text: strats.Text{Name: "Rush"}}))
+	must[strats.Strat](t)(f.strats.Create(ctx, f.bobby.ID, strats.New{Map: "nuke", Side: "t", Text: strats.Text{Name: "Rush"}}, stratplan.New()))
 
 	if got := f.account(t, f.alice.ID); !got.Admin || got.Blocked || got.InvitedBy != "" || time.Since(got.CreatedAt) > time.Minute {
 		t.Errorf("alice = %+v", got)
@@ -266,7 +267,7 @@ func TestDeletingAnAccountWithItsContent(t *testing.T) {
 	must[lineups.Media](t)(f.lineups.AddMedia(ctx, f.bobby.Access(), mine.ID, []byte("picture")))
 	set := f.set(t, f.carol, mine.ID, theirs.ID)
 	f.set(t, f.bobby)
-	strat := must[strats.Strat](t)(f.strats.Create(ctx, f.bobby.ID, strats.New{Map: "nuke", Side: "t", Text: strats.Text{Name: "Rush"}}))
+	strat := must[strats.Strat](t)(f.strats.Create(ctx, f.bobby.ID, strats.New{Map: "nuke", Side: "t", Text: strats.Text{Name: "Rush"}}, stratplan.New()))
 	open := must[Invitation](t)(f.CreateInvitation(ctx, uuid.NullUUID{UUID: f.bobby.ID, Valid: true}))
 
 	left, err := f.DeleteAccount(ctx, f.bobby.ID, uuid.NullUUID{})
@@ -318,7 +319,7 @@ func TestDeletingAnAccountTransfersItsContent(t *testing.T) {
 	ownToken := must[string](t)(f.lineups.ShareSet(ctx, f.bobby.ID, ownSet.ID))
 	copySet(f.carol, ownToken)
 	using := f.set(t, f.carol, own.ID)
-	strat := must[strats.Strat](t)(f.strats.Create(ctx, f.bobby.ID, strats.New{Map: "nuke", Side: "t", Text: strats.Text{Name: "Rush"}}))
+	strat := must[strats.Strat](t)(f.strats.Create(ctx, f.bobby.ID, strats.New{Map: "nuke", Side: "t", Text: strats.Text{Name: "Rush"}}, stratplan.New()))
 
 	for name, recipient := range map[string]uuid.UUID{"the account itself": f.bobby.ID, "an unknown account": uuid.New()} {
 		if _, err := f.DeleteAccount(ctx, f.bobby.ID, uuid.NullUUID{UUID: recipient, Valid: true}); !errors.Is(err, ErrInvalidRecipient) {

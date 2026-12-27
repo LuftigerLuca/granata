@@ -98,8 +98,8 @@ A demo is therefore uploaded in parts of 8 MB (`frontend/src/lib/demos/upload.ts
 | `uploading` | parts are missing; deleted after a day without a new one |
 | `waiting` | complete, in the queue |
 | `running` | being processed. After a restart it waits again, at most 3 times |
-| `done` | processed. With the problem `incomplete` or `damaged` when only the throws before it were found |
-| `failed` | no throws, with the problem `incomplete`, `damaged`, `unknown_map` or `internal` |
+| `done` | processed. With the problem `incomplete` or `damaged` when only the throws and rounds before it were found |
+| `failed` | neither throws nor a whole round, with the problem `incomplete`, `damaged`, `unknown_map` or `internal` |
 
 The files are in the directory `demos` in `MEDIA_DIR`. At the start, after every upload and once a minute the worker removes files that no unfinished demo needs.
 
@@ -152,3 +152,41 @@ When several lineups fit, one with the same technique and strength comes first, 
 - Half of them landed at most 23 units apart, 84 % at most 100 and 87 % at most 150. Beyond that there is no clear gain: 200 units give 90 %. A second group at 300 to 450 units are other throws from the same place.
 - With another technique only 55 % of 288 pairs landed within 150 units, so the technique is a good way to choose between lineups.
 - The altitude of the throw positions differed by more than 50 units in 1 of 2858 pairs, so the layer is enough.
+
+## Rounds
+
+The parser also follows the players, because the file is deleted after the processing (`backend/internal/demofile/round.go`):
+
+- **Which rounds:** those that the demo has from their start to their end, without the warmup. A demo that is cut off or damaged keeps the rounds before that. A round that was started over, e.g. from a backup, replaces the first try.
+- **Times:** start, end of the freeze time and end of the round, the plant and the death of every player, all in ticks (64 per second).
+- **Paths:** from the end of the freeze time to the death or the end of the round, eight positions per second with the direction of view.
+- **Bomb:** who had it from when to when, and where it was planted.
+
+Every round is a row in `demo_rounds` (migration `00022_demo_rounds.sql`). The players and their paths are one JSON document in it (`backend/internal/demoround`), which names the levels by their slug. `demo_throws.player_id` says which of the players threw, because names are not unique. `demo_imports.rounds` counts the rounds; it is `NULL` for demos from before this, and the page says that they have to be uploaded again.
+
+Like the throws, the rounds are only visible to the owner of the demo (`GET /demos/{id}/rounds` and `GET /demos/{id}/rounds/{number}`) and are deleted with it.
+
+**Simplified paths.** A point is left out when the ones around it tell the same: at every moment the path is at most 16 units (half the width of a player) and 30 degrees away from the recorded track. The points on both sides of a change of the level always stay. Less than half a second on another level does not count, because it is a jump next to the border.
+
+**Storage,** measured on 2026-12-27 with 8 public demos from [akiver/cs-demos](https://gitlab.com/akiver/cs-demos) (67 to 473 MB, 153 rounds on Nuke, Train, Vertigo, Ancient and Mirage), as Postgres stores the column (compressed):
+
+| Tolerance | Points left | Per demo | All 8 demos |
+|---|---|---|---|
+| 8 units, 15 degrees | 27 % | 68 to 412 KB | 2.1 MB |
+| **16 units, 30 degrees** | 17 % | **45 to 273 KB** | 1.4 MB |
+| 16 units, any direction | 15 % | 40 to 237 KB | 1.2 MB |
+
+That is about 9 KB per round. With the chosen tolerance no player has more than 55 points in 20 seconds, so a usual phase stays below the 100 points of a path in a strat.
+
+## From rounds to strats
+
+`/demos/{id}/strat` makes a strat of one side of a round. The conversion runs in the browser (`frontend/src/lib/demos/round-strat.ts`), so the preview follows every change at once. `POST /strats` takes the finished plan and checks it like every other one. The strat is an ordinary one without a link to the demo.
+
+- **Phases:** the proposal is one every 20 seconds and a cut at the first full second after the plant; cuts less than 5 seconds from the plant or the end are left out. Very long rounds get longer phases, so that there are at most 20. The owner can move, remove and add cuts.
+- **Players:** the slots have no names, because everybody can read a strat. Only the page with the preview says who is who.
+- **Paths:** cut at the times of the phases and simplified again to 20 units seen from above. Who stays within 40 units has no path. A path ends with the death, and the note of the player says when. The view is the one at the end of the phase.
+- **Throws:** those between the end of the freeze time and the end of the round, without decoys. A throw that is known and landed on target (see [Known lineups](#known-lineups)) is linked to its lineup, and the strat then takes the places of the lineup, which can be up to 50 units (throw) and 150 units (target) from those in the preview. A known throw that missed keeps its own places and has no link.
+- **Bomb:** the carrier is the last one who had it in the phase. The planted bomb is in the phase of the plant and all after it, also for the CT side.
+- **What does not fit:** a sixth player (somebody was replaced during the round), more than 10 throws of a player in a phase, and paths that need more than 100 points are named on the page.
+
+A strat has no times, so playing it shows the ways but not the pauses.

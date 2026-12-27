@@ -59,7 +59,7 @@ func input(mapSlug string, side dbgen.TeamSide, name string) strats.New {
 
 func mustCreate(t *testing.T, svc *strats.Service, owner uuid.UUID, in strats.New) strats.Strat {
 	t.Helper()
-	s, err := svc.Create(ctx, owner, in)
+	s, err := svc.Create(ctx, owner, in, stratplan.New())
 	if err != nil {
 		t.Fatalf("Create() = %v", err)
 	}
@@ -119,6 +119,37 @@ func TestCreate(t *testing.T) {
 	}
 }
 
+func TestCreateWithAPlan(t *testing.T) {
+	svc, lineupSvc, _ := fixture(t)
+	lineup := mustLineup(t, lineupSvc, bobby, "nuke")
+
+	strat, err := svc.Create(ctx, alice, input("nuke", "t", "Round 3"), planWith(lineup))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, plan, err := svc.Get(ctx, member(alice), strat.ID)
+	if err != nil || plan.Players[0].Name != "Entry" || len(plan.Phases[0].Moves[0].Path) != 2 || plan.Phases[0].Throws[0].LineupTitle != "Vent smoke" {
+		t.Errorf("Get() = %+v, %v, want the plan with its lineup", plan, err)
+	}
+
+	broken := planWith(lineup)
+	broken.Phases[0].Moves[0].Path[0].Layer = "attic"
+	for want, tc := range map[string]struct {
+		mapSlug string
+		plan    stratplan.Plan
+	}{
+		"on another map": {"mirage", planWith(lineup)},
+		"no layer":       {"nuke", broken},
+	} {
+		if _, err := svc.Create(ctx, alice, input(tc.mapSlug, "t", "x"), tc.plan); !errors.Is(err, strats.ErrInvalidInput) || !strings.Contains(err.Error(), want) {
+			t.Errorf("Create() = %v, want ErrInvalidInput containing %q", err, want)
+		}
+	}
+	if list, err := svc.List(ctx, member(alice), strats.Filter{}); err != nil || len(list) != 1 {
+		t.Errorf("List() = %+v, %v, want only the valid strat", list, err)
+	}
+}
+
 func TestInvalidInput(t *testing.T) {
 	svc, _, _ := fixture(t)
 	long := input("nuke", "t", "x")
@@ -135,7 +166,7 @@ func TestInvalidInput(t *testing.T) {
 		`unknown map "atlantis"`:        input("atlantis", "t", "x"),
 		"name and the description must": input("nuke", "t", "\xff"),
 	} {
-		if _, err := svc.Create(ctx, alice, in); !errors.Is(err, strats.ErrInvalidInput) || !strings.Contains(err.Error(), want) {
+		if _, err := svc.Create(ctx, alice, in, stratplan.New()); !errors.Is(err, strats.ErrInvalidInput) || !strings.Contains(err.Error(), want) {
 			t.Errorf("Create() = %v, want ErrInvalidInput containing %q", err, want)
 		}
 	}
@@ -341,7 +372,10 @@ func TestADatabaseFailureIsReported(t *testing.T) {
 			testutil.SweepDBFaults(t, pool, func(db *testutil.FaultDB) error { return op(strats.NewService(db)) })
 		})
 	}
-	sweep("create", func(s *strats.Service) error { _, err := s.Create(ctx, alice, input("nuke", "t", "B")); return err })
+	sweep("create", func(s *strats.Service) error {
+		_, err := s.Create(ctx, alice, input("nuke", "t", "B"), planWith(lineup))
+		return err
+	})
 	sweep("list", func(s *strats.Service) error { _, err := s.List(ctx, member(alice), strats.Filter{}); return err })
 	sweep("get", func(s *strats.Service) error { _, _, err := s.Get(ctx, member(alice), strat.ID); return err })
 	sweep("update", func(s *strats.Service) error {

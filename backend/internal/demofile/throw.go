@@ -37,6 +37,8 @@ type Throw struct {
 	Round  int
 	Tick   int
 	Player string
+	// PlayerID is the ID of the player in the rounds.
+	PlayerID int
 
 	GrenadeType dbgen.GrenadeType
 	Side        dbgen.TeamSide
@@ -135,7 +137,7 @@ func speedBefore(history []sample) float64 {
 		earlier := history[i]
 		if ticks := last.tick - earlier.tick; ticks >= speedTicks {
 			distance := math.Hypot(last.position.X-earlier.position.X, last.position.Y-earlier.position.Y)
-			return distance / float64(ticks) * ticksPerSecond
+			return distance / float64(ticks) * TicksPerSecond
 		}
 	}
 	return 0

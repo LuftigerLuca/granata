@@ -78,8 +78,11 @@ type Import struct {
 	Problem dbgen.DemoProblem
 	// Map is the slug of the map and Throws the number of grenade throws that were found.
 	// Both are empty until the demo is done.
-	Map       string
-	Throws    int
+	Map    string
+	Throws int
+	// Rounds is the number of rounds that can become a strat. It is nil until the demo is done, and
+	// for a demo that was processed before Granata read rounds.
+	Rounds    *int
 	CreatedAt time.Time
 }
 
@@ -216,7 +219,7 @@ func (s *Service) Throws(ctx context.Context, owner, id uuid.UUID) ([]Throw, err
 		throws[i] = Throw{
 			ID: t.ID, ThrowLayer: row.ThrowLayerSlug, TargetLayer: row.TargetLayerSlug,
 			Throw: demofile.Throw{
-				Round: int(t.Round), Tick: int(t.Tick), Player: t.Player,
+				Round: int(t.Round), Tick: int(t.Tick), Player: t.Player, PlayerID: int(t.PlayerID.Int32),
 				GrenadeType: t.GrenadeType, Side: t.Side, Technique: t.Technique, Strength: t.Strength,
 				Position: demofile.Position{X: t.ThrowX, Y: t.ThrowY, Z: t.ThrowZ},
 				Target:   demofile.Position{X: t.TargetX, Y: t.TargetY, Z: t.TargetZ},
@@ -301,10 +304,14 @@ func (s *Service) removeFile(ctx context.Context, name string) {
 }
 
 func toImport(row dbgen.DemoImport) Import {
-	return Import{
+	demo := Import{
 		ID: row.ID, FileName: row.FileName, Size: row.Size, Received: row.Received,
 		Status: row.Status, Problem: row.Problem.DemoProblem, CreatedAt: row.CreatedAt.Time,
 	}
+	if row.Rounds.Valid {
+		demo.Rounds = new(int(row.Rounds.Int32))
+	}
+	return demo
 }
 
 func withResult(row dbgen.DemoImport, mapSlug string, throws int64) Import {

@@ -43,6 +43,7 @@ The app is private for now: access is invitation-only.
 - Upload a CS2 demo (`.dem`) and pick grenade throws from it
 - Position, angles, trajectory and landing point are extracted, so lineups need no manual input
 - See which throws are already in the library and whether they landed on target
+- Make a strat from a round: one side with its paths, throws and the bomb, divided into phases
 
 ### Later
 - Export from a practice server

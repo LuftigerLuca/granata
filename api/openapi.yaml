@@ -2256,6 +2256,90 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /demos/{id}/rounds:
+    get:
+      operationId: listDemoRounds
+      summary: The rounds of a demo
+      description: |
+        The rounds that the demo has to their end, without the warmup. The list is empty until the
+        demo is done and for demos without `rounds`.
+      tags: [demos]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/DemoId"
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The rounds in their order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DemoRound"
+        "400":
+          description: The id is not a UUID (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no demo with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /demos/{id}/rounds/{number}:
+    get:
+      operationId: getDemoRound
+      summary: A round of a demo
+      description: |
+        What everybody did in the round, to make a strat of it.
+      tags: [demos]
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/DemoId"
+        - name: number
+          in: path
+          required: true
+          description: The number of the round.
+          schema:
+            type: integer
+            format: int32
+        - $ref: "#/components/parameters/SessionCookie"
+      responses:
+        "200":
+          description: The round.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DemoRoundDetails"
+        "400":
+          description: The id is not a UUID or the number is malformed (`invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: There is no valid session (`unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: There is no such round or no demo with this id among yours (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /admin/users:
     get:
       operationId: listAccounts
@@ -3246,6 +3330,10 @@ components:
         description:
           type: string
           description: At most 4000 characters. Empty if left out.
+        plan:
+          description: The plan to start with, e.g. from a round of a demo. Five players and an empty phase if left out.
+          allOf:
+            - $ref: "#/components/schemas/StratPlan"
     StratInput:
       type: object
       required: [version, name, description, plan]
@@ -3657,7 +3745,7 @@ components:
         Why a demo failed: the file ends too early (`incomplete`), is `damaged`, is on a
         map that Granata does not have (`unknown_map`), or something went wrong on the
         server (`internal`). A demo that is `done` can be `incomplete` or `damaged` as
-        well; then only the throws before the problem were found.
+        well; then only the throws and rounds before the problem were found.
       type: string
       enum: [incomplete, damaged, unknown_map, internal]
     Demo:
@@ -3687,6 +3775,11 @@ components:
         throws:
           type: integer
           description: The number of grenade throws that were found, as soon as the demo is done.
+        rounds:
+          type: integer
+          description: |
+            The number of rounds that can become a strat, as soon as the demo is done. Absent for a
+            demo that was processed before Granata read rounds; it has to be uploaded again for that.
         createdAt:
           type: string
           format: date-time
@@ -3752,6 +3845,107 @@ components:
         otherLevel:
           type: boolean
           description: Whether the grenade landed on another layer than the target. Then it is no hit.
+    DemoRound:
+      description: A round that the demo has to its end. All times are in seconds since the end of the freeze time.
+      type: object
+      required: [number, duration]
+      properties:
+        number:
+          type: integer
+          description: The round of the match, starting with 1.
+        duration:
+          type: number
+          format: double
+        planted:
+          type: number
+          format: double
+          description: When the bomb was planted. Absent when it was not.
+    DemoRoundDetails:
+      type: object
+      required: [round, players, throws]
+      properties:
+        round:
+          $ref: "#/components/schemas/DemoRound"
+        plantedAt:
+          $ref: "#/components/schemas/StratPoint"
+        players:
+          type: array
+          description: The players of both sides.
+          items:
+            $ref: "#/components/schemas/DemoRoundPlayer"
+        throws:
+          type: array
+          description: The grenades of both sides in their order, without decoys.
+          items:
+            $ref: "#/components/schemas/DemoRoundThrow"
+    DemoRoundPlayer:
+      type: object
+      required: [id, name, side, carried, path]
+      properties:
+        id:
+          type: integer
+          description: Tells the players of the demo apart.
+        name:
+          type: string
+          description: The name of the player in the demo.
+        side:
+          $ref: "#/components/schemas/TeamSide"
+        died:
+          type: number
+          format: double
+          description: When the player died. Absent for a player who survived.
+        carried:
+          type: array
+          description: The times in which the player had the bomb.
+          items:
+            $ref: "#/components/schemas/DemoRoundSpan"
+        path:
+          type: array
+          description: |
+            At least one point. The path ends with the death of the player or the round. Between two
+            points the player moved evenly.
+          items:
+            $ref: "#/components/schemas/DemoRoundPoint"
+    DemoRoundSpan:
+      type: object
+      required: [from, to]
+      properties:
+        from:
+          type: number
+          format: double
+        to:
+          type: number
+          format: double
+    DemoRoundPoint:
+      type: object
+      required: [time, at, yaw]
+      properties:
+        time:
+          type: number
+          format: double
+        at:
+          $ref: "#/components/schemas/StratPoint"
+        yaw:
+          type: number
+          format: double
+          description: The direction of view in degrees from -180 to 180.
+    DemoRoundThrow:
+      type: object
+      required: [playerId, time, grenadeType, from, to]
+      properties:
+        playerId:
+          type: integer
+        time:
+          type: number
+          format: double
+        grenadeType:
+          $ref: "#/components/schemas/GrenadeType"
+        from:
+          $ref: "#/components/schemas/StratPoint"
+        to:
+          $ref: "#/components/schemas/StratPoint"
+        match:
+          $ref: "#/components/schemas/LineupMatch"
     ResetPasswordRequest:
       type: object
       required: [token, password]

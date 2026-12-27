@@ -33,7 +33,7 @@ export function splitByLayer(
   return runs;
 }
 
-function distanceToLine(p: Point, a: Point, b: Point) {
+export function distanceToLine(p: Point, a: Point, b: Point) {
   const length = Math.hypot(b.x - a.x, b.y - a.y);
   if (length === 0) {
     return Math.hypot(p.x - a.x, p.y - a.y);
