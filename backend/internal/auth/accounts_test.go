@@ -21,9 +21,12 @@ import (
 // memoryFiles stands in for the storage of the screenshots.
 type memoryFiles struct{ names []string }
 
-func (f *memoryFiles) Write(name string, _ []byte) error { f.names = append(f.names, name); return nil }
-func (f *memoryFiles) Read(string) ([]byte, error)       { return []byte("picture"), nil }
-func (f *memoryFiles) Remove(string) error               { return nil }
+func (f *memoryFiles) Write(_ context.Context, name string, _ []byte) error {
+	f.names = append(f.names, name)
+	return nil
+}
+func (f *memoryFiles) Read(context.Context, string) ([]byte, error) { return []byte("picture"), nil }
+func (f *memoryFiles) Remove(context.Context, ...string) error      { return nil }
 
 // accountsFixture has the admin alice and the users bobby and carol.
 type accountsFixture struct {

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"strings"
@@ -685,8 +686,15 @@ func requestError(w http.ResponseWriter, _ *http.Request, _ error) {
 	writeError(w, http.StatusBadRequest, "invalid_request", "The request is malformed.")
 }
 
-// responseError answers when an operation failed unexpectedly.
-func responseError(w http.ResponseWriter, _ *http.Request, _ error) {
+// responseError answers when an operation failed unexpectedly. All operations that need the
+// files of the screenshots share the answer for a storage that is down.
+func responseError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, lineups.ErrStorage) {
+		// The route and not the path, which has the token of a shared lineup or set.
+		slog.ErrorContext(r.Context(), "the storage of the screenshots failed", "route", r.Pattern, "error", err)
+		writeError(w, http.StatusServiceUnavailable, "storage_unavailable", "The screenshots are not available right now. Try again later.")
+		return
+	}
 	writeError(w, http.StatusInternalServerError, "internal_error", "Something went wrong.")
 }
 

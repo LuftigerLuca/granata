@@ -17,6 +17,10 @@ type dir struct {
 
 func (d dir) Size() (int64, error) { return d.size, d.err }
 
+type bucket struct{ dir }
+
+func (b bucket) Size(context.Context) (int64, error) { return b.dir.Size() }
+
 func TestMeasure(t *testing.T) {
 	ctx := context.Background()
 	pool, err := db.Connect(ctx, testutil.StartPostgres(t))
@@ -25,19 +29,21 @@ func TestMeasure(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 
-	got, err := usage.NewService(pool, dir{size: 12}, dir{size: 34}).Measure(ctx)
-	if err != nil || got.Screenshots != 12 || got.Demos != 34 || got.Database < 1_000_000 {
+	got, err := usage.NewService(pool, bucket{dir{size: 12}}, dir{size: 34}).Measure(ctx)
+	if err != nil || got.Screenshots == nil || *got.Screenshots != 12 || got.Demos != 34 || got.Database < 1_000_000 {
 		t.Errorf("Measure() = %+v, %v", got, err)
 	}
 
 	testutil.SweepDBFaults(t, pool, func(db *testutil.FaultDB) error {
-		_, err := usage.NewService(db, dir{}, dir{}).Measure(ctx)
+		_, err := usage.NewService(db, bucket{}, dir{}).Measure(ctx)
 		return err
 	})
 	broken := dir{err: errors.New("disk failure")}
-	for _, svc := range []*usage.Service{usage.NewService(pool, broken, dir{}), usage.NewService(pool, dir{}, broken)} {
-		if _, err := svc.Measure(ctx); !errors.Is(err, broken.err) {
-			t.Errorf("Measure() with a broken disk = %v", err)
-		}
+	if _, err := usage.NewService(pool, bucket{}, broken).Measure(ctx); !errors.Is(err, broken.err) {
+		t.Errorf("Measure() with a broken disk = %v", err)
+	}
+	got, err = usage.NewService(pool, bucket{broken}, dir{size: 34}).Measure(ctx)
+	if err != nil || got.Screenshots != nil || got.Demos != 34 {
+		t.Errorf("Measure() without the bucket = %+v, %v, want the rest", got, err)
 	}
 }

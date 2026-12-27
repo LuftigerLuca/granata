@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/cookiejar"
@@ -23,6 +25,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/app"
 	"github.com/LuftigerLuca/granata/backend/internal/auth"
 	"github.com/LuftigerLuca/granata/backend/internal/db"
+	"github.com/LuftigerLuca/granata/backend/internal/storage"
 	"github.com/LuftigerLuca/granata/backend/internal/testutil"
 )
 
@@ -41,13 +44,15 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
+// envFrom adds what most tests do not care about. Nothing listens at the address of the bucket,
+// which must not keep the backend from working.
 func envFrom(env map[string]string) func(string) string {
-	return func(key string) string {
-		if value, ok := env[key]; ok || key != "MEDIA_DIR" {
-			return value
-		}
-		return mediaDir
+	values := map[string]string{
+		"MEDIA_DIR": mediaDir, "S3_ENDPOINT": "http://127.0.0.1:1", "S3_REGION": "us-east-1",
+		"S3_BUCKET": "screenshots", "S3_ACCESS_KEY": "granata", "S3_SECRET_KEY": "secret",
 	}
+	maps.Copy(values, env)
+	return func(key string) string { return values[key] }
 }
 
 func freeAddr(t *testing.T) string {
@@ -499,6 +504,74 @@ func TestLineupsBelongToTheirOwner(t *testing.T) {
 	}
 	if status, _ := alice.call(http.MethodGet, "/lineups/"+id, nil); status != http.StatusNotFound {
 		t.Errorf("a read after deleting = %d, want 404", status)
+	}
+}
+
+func TestMigrateMediaMovesTheScreenshotsToTheBucket(t *testing.T) {
+	ctx := context.Background()
+	url, bucket, dir := testutil.StartPostgres(t), testutil.StartS3(t), t.TempDir()
+	env := envFrom(map[string]string{
+		"DATABASE_URL": url, "MEDIA_DIR": dir, "S3_ENDPOINT": bucket.Endpoint,
+		"S3_BUCKET": bucket.Bucket, "S3_SECRET_KEY": bucket.SecretKey,
+	})
+	run := func() (string, error) {
+		var out bytes.Buffer
+		err := app.Execute(ctx, []string{"migrate-media"}, env, &out, discardLogger())
+		return out.String(), err
+	}
+	if out, err := run(); err != nil || out != "0 copied, 0 skipped, 0 missing\n" {
+		t.Fatalf("without screenshots = %q, %v", out, err)
+	}
+
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	for _, stmt := range []string{
+		`INSERT INTO users (id, username, password_hash) VALUES ('00000000-0000-0000-0000-0000000000a1', 'alice', 'hash')`,
+		`INSERT INTO lineups (id, owner_id, map_id, title, grenade_type, side, technique, strength,
+		   throw_layer_id, throw_x, throw_y, target_layer_id, target_x, target_y, pitch, yaw)
+		 SELECT '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000a1', m.id, 'Smoke',
+		   'smoke', 't', 'standing', 'left_click', l.id, 0, 0, l.id, 0, 0, 0, 0
+		 FROM maps m JOIN map_layers l ON l.map_id = m.id WHERE m.slug = 'mirage' LIMIT 1`,
+		`INSERT INTO lineup_media (lineup_id, kind, storage_path, position)
+		 VALUES ('00000000-0000-0000-0000-0000000000b1', 'image', 'a.webp', 1), ('00000000-0000-0000-0000-0000000000b1', 'image', 'b.webp', 2)`,
+	} {
+		if _, err := conn.Exec(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "a.webp"), []byte("picture"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if out, err := run(); err == nil || out != "missing: b.webp\n1 copied, 0 skipped, 1 missing\n" {
+		t.Errorf("with a missing file = %q, %v, want an error", out, err)
+	}
+	if data, err := storage.NewBucket(bucket).Read(ctx, "a.webp"); err != nil || string(data) != "picture" {
+		t.Errorf("in the bucket = %q, %v", data, err)
+	}
+	if data, err := fs.ReadFile(os.DirFS(dir), "a.webp"); err != nil || string(data) != "picture" {
+		t.Errorf("the original = %q, %v, want it unchanged", data, err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "b.webp"), []byte("another"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := run(); err != nil || out != "1 copied, 1 skipped, 0 missing\n" {
+		t.Errorf("again = %q, %v", out, err)
+	}
+}
+
+func TestMigrateMediaFailures(t *testing.T) {
+	url := testutil.StartPostgres(t)
+	for name, env := range map[string]map[string]string{
+		"no database":  {},
+		"no directory": {"DATABASE_URL": url, "MEDIA_DIR": "/dev/null/media"},
+	} {
+		if err := app.MigrateMedia(context.Background(), envFrom(env), io.Discard); err == nil {
+			t.Errorf("%s: MigrateMedia() = nil, want an error", name)
+		}
 	}
 }
 

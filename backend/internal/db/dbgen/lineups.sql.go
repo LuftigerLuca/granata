@@ -232,6 +232,42 @@ func (q *Queries) GetMediaPath(ctx context.Context, arg GetMediaPathParams) (str
 	return storage_path, err
 }
 
+const isMediaPathUsed = `-- name: IsMediaPathUsed :one
+SELECT EXISTS (SELECT 1 FROM lineup_media WHERE storage_path = $1)
+`
+
+func (q *Queries) IsMediaPathUsed(ctx context.Context, storagePath string) (bool, error) {
+	row := q.db.QueryRow(ctx, isMediaPathUsed, storagePath)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const listAllImagePaths = `-- name: ListAllImagePaths :many
+SELECT storage_path FROM lineup_media WHERE kind = 'image' ORDER BY storage_path
+`
+
+// For the command that moves the files to another storage.
+func (q *Queries) ListAllImagePaths(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listAllImagePaths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var storage_path string
+		if err := rows.Scan(&storage_path); err != nil {
+			return nil, err
+		}
+		items = append(items, storage_path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLineups = `-- name: ListLineups :many
 SELECT l.id, l.owner_id, l.map_id, l.throw_layer_id, l.target_layer_id, l.title, l.description, l.grenade_type, l.side, l.technique, l.strength, l.throw_x, l.throw_y, l.throw_z, l.target_x, l.target_y, l.target_z, l.pitch, l.yaw, l.created_at, l.updated_at, l.share_token, l.copied_from_id, l.copied_from_owner, m.slug AS map_slug, tl.slug AS throw_layer_slug, gl.slug AS target_layer_slug, u.username AS owner_name
 FROM lineups l

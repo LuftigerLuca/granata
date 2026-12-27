@@ -794,8 +794,10 @@ type StorageUsage struct {
 	Database int64 `json:"database"`
 
 	// Demos The files of demos that are not processed yet. They are deleted afterwards.
-	Demos       int64 `json:"demos"`
-	Screenshots int64 `json:"screenshots"`
+	Demos int64 `json:"demos"`
+
+	// Screenshots Absent while the storage of the screenshots is not reachable.
+	Screenshots *int64 `json:"screenshots,omitempty"`
 }
 
 // Strat A plan for a team on one side of a map.
@@ -7038,6 +7040,20 @@ func (response AddLineupMedia415JSONResponse) VisitAddLineupMediaResponse(w http
 	return err
 }
 
+type AddLineupMedia503JSONResponse Error
+
+func (response AddLineupMedia503JSONResponse) VisitAddLineupMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteLineupMediaRequestObject struct {
 	Id      LineupId `json:"id"`
 	MediaId MediaId  `json:"mediaId"`
@@ -7178,6 +7194,20 @@ func (response GetLineupMedia404JSONResponse) VisitGetLineupMediaResponse(w http
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLineupMedia503JSONResponse Error
+
+func (response GetLineupMedia503JSONResponse) VisitGetLineupMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -8339,6 +8369,20 @@ func (response CopySharedLineup404JSONResponse) VisitCopySharedLineupResponse(w 
 	return err
 }
 
+type CopySharedLineup503JSONResponse Error
+
+func (response CopySharedLineup503JSONResponse) VisitCopySharedLineupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSharedLineupMediaRequestObject struct {
 	Token   ShareToken `json:"token"`
 	MediaId MediaId    `json:"mediaId"`
@@ -8419,6 +8463,20 @@ func (response GetSharedLineupMedia404JSONResponse) VisitGetSharedLineupMediaRes
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSharedLineupMedia503JSONResponse Error
+
+func (response GetSharedLineupMedia503JSONResponse) VisitGetSharedLineupMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -8539,6 +8597,20 @@ func (response CopySharedSet404JSONResponse) VisitCopySharedSetResponse(w http.R
 	return err
 }
 
+type CopySharedSet503JSONResponse Error
+
+func (response CopySharedSet503JSONResponse) VisitCopySharedSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSharedSetMediaRequestObject struct {
 	Token   ShareToken `json:"token"`
 	MediaId MediaId    `json:"mediaId"`
@@ -8619,6 +8691,20 @@ func (response GetSharedSetMedia404JSONResponse) VisitGetSharedSetMediaResponse(
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSharedSetMedia503JSONResponse Error
+
+func (response GetSharedSetMedia503JSONResponse) VisitGetSharedSetMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }

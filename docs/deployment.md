@@ -15,7 +15,7 @@ You need Docker with Compose, a domain that points to the server, and the open p
 mkdir granata && cd granata
 curl -fLO https://raw.githubusercontent.com/LuftigerLuca/granata/main/deploy/docker-compose.yml
 curl -fL -o .env https://raw.githubusercontent.com/LuftigerLuca/granata/main/deploy/.env.example
-# Set POSTGRES_PASSWORD and DOMAIN in .env, then:
+# Set POSTGRES_PASSWORD, S3_SECRET_KEY and DOMAIN in .env, then:
 docker compose up -d --wait
 docker compose exec -T backend server invite   # prints the code for the first account
 ```
@@ -42,6 +42,12 @@ Remove `COMPOSE_PROFILES` and `DOMAIN` from `.env`. Caddy does not start then, a
 
 There has to be exactly one proxy in front. With more, for example a CDN, change `TRUSTED_PROXIES` in `docker-compose.yml` to their number.
 
+## Screenshots
+
+The screenshots are in an S3 bucket. `docker-compose.yml` runs VersityGW for it, which keeps them in the volume `s3-data` and is only reachable for the backend. The backend creates the bucket with the first screenshot. Without the S3 service Granata keeps running, only the screenshots are missing and cannot be added.
+
+To use a bucket of another provider, create it there and set the values `S3_...` in `.env` (see [.env.example](../deploy/.env.example)). Granata does not copy the screenshots from one bucket to the other. The service `s3` still runs, but it is not used.
+
 ## Update
 
 ```sh
@@ -50,11 +56,40 @@ docker compose pull && docker compose up -d --wait
 
 The backend migrates the database when it starts. Make a backup first. To stay on one version, set `GRANATA_VERSION` to the full hash of a commit on `main`.
 
+### From a version without S3
+
+Until December 2026 the screenshots were files in the volume `media-data`. The update needs the new `docker-compose.yml`, a secret and one command that copies them:
+
+```sh
+curl -fLO https://raw.githubusercontent.com/LuftigerLuca/granata/main/deploy/docker-compose.yml
+echo "S3_SECRET_KEY=$(openssl rand -hex 16)" >> .env
+docker compose pull && docker compose up -d --wait
+docker compose exec -T backend server migrate-media
+```
+
+Own changes belong in `docker-compose.override.yml`, because the first command replaces the file. The old screenshots are missing in the app until the last command is done. It prints how many it copied, skipped (already in the bucket) and did not find, and it fails when one is missing or cannot be copied. It can run again at any time.
+
+It leaves the old files where they are. Once all screenshots show up in the app and a backup exists, delete them:
+
+```sh
+docker compose exec -T backend find /var/lib/granata/media -maxdepth 1 -name '*.webp' -delete
+```
+
 ## Backup
 
 ```sh
 docker compose exec -T db pg_dump -U granata granata > granata.sql
-docker compose exec -T backend tar -C /var/lib/granata/media -cf - . > media.tar
+docker compose exec -T s3 tar -C /data -cf - . > screenshots.tar
 ```
+
+The second command replaces the one for `media.tar` from before: the volume `media-data` only has demos that wait for their processing. With an external bucket, its provider is responsible for the backup.
+
+To bring the screenshots back into an empty installation:
+
+```sh
+docker compose exec -T s3 tar -C /data -xf - < screenshots.tar
+```
+
+The database and the screenshots are on the same server as the app. Keep the backup somewhere else.
 
 `docker compose down` keeps the data. **`docker compose down -v` deletes it.**

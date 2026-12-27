@@ -1682,8 +1682,11 @@ export interface components {
             createdAt: string;
         };
         StorageUsage: {
-            /** Format: int64 */
-            screenshots: number;
+            /**
+             * Format: int64
+             * @description Absent while the storage of the screenshots is not reachable.
+             */
+            screenshots?: number;
             /**
              * Format: int64
              * @description The files of demos that are not processed yet. They are deleted afterwards.
@@ -3767,6 +3770,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The storage of the screenshots is not reachable (`storage_unavailable`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getLineupMedia: {
@@ -3820,6 +3832,15 @@ export interface operations {
             };
             /** @description There is no such screenshot (`not_found`). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The storage of the screenshots is not reachable (`storage_unavailable`). */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4376,6 +4397,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The storage of the screenshots is not reachable (`storage_unavailable`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getSharedLineupMedia: {
@@ -4429,6 +4459,15 @@ export interface operations {
             };
             /** @description The token is unknown or was revoked, or it does not lead to this screenshot (`not_found`). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The storage of the screenshots is not reachable (`storage_unavailable`). */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4539,6 +4578,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The storage of the screenshots is not reachable (`storage_unavailable`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getSharedSetMedia: {
@@ -4592,6 +4640,15 @@ export interface operations {
             };
             /** @description The token is unknown or was revoked, or it does not lead to this screenshot (`not_found`). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The storage of the screenshots is not reachable (`storage_unavailable`). */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

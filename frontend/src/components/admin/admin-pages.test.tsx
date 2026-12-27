@@ -322,6 +322,18 @@ describe("the demos and the storage", () => {
     expect(screen.getByText("There are no demos.")).toBeInTheDocument();
   });
 
+  it("say when the screenshots cannot be measured", async () => {
+    queries.getStorage.mockResolvedValue({ demos: 0, database: 9_000_000 });
+    render(await AllDemosContent());
+
+    expect(
+      screen.getByText("Screenshots").nextElementSibling,
+    ).toHaveTextContent("Not available");
+    expect(screen.getByText("Database").nextElementSibling).toHaveTextContent(
+      "9 MB",
+    );
+  });
+
   it("list the demos of everybody, which can be deleted", async () => {
     const demo = {
       id: "7",

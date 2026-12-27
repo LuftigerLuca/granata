@@ -1,8 +1,10 @@
 package server_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strings"
 	"testing"
@@ -187,5 +189,19 @@ func TestSharedContentThatIsNotInTheLibrary(t *testing.T) {
 		if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "libraryId") {
 			t.Errorf("%s = %d %s, want no library id", path, rec.Code, rec.Body)
 		}
+	}
+}
+
+func TestAFailureOfTheStorageIsLoggedWithoutTheToken(t *testing.T) {
+	var log bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	defer slog.SetDefault(before)
+
+	h := newLineupServer(&fakeLineups{err: lineups.ErrStorage}, &fakeAuth{})
+	send(h, http.MethodGet, sharedLineupPath+sharedMedia, "", true)
+
+	if got := log.String(); !strings.Contains(got, "/shared/lineups/{token}/media") || strings.Contains(got, shareToken) {
+		t.Errorf("log = %q, want the route without the token", got)
 	}
 }

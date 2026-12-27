@@ -598,7 +598,7 @@ func TestADatabaseFailureIsReported(t *testing.T) {
 	sweep("read media", func(s *lineups.Service) error {
 		// The services of the sweep start without files, so finding the row is the end.
 		_, err := s.ReadMedia(ctx, existing.ID, media.ID)
-		if errors.Is(err, errNoFile) {
+		if errors.Is(err, lineups.ErrNotFound) {
 			return nil
 		}
 		return err
