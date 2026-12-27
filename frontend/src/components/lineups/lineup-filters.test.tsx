@@ -17,6 +17,7 @@ const filters: Filters = {
   tags: ["mid"],
   q: "pipe",
   mine: true,
+  favorites: true,
 };
 const ui = (current: Filters, count = 2) => (
   <LineupFilters
@@ -79,6 +80,19 @@ describe("LineupFilters", () => {
     rerender(ui({ ...NO_FILTERS, mine: true }));
     expect(button("Only mine")).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(button("Only mine"));
+    expectUrl("/maps/nuke");
+  });
+
+  it("shows only the favorites and all again", async () => {
+    const { rerender } = render(ui({ ...NO_FILTERS, mine: true }));
+    expect(button("Only favorites")).toHaveAttribute("aria-pressed", "false");
+
+    await userEvent.click(button("Only favorites"));
+    expectUrl("/maps/nuke?mine=1&favorites=1");
+
+    rerender(ui({ ...NO_FILTERS, favorites: true }));
+    expect(button("Only favorites")).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(button("Only favorites"));
     expectUrl("/maps/nuke");
   });
 

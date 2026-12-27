@@ -292,6 +292,12 @@ paths:
           schema:
             type: boolean
             default: false
+        - name: favorite
+          in: query
+          description: Only your favorites, also among the lineups of others.
+          schema:
+            type: boolean
+            default: false
         - name: limit
           in: query
           description: The size of the page.

@@ -81,6 +81,7 @@ describe("getLineups", () => {
           tags: ["a", "b c"],
           q: "x&y",
           mine: true,
+          favorites: true,
         },
         asFetch(fetchMock),
       ),
@@ -96,6 +97,7 @@ describe("getLineups", () => {
       expect(query.getAll("tag")).toEqual(["a", "b c"]);
       expect(query.get("q")).toBe("x&y");
       expect(query.get("mine")).toBe("true");
+      expect(query.get("favorite")).toBe("true");
     }
   });
 

@@ -42,6 +42,9 @@ JOIN map_layers tl ON tl.id = l.throw_layer_id
 JOIN map_layers gl ON gl.id = l.target_layer_id
 JOIN users u ON u.id = l.owner_id
 WHERE (NOT @mine::boolean OR l.owner_id = @viewer_id)
+  AND (NOT @favorite::boolean OR EXISTS (
+    SELECT 1 FROM lineup_favorites f WHERE f.lineup_id = l.id AND f.user_id = @viewer_id
+  ))
   AND (@map::text = '' OR m.slug = @map::text)
   AND (cardinality(@grenade_types::text[]) = 0 OR l.grenade_type::text = ANY(@grenade_types::text[]))
   AND (@side::text = '' OR l.side::text = @side::text)

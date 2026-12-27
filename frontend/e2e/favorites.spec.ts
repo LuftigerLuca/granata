@@ -54,3 +54,56 @@ test("the star works on the map, on the page of a lineup and in a set", async ({
   const shared = await page.request.get(`/api/shared/sets/${token}`);
   expect((await shared.json()).lineups[0].favorite).toBeUndefined();
 });
+
+test("the map shows only the favorites of the visitor", async ({
+  page,
+  browser,
+}) => {
+  const owner = uniqueUsername();
+  await register(page, owner, createInvitationCode());
+  await createLineup(page, { title: `Smoke of ${owner}` });
+
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await register(other, uniqueUsername(), createInvitationCode());
+  await createLineup(other, { title: "Not marked" });
+  const filter = other.getByRole("button", { name: "Only favorites" });
+  const status = other.getByRole("status");
+
+  await other.goto("/maps/mirage");
+  await filter.click();
+  await expect(other).toHaveURL(/\/maps\/mirage\?favorites=1$/);
+  await expect(status).toHaveText("0 lineups");
+  await expect(other.getByText(/match the filters/)).toBeVisible();
+
+  await filter.click();
+  await expect(other).toHaveURL(/\/maps\/mirage$/);
+  const star = other.getByRole("button", {
+    name: `Favorite Smoke of ${owner}`,
+  });
+  const saved = other.waitForResponse(
+    (response) => response.url().endsWith("/favorite") && response.ok(),
+  );
+  await star.click();
+  await saved;
+
+  // The list and the map show the lineup of somebody else, also after a reload.
+  await filter.click();
+  await expect(status).toHaveText("1 lineup");
+  await other.reload();
+  await expect(filter).toHaveAttribute("aria-pressed", "true");
+  await expect(status).toHaveText("1 lineup");
+  await expect(star).toBeVisible();
+  await expect(
+    other.locator("[data-grenade]").and(other.locator("[data-marker] *")),
+  ).toHaveCount(1);
+
+  // The favorites of one visitor are none of the owner.
+  await page.goto("/maps/mirage?favorites=1");
+  await expect(page.getByRole("status")).toHaveText("0 lineups");
+
+  // Without the star it leaves the list at once.
+  await star.click();
+  await expect(status).toHaveText("0 lineups");
+  await context.close();
+});

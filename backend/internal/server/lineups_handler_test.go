@@ -290,12 +290,12 @@ func TestListLineups(t *testing.T) {
 
 	t.Run("passes the filters on", func(t *testing.T) {
 		f := &fakeLineups{}
-		path := "/lineups?map=nuke&grenadeType=smoke&grenadeType=he&side=ct&tag=a-site&tag=retake&q=vent%20x&mine=true&limit=7&offset=14"
+		path := "/lineups?map=nuke&grenadeType=smoke&grenadeType=he&side=ct&tag=a-site&tag=retake&q=vent%20x&mine=true&favorite=true&limit=7&offset=14"
 		rec := send(newLineupServer(f, &fakeAuth{}), http.MethodGet, path, "", true)
 
 		want := lineups.Filter{
 			Map: "nuke", GrenadeTypes: []dbgen.GrenadeType{dbgen.GrenadeTypeSmoke, dbgen.GrenadeTypeHe}, Side: dbgen.TeamSideCt,
-			Tags: []string{"a-site", "retake"}, Search: "vent x", Mine: true, Limit: 7, Offset: 14,
+			Tags: []string{"a-site", "retake"}, Search: "vent x", Mine: true, Favorite: true, Limit: 7, Offset: 14,
 		}
 		if rec.Code != http.StatusOK || !reflect.DeepEqual(f.filter, want) {
 			t.Errorf("status = %d, filter = %+v, want %+v", rec.Code, f.filter, want)

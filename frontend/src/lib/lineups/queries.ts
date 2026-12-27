@@ -12,7 +12,7 @@ const PAGE_SIZE = 200;
  */
 export async function getLineups(
   map: string | undefined,
-  { types, side, tags, q, mine }: LineupFilters,
+  { types, side, tags, q, mine, favorites }: LineupFilters,
   fetchImpl?: typeof fetch,
 ) {
   const { client, headers } = await authenticatedClient(fetchImpl);
@@ -27,6 +27,7 @@ export async function getLineups(
           tag: tags,
           q: q || undefined,
           mine: mine || undefined,
+          favorite: favorites || undefined,
           limit: PAGE_SIZE,
           offset: lineups.length,
         },

@@ -10,6 +10,7 @@ describe("parseFilters", () => {
         tag: "Mid ",
         q: " pipe ",
         mine: "1",
+        favorites: "1",
       }),
     ).toEqual({
       types: ["flash"],
@@ -17,10 +18,17 @@ describe("parseFilters", () => {
       tags: ["mid"],
       q: "pipe",
       mine: true,
+      favorites: true,
     });
     expect(
       parseFilters({ type: ["he", "smoke"], tag: ["b", "a", "b"] }),
-    ).toEqual({ types: ["smoke", "he"], tags: ["b", "a"], q: "", mine: false });
+    ).toEqual({
+      types: ["smoke", "he"],
+      tags: ["b", "a"],
+      q: "",
+      mine: false,
+      favorites: false,
+    });
   });
 
   it("has no filters without a query", () => {
@@ -35,6 +43,7 @@ describe("parseFilters", () => {
         tag: ["-", ""],
         q: "\0",
         mine: "yes",
+        favorites: ["1", "1"],
       }),
     ).toEqual(NO_FILTERS);
     const { tags, q } = parseFilters({
@@ -58,10 +67,11 @@ describe("toQuery", () => {
       tags: ["a site", "b"],
       q: "x&y",
       mine: true,
+      favorites: true,
     });
 
     expect(query).toBe(
-      "?type=smoke&type=he&side=t&tag=a+site&tag=b&q=x%26y&mine=1",
+      "?type=smoke&type=he&side=t&tag=a+site&tag=b&q=x%26y&mine=1&favorites=1",
     );
   });
 });

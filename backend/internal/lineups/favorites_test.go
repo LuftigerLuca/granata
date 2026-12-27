@@ -3,6 +3,7 @@ package lineups_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -81,6 +82,49 @@ func TestFavoritesArePrivate(t *testing.T) {
 	}
 	if err := f.svc.SetFavorite(ctx, alice, uuid.New(), true); !errors.Is(err, lineups.ErrNotFound) {
 		t.Errorf("SetFavorite() of an unknown lineup = %v, want ErrNotFound", err)
+	}
+}
+
+func TestListFavorites(t *testing.T) {
+	svc := filterFixture(t)
+	ctx := context.Background()
+	page, err := svc.List(ctx, alice, everything)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mark := func(user uuid.UUID, marked ...string) {
+		for _, l := range page.Lineups {
+			if slices.Contains(marked, l.Title) {
+				if err := svc.SetFavorite(ctx, user, l.ID, true); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
+	mark(alice, "Window", "Vent", "Window of Bobby")
+	mark(bobby, "Window", "Short")
+
+	for name, tt := range map[string]struct {
+		viewer uuid.UUID
+		filter lineups.Filter
+		want   []string
+	}{
+		"own and foreign lineups":     {alice, lineups.Filter{}, []string{"Window of Bobby", "Vent", "Window"}},
+		"the favorites of the viewer": {bobby, lineups.Filter{}, []string{"Short", "Window"}},
+		"only mine":                   {alice, lineups.Filter{Mine: true}, []string{"Vent", "Window"}},
+		"map, tag and text":           {alice, lineups.Filter{Map: "mirage", Tags: []string{"mid"}, Search: "window"}, []string{"Window"}},
+		"without a match":             {bobby, lineups.Filter{Mine: true}, []string{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tt.filter.Limit, tt.filter.Favorite = 200, true
+			page, err := svc.List(ctx, tt.viewer, tt.filter)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := titles(page.Lineups); !slices.Equal(got, tt.want) {
+				t.Errorf("titles = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
 
