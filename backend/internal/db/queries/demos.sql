@@ -49,7 +49,7 @@ RETURNING *;
 
 -- Changes nothing when the demo was deleted in the meantime.
 -- name: FinishDemo :execrows
-UPDATE demo_imports SET status = @status, problem = @problem, map_id = @map_id, updated_at = now() WHERE id = @id AND status = 'running';
+UPDATE demo_imports SET status = @status, problem = @problem, map_id = @map_id, rounds = @rounds, updated_at = now() WHERE id = @id AND status = 'running';
 
 -- Demos that were running when the server stopped wait again, but not forever: one that
 -- brings the server down would do that again and again.
@@ -69,10 +69,10 @@ SELECT id FROM demo_imports WHERE status IN ('uploading', 'waiting', 'running');
 -- name: CreateDemoThrow :exec
 INSERT INTO demo_throws (
     demo_id, round, tick, player, throw_layer_id, target_layer_id, grenade_type, side, technique, strength,
-    throw_x, throw_y, throw_z, target_x, target_y, target_z, pitch, yaw, path
+    throw_x, throw_y, throw_z, target_x, target_y, target_z, pitch, yaw, path, player_id
 ) VALUES (
     @demo_id, @round, @tick, @player, @throw_layer_id, @target_layer_id, @grenade_type, @side, @technique, @strength,
-    @throw_x, @throw_y, @throw_z, @target_x, @target_y, @target_z, @pitch, @yaw, @path
+    @throw_x, @throw_y, @throw_z, @target_x, @target_y, @target_z, @pitch, @yaw, @path, @player_id
 );
 
 -- name: ListDemoThrows :many
@@ -94,3 +94,20 @@ JOIN map_layers a ON a.id = l.throw_layer_id
 JOIN map_layers b ON b.id = l.target_layer_id
 WHERE d.id = @demo_id AND m.active
 ORDER BY (l.owner_id = @viewer_id) DESC, l.created_at, l.id;
+
+-- name: CreateDemoRound :exec
+INSERT INTO demo_rounds (
+    demo_id, number, start_tick, freeze_end_tick, end_tick,
+    planted_tick, planted_x, planted_y, planted_z, planted_layer_id, players
+) VALUES (
+    @demo_id, @number, @start_tick, @freeze_end_tick, @end_tick,
+    @planted_tick, @planted_x, @planted_y, @planted_z, @planted_layer_id, @players
+);
+
+-- name: ListDemoRounds :many
+SELECT number, freeze_end_tick, end_tick, planted_tick FROM demo_rounds WHERE demo_id = @demo_id ORDER BY number;
+
+-- name: GetDemoRound :one
+SELECT sqlc.embed(r), coalesce(l.slug, '')::text AS planted_layer_slug
+FROM demo_rounds r LEFT JOIN map_layers l ON l.id = r.planted_layer_id
+WHERE r.demo_id = @demo_id AND r.number = @number;

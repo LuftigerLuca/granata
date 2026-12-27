@@ -12,7 +12,12 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { getDemos, getDemoWithThrows } from "./queries";
+import {
+  getDemoRound,
+  getDemos,
+  getDemoWithRounds,
+  getDemoWithThrows,
+} from "./queries";
 
 const answer = (body: unknown, status: number) =>
   vi.fn<typeof fetch>(
@@ -42,40 +47,65 @@ describe("getDemos", () => {
   });
 });
 
-describe("getDemoWithThrows", () => {
-  it("returns the demo and its throws", async () => {
+describe.each([
+  { get: getDemoWithThrows, part: "throws" },
+  { get: getDemoWithRounds, part: "rounds" },
+])("the demo with its $part", ({ get, part }) => {
+  it("returns the demo and what is in it", async () => {
     const fetchMock = vi.fn<typeof fetch>(async (input) => {
       const { url } = input as Request;
       return Response.json(
-        url.endsWith("/throws") ? [{ id: "t" }] : { id: "7" },
+        url.endsWith(`/${part}`) ? [{ id: "t" }] : { id: "7" },
       );
     });
 
-    await expect(getDemoWithThrows("7", fetchMock)).resolves.toEqual({
+    await expect(get("7", fetchMock)).resolves.toEqual({
       demo: { id: "7" },
-      throws: [{ id: "t" }],
+      [part]: [{ id: "t" }],
     });
   });
 
   it.each([404, 400])("answers %i with the 404 page", async (status) => {
-    await expect(getDemoWithThrows("7", answer({}, status))).rejects.toThrow(
+    await expect(get("7", answer({}, status))).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
   });
 
   it("sends visitors with an invalid session to the login page", async () => {
-    await expect(getDemoWithThrows("7", answer({}, 401))).rejects.toThrow(
+    await expect(get("7", answer({}, 401))).rejects.toThrow(
       "NEXT_REDIRECT /login",
     );
   });
 
   it("does the same when the session ends between the two requests", async () => {
     const fetchMock = vi.fn<typeof fetch>(async (input) =>
-      (input as Request).url.endsWith("/throws")
+      (input as Request).url.endsWith(`/${part}`)
         ? Response.json({}, { status: 401 })
         : Response.json({ id: "7" }),
     );
-    await expect(getDemoWithThrows("7", fetchMock)).rejects.toThrow(
+    await expect(get("7", fetchMock)).rejects.toThrow("NEXT_REDIRECT /login");
+  });
+});
+
+describe("getDemoRound", () => {
+  it("returns the round", async () => {
+    const fetchMock = answer({ players: [] }, 200);
+
+    await expect(getDemoRound("7", 3, fetchMock)).resolves.toEqual({
+      players: [],
+    });
+    const request = fetchMock.mock.calls[0][0] as Request;
+    expect(request.url).toBe("http://localhost:8080/demos/7/rounds/3");
+  });
+
+  it("answers an unknown round with the 404 page", async () => {
+    await expect(getDemoRound("7", 3, answer({}, 404))).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
+  });
+
+  it("sends visitors with an invalid session to the login page", async () => {
+    await expect(getDemoRound("7", 3, answer({}, 401))).rejects.toThrow(
       "NEXT_REDIRECT /login",
     );
   });

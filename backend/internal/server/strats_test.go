@@ -79,6 +79,7 @@ type fakeStrats struct {
 	user, id uuid.UUID
 	filter   strats.Filter
 	created  strats.New
+	started  stratplan.Plan // only when it is not the empty one
 	update   strats.Update
 }
 
@@ -92,8 +93,11 @@ func (f *fakeStrats) plan() stratplan.Plan {
 	return plan
 }
 
-func (f *fakeStrats) Create(_ context.Context, owner uuid.UUID, in strats.New) (strats.Strat, error) {
+func (f *fakeStrats) Create(_ context.Context, owner uuid.UUID, in strats.New, plan stratplan.Plan) (strats.Strat, error) {
 	f.user, f.created = owner, in
+	if len(plan.Players) != stratplan.MaxPlayers {
+		f.started = plan
+	}
 	return testStrat, f.err
 }
 
@@ -138,13 +142,14 @@ func TestStratEndpoints(t *testing.T) {
 		answer             string
 		want               fakeStrats
 	}{
-		"list":          {http.MethodGet, "/strats", "", http.StatusOK, "[" + stratJSON + "]", fakeStrats{}},
-		"filtered list": {http.MethodGet, "/strats?map=mirage&side=ct", "", http.StatusOK, "[" + stratJSON + "]", fakeStrats{filter: strats.Filter{Map: "mirage", Side: "ct"}}},
-		"create":        {http.MethodPost, "/strats", newStratBody, http.StatusCreated, stratJSON, fakeStrats{created: testStrat.New}},
-		"get":           {http.MethodGet, stratPath, "", http.StatusOK, details, fakeStrats{id: stratID}},
-		"update":        {http.MethodPut, stratPath, stratBody, http.StatusOK, details, fakeStrats{id: stratID, update: strats.Update{Version: 3, Text: testStrat.Text, Plan: testPlan}}},
-		"delete":        {http.MethodDelete, stratPath, "", http.StatusNoContent, "", fakeStrats{id: stratID}},
-		"copy":          {http.MethodPost, stratPath + "/copy", "", http.StatusCreated, stratJSON, fakeStrats{id: stratID}},
+		"list":               {http.MethodGet, "/strats", "", http.StatusOK, "[" + stratJSON + "]", fakeStrats{}},
+		"filtered list":      {http.MethodGet, "/strats?map=mirage&side=ct", "", http.StatusOK, "[" + stratJSON + "]", fakeStrats{filter: strats.Filter{Map: "mirage", Side: "ct"}}},
+		"create":             {http.MethodPost, "/strats", newStratBody, http.StatusCreated, stratJSON, fakeStrats{created: testStrat.New}},
+		"create with a plan": {http.MethodPost, "/strats", strings.TrimSuffix(newStratBody, "}") + `,"plan":` + planJSON + "}", http.StatusCreated, stratJSON, fakeStrats{created: testStrat.New, started: testPlan}},
+		"get":                {http.MethodGet, stratPath, "", http.StatusOK, details, fakeStrats{id: stratID}},
+		"update":             {http.MethodPut, stratPath, stratBody, http.StatusOK, details, fakeStrats{id: stratID, update: strats.Update{Version: 3, Text: testStrat.Text, Plan: testPlan}}},
+		"delete":             {http.MethodDelete, stratPath, "", http.StatusNoContent, "", fakeStrats{id: stratID}},
+		"copy":               {http.MethodPost, stratPath + "/copy", "", http.StatusCreated, stratJSON, fakeStrats{id: stratID}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := &fakeStrats{}

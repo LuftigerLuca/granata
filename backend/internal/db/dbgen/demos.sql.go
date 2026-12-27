@@ -8,6 +8,7 @@ package dbgen
 import (
 	"context"
 
+	"github.com/LuftigerLuca/granata/backend/internal/demoround"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -18,7 +19,7 @@ UPDATE demo_imports SET
     status = CASE WHEN received + $1::bigint = size THEN 'waiting' ELSE 'uploading' END::demo_status,
     updated_at = now()
 WHERE id = $2 AND owner_id = $3 AND status = 'uploading' AND received = $4::bigint
-RETURNING id, owner_id, file_name, size, received, status, problem, attempts, created_at, updated_at, map_id
+RETURNING id, owner_id, file_name, size, received, status, problem, attempts, created_at, updated_at, map_id, rounds
 `
 
 type AddDemoPartParams struct {
@@ -49,6 +50,7 @@ func (q *Queries) AddDemoPart(ctx context.Context, arg AddDemoPartParams) (DemoI
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.MapID,
+		&i.Rounds,
 	)
 	return i, err
 }
@@ -58,7 +60,7 @@ UPDATE demo_imports SET status = 'running', attempts = attempts + 1
 WHERE id = (
     SELECT w.id FROM demo_imports w WHERE w.status = 'waiting' ORDER BY w.updated_at, w.id LIMIT 1 FOR UPDATE SKIP LOCKED
 )
-RETURNING id, owner_id, file_name, size, received, status, problem, attempts, created_at, updated_at, map_id
+RETURNING id, owner_id, file_name, size, received, status, problem, attempts, created_at, updated_at, map_id, rounds
 `
 
 func (q *Queries) ClaimDemo(ctx context.Context) (DemoImport, error) {
@@ -76,6 +78,7 @@ func (q *Queries) ClaimDemo(ctx context.Context) (DemoImport, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.MapID,
+		&i.Rounds,
 	)
 	return i, err
 }
@@ -92,7 +95,7 @@ func (q *Queries) CountUnfinishedDemos(ctx context.Context, ownerID uuid.UUID) (
 }
 
 const createDemo = `-- name: CreateDemo :one
-INSERT INTO demo_imports (owner_id, file_name, size) VALUES ($1, $2, $3) RETURNING id, owner_id, file_name, size, received, status, problem, attempts, created_at, updated_at, map_id
+INSERT INTO demo_imports (owner_id, file_name, size) VALUES ($1, $2, $3) RETURNING id, owner_id, file_name, size, received, status, problem, attempts, created_at, updated_at, map_id, rounds
 `
 
 type CreateDemoParams struct {
@@ -116,17 +119,59 @@ func (q *Queries) CreateDemo(ctx context.Context, arg CreateDemoParams) (DemoImp
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.MapID,
+		&i.Rounds,
 	)
 	return i, err
+}
+
+const createDemoRound = `-- name: CreateDemoRound :exec
+INSERT INTO demo_rounds (
+    demo_id, number, start_tick, freeze_end_tick, end_tick,
+    planted_tick, planted_x, planted_y, planted_z, planted_layer_id, players
+) VALUES (
+    $1, $2, $3, $4, $5,
+    $6, $7, $8, $9, $10, $11
+)
+`
+
+type CreateDemoRoundParams struct {
+	DemoID         uuid.UUID
+	Number         int32
+	StartTick      int32
+	FreezeEndTick  int32
+	EndTick        int32
+	PlantedTick    pgtype.Int4
+	PlantedX       pgtype.Float8
+	PlantedY       pgtype.Float8
+	PlantedZ       pgtype.Float8
+	PlantedLayerID uuid.NullUUID
+	Players        []demoround.Player
+}
+
+func (q *Queries) CreateDemoRound(ctx context.Context, arg CreateDemoRoundParams) error {
+	_, err := q.db.Exec(ctx, createDemoRound,
+		arg.DemoID,
+		arg.Number,
+		arg.StartTick,
+		arg.FreezeEndTick,
+		arg.EndTick,
+		arg.PlantedTick,
+		arg.PlantedX,
+		arg.PlantedY,
+		arg.PlantedZ,
+		arg.PlantedLayerID,
+		arg.Players,
+	)
+	return err
 }
 
 const createDemoThrow = `-- name: CreateDemoThrow :exec
 INSERT INTO demo_throws (
     demo_id, round, tick, player, throw_layer_id, target_layer_id, grenade_type, side, technique, strength,
-    throw_x, throw_y, throw_z, target_x, target_y, target_z, pitch, yaw, path
+    throw_x, throw_y, throw_z, target_x, target_y, target_z, pitch, yaw, path, player_id
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-    $11, $12, $13, $14, $15, $16, $17, $18, $19
+    $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
 )
 `
 
@@ -150,6 +195,7 @@ type CreateDemoThrowParams struct {
 	Pitch         float64
 	Yaw           float64
 	Path          []float64
+	PlayerID      pgtype.Int4
 }
 
 func (q *Queries) CreateDemoThrow(ctx context.Context, arg CreateDemoThrowParams) error {
@@ -173,6 +219,7 @@ func (q *Queries) CreateDemoThrow(ctx context.Context, arg CreateDemoThrowParams
 		arg.Pitch,
 		arg.Yaw,
 		arg.Path,
+		arg.PlayerID,
 	)
 	return err
 }
@@ -216,13 +263,14 @@ func (q *Queries) DeleteDemo(ctx context.Context, arg DeleteDemoParams) (int64, 
 }
 
 const finishDemo = `-- name: FinishDemo :execrows
-UPDATE demo_imports SET status = $1, problem = $2, map_id = $3, updated_at = now() WHERE id = $4 AND status = 'running'
+UPDATE demo_imports SET status = $1, problem = $2, map_id = $3, rounds = $4, updated_at = now() WHERE id = $5 AND status = 'running'
 `
 
 type FinishDemoParams struct {
 	Status  DemoStatus
 	Problem NullDemoProblem
 	MapID   uuid.NullUUID
+	Rounds  pgtype.Int4
 	ID      uuid.UUID
 }
 
@@ -232,6 +280,7 @@ func (q *Queries) FinishDemo(ctx context.Context, arg FinishDemoParams) (int64, 
 		arg.Status,
 		arg.Problem,
 		arg.MapID,
+		arg.Rounds,
 		arg.ID,
 	)
 	if err != nil {
@@ -241,7 +290,7 @@ func (q *Queries) FinishDemo(ctx context.Context, arg FinishDemoParams) (int64, 
 }
 
 const getDemo = `-- name: GetDemo :one
-SELECT d.id, d.owner_id, d.file_name, d.size, d.received, d.status, d.problem, d.attempts, d.created_at, d.updated_at, d.map_id, coalesce(m.slug, '')::text AS map,
+SELECT d.id, d.owner_id, d.file_name, d.size, d.received, d.status, d.problem, d.attempts, d.created_at, d.updated_at, d.map_id, d.rounds, coalesce(m.slug, '')::text AS map,
     (SELECT count(*) FROM demo_throws t WHERE t.demo_id = d.id) AS throws
 FROM demo_imports d LEFT JOIN maps m ON m.id = d.map_id
 WHERE d.id = $1 AND d.owner_id = $2
@@ -273,14 +322,51 @@ func (q *Queries) GetDemo(ctx context.Context, arg GetDemoParams) (GetDemoRow, e
 		&i.DemoImport.CreatedAt,
 		&i.DemoImport.UpdatedAt,
 		&i.DemoImport.MapID,
+		&i.DemoImport.Rounds,
 		&i.Map,
 		&i.Throws,
 	)
 	return i, err
 }
 
+const getDemoRound = `-- name: GetDemoRound :one
+SELECT r.demo_id, r.number, r.start_tick, r.freeze_end_tick, r.end_tick, r.planted_tick, r.planted_x, r.planted_y, r.planted_z, r.planted_layer_id, r.players, coalesce(l.slug, '')::text AS planted_layer_slug
+FROM demo_rounds r LEFT JOIN map_layers l ON l.id = r.planted_layer_id
+WHERE r.demo_id = $1 AND r.number = $2
+`
+
+type GetDemoRoundParams struct {
+	DemoID uuid.UUID
+	Number int32
+}
+
+type GetDemoRoundRow struct {
+	DemoRound        DemoRound
+	PlantedLayerSlug string
+}
+
+func (q *Queries) GetDemoRound(ctx context.Context, arg GetDemoRoundParams) (GetDemoRoundRow, error) {
+	row := q.db.QueryRow(ctx, getDemoRound, arg.DemoID, arg.Number)
+	var i GetDemoRoundRow
+	err := row.Scan(
+		&i.DemoRound.DemoID,
+		&i.DemoRound.Number,
+		&i.DemoRound.StartTick,
+		&i.DemoRound.FreezeEndTick,
+		&i.DemoRound.EndTick,
+		&i.DemoRound.PlantedTick,
+		&i.DemoRound.PlantedX,
+		&i.DemoRound.PlantedY,
+		&i.DemoRound.PlantedZ,
+		&i.DemoRound.PlantedLayerID,
+		&i.DemoRound.Players,
+		&i.PlantedLayerSlug,
+	)
+	return i, err
+}
+
 const listAllDemos = `-- name: ListAllDemos :many
-SELECT d.id, d.owner_id, d.file_name, d.size, d.received, d.status, d.problem, d.attempts, d.created_at, d.updated_at, d.map_id, u.username AS owner_name
+SELECT d.id, d.owner_id, d.file_name, d.size, d.received, d.status, d.problem, d.attempts, d.created_at, d.updated_at, d.map_id, d.rounds, u.username AS owner_name
 FROM demo_imports d JOIN users u ON u.id = d.owner_id
 ORDER BY d.created_at DESC, d.id
 `
@@ -311,6 +397,7 @@ func (q *Queries) ListAllDemos(ctx context.Context) ([]ListAllDemosRow, error) {
 			&i.DemoImport.CreatedAt,
 			&i.DemoImport.UpdatedAt,
 			&i.DemoImport.MapID,
+			&i.DemoImport.Rounds,
 			&i.OwnerName,
 		); err != nil {
 			return nil, err
@@ -323,8 +410,44 @@ func (q *Queries) ListAllDemos(ctx context.Context) ([]ListAllDemosRow, error) {
 	return items, nil
 }
 
+const listDemoRounds = `-- name: ListDemoRounds :many
+SELECT number, freeze_end_tick, end_tick, planted_tick FROM demo_rounds WHERE demo_id = $1 ORDER BY number
+`
+
+type ListDemoRoundsRow struct {
+	Number        int32
+	FreezeEndTick int32
+	EndTick       int32
+	PlantedTick   pgtype.Int4
+}
+
+func (q *Queries) ListDemoRounds(ctx context.Context, demoID uuid.UUID) ([]ListDemoRoundsRow, error) {
+	rows, err := q.db.Query(ctx, listDemoRounds, demoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDemoRoundsRow
+	for rows.Next() {
+		var i ListDemoRoundsRow
+		if err := rows.Scan(
+			&i.Number,
+			&i.FreezeEndTick,
+			&i.EndTick,
+			&i.PlantedTick,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDemoThrows = `-- name: ListDemoThrows :many
-SELECT t.id, t.demo_id, t.round, t.tick, t.player, t.throw_layer_id, t.target_layer_id, t.grenade_type, t.side, t.technique, t.strength, t.throw_x, t.throw_y, t.throw_z, t.target_x, t.target_y, t.target_z, t.pitch, t.yaw, t.path, a.slug AS throw_layer_slug, b.slug AS target_layer_slug
+SELECT t.id, t.demo_id, t.round, t.tick, t.player, t.throw_layer_id, t.target_layer_id, t.grenade_type, t.side, t.technique, t.strength, t.throw_x, t.throw_y, t.throw_z, t.target_x, t.target_y, t.target_z, t.pitch, t.yaw, t.path, t.player_id, a.slug AS throw_layer_slug, b.slug AS target_layer_slug
 FROM demo_throws t
 JOIN map_layers a ON a.id = t.throw_layer_id
 JOIN map_layers b ON b.id = t.target_layer_id
@@ -367,6 +490,7 @@ func (q *Queries) ListDemoThrows(ctx context.Context, demoID uuid.UUID) ([]ListD
 			&i.DemoThrow.Pitch,
 			&i.DemoThrow.Yaw,
 			&i.DemoThrow.Path,
+			&i.DemoThrow.PlayerID,
 			&i.ThrowLayerSlug,
 			&i.TargetLayerSlug,
 		); err != nil {
@@ -381,7 +505,7 @@ func (q *Queries) ListDemoThrows(ctx context.Context, demoID uuid.UUID) ([]ListD
 }
 
 const listDemos = `-- name: ListDemos :many
-SELECT d.id, d.owner_id, d.file_name, d.size, d.received, d.status, d.problem, d.attempts, d.created_at, d.updated_at, d.map_id, coalesce(m.slug, '')::text AS map,
+SELECT d.id, d.owner_id, d.file_name, d.size, d.received, d.status, d.problem, d.attempts, d.created_at, d.updated_at, d.map_id, d.rounds, coalesce(m.slug, '')::text AS map,
     (SELECT count(*) FROM demo_throws t WHERE t.demo_id = d.id) AS throws
 FROM demo_imports d LEFT JOIN maps m ON m.id = d.map_id
 WHERE d.owner_id = $1 ORDER BY d.created_at DESC, d.id
@@ -414,6 +538,7 @@ func (q *Queries) ListDemos(ctx context.Context, ownerID uuid.UUID) ([]ListDemos
 			&i.DemoImport.CreatedAt,
 			&i.DemoImport.UpdatedAt,
 			&i.DemoImport.MapID,
+			&i.DemoImport.Rounds,
 			&i.Map,
 			&i.Throws,
 		); err != nil {

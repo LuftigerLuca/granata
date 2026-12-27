@@ -32,6 +32,9 @@ func TestTheOutcomeOfTheProcessing(t *testing.T) {
 		"no throws":                {nuke(0, nil), dbgen.DemoStatusDone, "", 0},
 		"incomplete":               {nuke(0, demofile.ErrIncomplete), dbgen.DemoStatusFailed, dbgen.DemoProblemIncomplete, 0},
 		"incomplete, after throws": {nuke(1, demofile.ErrIncomplete), dbgen.DemoStatusDone, dbgen.DemoProblemIncomplete, 1},
+		"incomplete, after a round": {func(context.Context, io.Reader) (demofile.Demo, error) {
+			return demofile.Demo{Map: "de_nuke", Rounds: []demofile.Round{testRound}}, demofile.ErrIncomplete
+		}, dbgen.DemoStatusDone, dbgen.DemoProblemIncomplete, 0},
 		"damaged":                  {nuke(0, demofile.ErrDamaged), dbgen.DemoStatusFailed, dbgen.DemoProblemDamaged, 0},
 		"damaged, after throws":    {nuke(1, demofile.ErrDamaged), dbgen.DemoStatusDone, dbgen.DemoProblemDamaged, 1},
 		"unexpected, after throws": {nuke(1, errDisk), dbgen.DemoStatusFailed, dbgen.DemoProblemInternal, 0},
@@ -72,10 +75,10 @@ func TestThrowsAreStoredWithTheLayersOfTheMap(t *testing.T) {
 	var demo uuid.UUID
 	var throwLayer, targetLayer string
 	if err := f.pool.QueryRow(context.Background(), `
-		SELECT demo_id, round, tick, player, grenade_type, side, technique, strength,
+		SELECT demo_id, round, tick, player, player_id, grenade_type, side, technique, strength,
 			throw_x, throw_y, throw_z, target_x, target_y, target_z, pitch, yaw, path, a.slug, b.slug
 		FROM demo_throws JOIN map_layers a ON a.id = throw_layer_id JOIN map_layers b ON b.id = target_layer_id`).Scan(
-		&demo, &got.Round, &got.Tick, &got.Player, &got.GrenadeType, &got.Side, &got.Technique, &got.Strength,
+		&demo, &got.Round, &got.Tick, &got.Player, &got.PlayerID, &got.GrenadeType, &got.Side, &got.Technique, &got.Strength,
 		&got.Position.X, &got.Position.Y, &got.Position.Z, &got.Target.X, &got.Target.Y, &got.Target.Z,
 		&got.Pitch, &got.Yaw, &path, &throwLayer, &targetLayer); err != nil {
 		t.Fatal(err)
@@ -100,8 +103,8 @@ func TestADemoThatIsDeletedWhileItRunsLeavesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	var throws int
-	if err := f.pool.QueryRow(context.Background(), `SELECT count(*) FROM demo_throws`).Scan(&throws); err != nil || throws != 0 {
-		t.Errorf("%d throws are left, %v", throws, err)
+	if err := f.pool.QueryRow(context.Background(), `SELECT (SELECT count(*) FROM demo_throws) + (SELECT count(*) FROM demo_rounds)`).Scan(&throws); err != nil || throws != 0 {
+		t.Errorf("%d throws and rounds are left, %v", throws, err)
 	}
 }
 
@@ -318,6 +321,9 @@ func TestThrowsAreComparedWithTheLibrary(t *testing.T) {
 	store(alice, "nuke", "own", 3)
 	if got := match(); got == nil || got.Title != "own" {
 		t.Errorf("match = %+v, want the own one", got)
+	}
+	if got, err := f.Round(ctx, alice, id, 3); err != nil || len(got.Throws) != 1 || got.Throws[0].Match == nil || got.Throws[0].Match.Title != "own" {
+		t.Errorf("Round() = %+v, %v, want the match of its throw", got, err)
 	}
 
 	f.exec(t, `UPDATE lineups SET yaw = 0`)

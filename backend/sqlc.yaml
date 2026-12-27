@@ -21,3 +21,8 @@ sql:
             go_type:
               import: github.com/LuftigerLuca/granata/backend/internal/stratplan
               type: Plan
+          - column: demo_rounds.players
+            go_type:
+              import: github.com/LuftigerLuca/granata/backend/internal/demoround
+              type: Player
+              slice: true

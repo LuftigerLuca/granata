@@ -103,7 +103,7 @@ describe("DemoUploads", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("Failed");
     expect(rows()[0]).toHaveTextContent(text);
-    expect(rows()[0]).not.toHaveTextContent("Only the throws before that");
+    expect(rows()[0]).not.toHaveTextContent("Only the throws and rounds");
   });
 
   it("says when only a part of the throws was found", () => {
@@ -116,7 +116,7 @@ describe("DemoUploads", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("Done");
     expect(rows()[0]).toHaveTextContent("Nuke: 1 throw");
-    expect(rows()[0]).toHaveTextContent("Only the throws before that");
+    expect(rows()[0]).toHaveTextContent("Only the throws and rounds before");
   });
 
   it("shows the progress of an upload and then the demo", async () => {

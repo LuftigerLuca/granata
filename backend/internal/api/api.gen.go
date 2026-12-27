@@ -275,12 +275,16 @@ type Demo struct {
 	// Problem Why a demo failed: the file ends too early (`incomplete`), is `damaged`, is on a
 	// map that Granata does not have (`unknown_map`), or something went wrong on the
 	// server (`internal`). A demo that is `done` can be `incomplete` or `damaged` as
-	// well; then only the throws before the problem were found.
+	// well; then only the throws and rounds before the problem were found.
 	Problem *DemoProblem `json:"problem,omitempty"`
 
 	// Received The number of bytes that have arrived.
 	Received int64 `json:"received"`
-	Size     int64 `json:"size"`
+
+	// Rounds The number of rounds that can become a strat, as soon as the demo is done. Absent for a
+	// demo that was processed before Granata read rounds; it has to be uploaded again for that.
+	Rounds *int  `json:"rounds,omitempty"`
+	Size   int64 `json:"size"`
 
 	// Status `uploading` until the last part has arrived, then `waiting`, `running` and at the
 	// end `done` or `failed`.
@@ -304,8 +308,86 @@ type DemoInput struct {
 // DemoProblem Why a demo failed: the file ends too early (`incomplete`), is `damaged`, is on a
 // map that Granata does not have (`unknown_map`), or something went wrong on the
 // server (`internal`). A demo that is `done` can be `incomplete` or `damaged` as
-// well; then only the throws before the problem were found.
+// well; then only the throws and rounds before the problem were found.
 type DemoProblem string
+
+// DemoRound A round that the demo has to its end. All times are in seconds since the end of the freeze time.
+type DemoRound struct {
+	Duration float64 `json:"duration"`
+
+	// Number The round of the match, starting with 1.
+	Number int `json:"number"`
+
+	// Planted When the bomb was planted. Absent when it was not.
+	Planted *float64 `json:"planted,omitempty"`
+}
+
+// DemoRoundDetails defines model for DemoRoundDetails.
+type DemoRoundDetails struct {
+	// PlantedAt A place on the radar in game coordinates, each between -100000 and 100000.
+	PlantedAt *StratPoint `json:"plantedAt,omitempty"`
+
+	// Players The players of both sides.
+	Players []DemoRoundPlayer `json:"players"`
+
+	// Round A round that the demo has to its end. All times are in seconds since the end of the freeze time.
+	Round DemoRound `json:"round"`
+
+	// Throws The grenades of both sides in their order, without decoys.
+	Throws []DemoRoundThrow `json:"throws"`
+}
+
+// DemoRoundPlayer defines model for DemoRoundPlayer.
+type DemoRoundPlayer struct {
+	// Carried The times in which the player had the bomb.
+	Carried []DemoRoundSpan `json:"carried"`
+
+	// Died When the player died. Absent for a player who survived.
+	Died *float64 `json:"died,omitempty"`
+
+	// Id Tells the players of the demo apart.
+	Id int `json:"id"`
+
+	// Name The name of the player in the demo.
+	Name string `json:"name"`
+
+	// Path At least one point. The path ends with the death of the player or the round. Between two
+	// points the player moved evenly.
+	Path []DemoRoundPoint `json:"path"`
+	Side TeamSide         `json:"side"`
+}
+
+// DemoRoundPoint defines model for DemoRoundPoint.
+type DemoRoundPoint struct {
+	// At A place on the radar in game coordinates, each between -100000 and 100000.
+	At   StratPoint `json:"at"`
+	Time float64    `json:"time"`
+
+	// Yaw The direction of view in degrees from -180 to 180.
+	Yaw float64 `json:"yaw"`
+}
+
+// DemoRoundSpan defines model for DemoRoundSpan.
+type DemoRoundSpan struct {
+	From float64 `json:"from"`
+	To   float64 `json:"to"`
+}
+
+// DemoRoundThrow defines model for DemoRoundThrow.
+type DemoRoundThrow struct {
+	// From A place on the radar in game coordinates, each between -100000 and 100000.
+	From        StratPoint  `json:"from"`
+	GrenadeType GrenadeType `json:"grenadeType"`
+
+	// Match The most similar lineup with the same grenade, side, throw position and view angles as
+	// a throw. It is absent when the library has none.
+	Match    *LineupMatch `json:"match,omitempty"`
+	PlayerId int          `json:"playerId"`
+	Time     float64      `json:"time"`
+
+	// To A place on the radar in game coordinates, each between -100000 and 100000.
+	To StratPoint `json:"to"`
+}
 
 // DemoStatus `uploading` until the last part has arrived, then `waiting`, `running` and at the
 // end `done` or `failed`.
@@ -706,8 +788,11 @@ type NewStrat struct {
 	Map string `json:"map"`
 
 	// Name 1 to 120 characters.
-	Name string   `json:"name"`
-	Side TeamSide `json:"side"`
+	Name string `json:"name"`
+
+	// Plan The plan to start with, e.g. from a round of a demo. Five players and an empty phase if left out.
+	Plan *StratPlan `json:"plan,omitempty"`
+	Side TeamSide   `json:"side"`
 }
 
 // News defines model for News.
@@ -755,7 +840,7 @@ type OwnedDemo struct {
 	// Problem Why a demo failed: the file ends too early (`incomplete`), is `damaged`, is on a
 	// map that Granata does not have (`unknown_map`), or something went wrong on the
 	// server (`internal`). A demo that is `done` can be `incomplete` or `damaged` as
-	// well; then only the throws before the problem were found.
+	// well; then only the throws and rounds before the problem were found.
 	Problem *DemoProblem `json:"problem,omitempty"`
 	Size    int64        `json:"size"`
 
@@ -1172,6 +1257,20 @@ type AddDemoPartParams struct {
 	// Offset The position of the part in the file.
 	Offset int64 `form:"offset" json:"offset"`
 
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// ListDemoRoundsParams defines parameters for ListDemoRounds.
+type ListDemoRoundsParams struct {
+	// GranataSession The session token. Optional in the contract so that a missing cookie is
+	// answered with the `unauthenticated` error instead of a request error.
+	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
+}
+
+// GetDemoRoundParams defines parameters for GetDemoRound.
+type GetDemoRoundParams struct {
 	// GranataSession The session token. Optional in the contract so that a missing cookie is
 	// answered with the `unauthenticated` error instead of a request error.
 	GranataSession *SessionCookie `form:"granata_session,omitempty" json:"granata_session,omitempty"`
@@ -1673,6 +1772,12 @@ type ServerInterface interface {
 	// AddDemoPart Upload the next part of a demo
 	// (PUT /demos/{id}/parts)
 	AddDemoPart(w http.ResponseWriter, r *http.Request, id DemoId, params AddDemoPartParams)
+	// ListDemoRounds The rounds of a demo
+	// (GET /demos/{id}/rounds)
+	ListDemoRounds(w http.ResponseWriter, r *http.Request, id DemoId, params ListDemoRoundsParams)
+	// GetDemoRound A round of a demo
+	// (GET /demos/{id}/rounds/{number})
+	GetDemoRound(w http.ResponseWriter, r *http.Request, id DemoId, number int32, params GetDemoRoundParams)
 	// ListDemoThrows The grenade throws of a demo
 	// (GET /demos/{id}/throws)
 	ListDemoThrows(w http.ResponseWriter, r *http.Request, id DemoId, params ListDemoThrowsParams)
@@ -2470,6 +2575,103 @@ func (siw *ServerInterfaceWrapper) AddDemoPart(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AddDemoPart(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDemoRounds operation middleware
+func (siw *ServerInterfaceWrapper) ListDemoRounds(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DemoId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDemoRoundsParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDemoRounds(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDemoRound operation middleware
+func (siw *ServerInterfaceWrapper) GetDemoRound(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DemoId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number int32
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int32", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetDemoRoundParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("granata_session"); err == nil {
+			var value SessionCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "granata_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "granata_session", Err: err})
+				return
+			}
+			params.GranataSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDemoRound(w, r, id, number, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4865,6 +5067,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/demos/{id}", wrapper.GetDemo)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/demos/{id}/parts", wrapper.AddDemoPart)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/demos/{id}/throws", wrapper.ListDemoThrows)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/demos/{id}/rounds", wrapper.ListDemoRounds)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/demos/{id}/rounds/{number}", wrapper.GetDemoRound)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/users", wrapper.ListAccounts)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/admin/users/{id}", wrapper.DeleteAccount)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/admin/users/{id}", wrapper.ChangeAccount)
@@ -6508,6 +6712,137 @@ func (response AddDemoPart415JSONResponse) VisitAddDemoPartResponse(w http.Respo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDemoRoundsRequestObject struct {
+	Id     DemoId `json:"id"`
+	Params ListDemoRoundsParams
+}
+
+type ListDemoRoundsResponseObject interface {
+	VisitListDemoRoundsResponse(w http.ResponseWriter) error
+}
+
+type ListDemoRounds200JSONResponse []DemoRound
+
+func (response ListDemoRounds200JSONResponse) VisitListDemoRoundsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDemoRounds400JSONResponse Error
+
+func (response ListDemoRounds400JSONResponse) VisitListDemoRoundsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDemoRounds401JSONResponse Error
+
+func (response ListDemoRounds401JSONResponse) VisitListDemoRoundsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDemoRounds404JSONResponse Error
+
+func (response ListDemoRounds404JSONResponse) VisitListDemoRoundsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDemoRoundRequestObject struct {
+	Id     DemoId `json:"id"`
+	Number int32  `json:"number"`
+	Params GetDemoRoundParams
+}
+
+type GetDemoRoundResponseObject interface {
+	VisitGetDemoRoundResponse(w http.ResponseWriter) error
+}
+
+type GetDemoRound200JSONResponse DemoRoundDetails
+
+func (response GetDemoRound200JSONResponse) VisitGetDemoRoundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDemoRound400JSONResponse Error
+
+func (response GetDemoRound400JSONResponse) VisitGetDemoRoundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDemoRound401JSONResponse Error
+
+func (response GetDemoRound401JSONResponse) VisitGetDemoRoundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDemoRound404JSONResponse Error
+
+func (response GetDemoRound404JSONResponse) VisitGetDemoRoundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -9770,6 +10105,12 @@ type StrictServerInterface interface {
 	// AddDemoPart Upload the next part of a demo
 	// (PUT /demos/{id}/parts)
 	AddDemoPart(ctx context.Context, request AddDemoPartRequestObject) (AddDemoPartResponseObject, error)
+	// ListDemoRounds The rounds of a demo
+	// (GET /demos/{id}/rounds)
+	ListDemoRounds(ctx context.Context, request ListDemoRoundsRequestObject) (ListDemoRoundsResponseObject, error)
+	// GetDemoRound A round of a demo
+	// (GET /demos/{id}/rounds/{number})
+	GetDemoRound(ctx context.Context, request GetDemoRoundRequestObject) (GetDemoRoundResponseObject, error)
 	// ListDemoThrows The grenade throws of a demo
 	// (GET /demos/{id}/throws)
 	ListDemoThrows(ctx context.Context, request ListDemoThrowsRequestObject) (ListDemoThrowsResponseObject, error)
@@ -10615,6 +10956,61 @@ func (sh *strictHandler) AddDemoPart(w http.ResponseWriter, r *http.Request, id 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AddDemoPartResponseObject); ok {
 		if err := validResponse.VisitAddDemoPartResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDemoRounds operation middleware
+func (sh *strictHandler) ListDemoRounds(w http.ResponseWriter, r *http.Request, id DemoId, params ListDemoRoundsParams) {
+	var request ListDemoRoundsRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDemoRounds(ctx, request.(ListDemoRoundsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDemoRounds")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDemoRoundsResponseObject); ok {
+		if err := validResponse.VisitListDemoRoundsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDemoRound operation middleware
+func (sh *strictHandler) GetDemoRound(w http.ResponseWriter, r *http.Request, id DemoId, number int32, params GetDemoRoundParams) {
+	var request GetDemoRoundRequestObject
+
+	request.Id = id
+	request.Number = number
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDemoRound(ctx, request.(GetDemoRoundRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDemoRound")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDemoRoundResponseObject); ok {
+		if err := validResponse.VisitGetDemoRoundResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -47,7 +47,11 @@ const distance = (a: StratPoint, b: StratPoint) =>
   Math.hypot(b.x - a.x, b.y - a.y);
 
 /** The point at a part of the way between two others. The level changes half way. */
-function between(a: StratPoint, b: StratPoint, part: number): StratPoint {
+export function between(
+  a: StratPoint,
+  b: StratPoint,
+  part: number,
+): StratPoint {
   return {
     x: a.x + (b.x - a.x) * part,
     y: a.y + (b.y - a.y) * part,

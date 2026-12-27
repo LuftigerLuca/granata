@@ -146,7 +146,7 @@ export function DemoUploads({ demos, maps }: DemoUploadsProps) {
         />
         <FieldDescription>
           A CS2 demo (.dem) of at most 600 MB. Granata finds the grenade throws,
-          and you pick the ones that become lineups.
+          and you pick the ones that become lineups. A round can become a strat.
         </FieldDescription>
       </Field>
       <FormError message={error} />
@@ -195,7 +195,7 @@ export function DemoUploads({ demos, maps }: DemoUploadsProps) {
                     {`${nameOf(demo) ?? demo.map}: ${throwsOf(demo)}`}
                   </p>
                 )}
-                {!!demo.throws && nameOf(demo) && (
+                {(!!demo.throws || !!demo.rounds) && nameOf(demo) && (
                   <Link
                     href={`/demos/${demo.id}`}
                     aria-label={`Pick lineups from ${demo.fileName}`}
@@ -208,7 +208,7 @@ export function DemoUploads({ demos, maps }: DemoUploadsProps) {
                   <p className="text-sm">
                     {DEMO_PROBLEMS[demo.problem]}
                     {demo.status === "done" &&
-                      " Only the throws before that were found."}
+                      " Only the throws and rounds before that were found."}
                   </p>
                 )}
               </div>

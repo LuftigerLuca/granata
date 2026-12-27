@@ -13,6 +13,7 @@ import (
 	"github.com/LuftigerLuca/granata/backend/internal/db/dbgen"
 	"github.com/LuftigerLuca/granata/backend/internal/lineups"
 	"github.com/LuftigerLuca/granata/backend/internal/news"
+	"github.com/LuftigerLuca/granata/backend/internal/stratplan"
 	"github.com/LuftigerLuca/granata/backend/internal/strats"
 	"github.com/LuftigerLuca/granata/backend/internal/testutil"
 )
@@ -93,7 +94,7 @@ func (l *library) set(owner uuid.UUID, mapSlug, name string) uuid.UUID {
 
 func (l *library) strat(owner uuid.UUID, mapSlug, name string) uuid.UUID {
 	l.t.Helper()
-	created, err := l.strats.Create(ctx, owner, strats.New{Map: mapSlug, Side: dbgen.TeamSideT, Text: strats.Text{Name: name}})
+	created, err := l.strats.Create(ctx, owner, strats.New{Map: mapSlug, Side: dbgen.TeamSideT, Text: strats.Text{Name: name}}, stratplan.New())
 	return l.added("strats", created.ID, err)
 }
 

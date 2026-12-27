@@ -1,6 +1,6 @@
-// Package demofile reads the grenade throws from CS2 demos. This file connects the parser
-// library, throw.go has the rules. What a demo contains is described in
-// docs/demo-import.md.
+// Package demofile reads the grenade throws and the rounds from CS2 demos. This file connects
+// the parser library, throw.go and round.go have the rules. What a demo contains is described
+// in docs/demo-import.md.
 package demofile
 
 import (
@@ -25,8 +25,8 @@ var (
 )
 
 const (
-	// ticksPerSecond is the same for every CS2 demo.
-	ticksPerSecond = 64
+	// TicksPerSecond is the same for every CS2 demo.
+	TicksPerSecond = 64
 	// minDuckAmount is from where on a player counts as crouching, from 0 to 1.
 	minDuckAmount = 0.5
 )
@@ -36,6 +36,8 @@ type Demo struct {
 	// Map is the name in the game, such as "de_mirage".
 	Map    string
 	Throws []Throw
+	// Rounds are the rounds that were read to their end, without the warmup.
+	Rounds []Round
 }
 
 // grenadeTypes are the grenades that a lineup can have. Decoys are left out.
@@ -62,9 +64,12 @@ func Parse(ctx context.Context, r io.Reader) (Demo, error) {
 		round:     1,
 		histories: map[*common.Player][]sample{},
 		flying:    map[common.UniqueID]*flight{},
+		ids:       map[*common.Player]int{},
 	}
 	p.RegisterNetMessageHandler(func(m *msg.CSVCMsg_ServerInfo) { c.mapName = m.GetMapName() })
 	p.RegisterEventHandler(c.roundStart)
+	p.RegisterEventHandler(c.roundEnd)
+	p.RegisterEventHandler(c.bombPlanted)
 	p.RegisterEventHandler(c.frameDone)
 	p.RegisterEventHandler(c.thrown)
 	p.RegisterEventHandler(c.exploded)
@@ -72,7 +77,7 @@ func Parse(ctx context.Context, r io.Reader) (Demo, error) {
 	p.RegisterEventHandler(c.destroyed)
 
 	err := p.ParseToEnd(ctx)
-	demo := Demo{Map: c.mapName, Throws: landed(c.flights, c.fires)}
+	demo := Demo{Map: c.mapName, Throws: landed(c.flights, c.fires), Rounds: c.rounds}
 	switch {
 	case errors.Is(err, dem.ErrUnexpectedEndOfDemo):
 		return demo, ErrIncomplete
@@ -91,17 +96,62 @@ type collector struct {
 	flying    map[common.UniqueID]*flight
 	flights   []*flight
 	fires     []fire
+	// ids numbers the players.
+	ids map[*common.Player]int
+	// recorder has the current round, or is nil between two rounds and in the warmup.
+	recorder *recorder
+	// roundOver says that the round ended in the current frame.
+	roundOver bool
+	rounds    []Round
 }
 
-func (c *collector) roundStart(events.RoundStart) { c.round = c.game.TotalRoundsPlayed() + 1 }
+func (c *collector) roundStart(events.RoundStart) {
+	c.round = c.game.TotalRoundsPlayed() + 1
+	c.recorder, c.roundOver = nil, false
+	if !c.game.IsWarmupPeriod() {
+		c.recorder = newRecorder(c.round, c.game.IngameTick())
+	}
+}
 
-// frameDone remembers the state of every player who is alive.
+// roundEnd leaves the rest to frameDone: the death that ends a round is only visible in the players
+// when the frame is complete.
+func (c *collector) roundEnd(events.RoundEnd) { c.roundOver = true }
+
+func (c *collector) bombPlanted(events.BombPlanted) {
+	if c.recorder != nil {
+		c.recorder.round.Plant = &Plant{Tick: c.game.IngameTick(), Position: toPosition(c.game.Bomb().Position())}
+	}
+}
+
+// frameDone remembers the state of every player.
 func (c *collector) frameDone(events.FrameDone) {
+	var states []playerState
+	carrier := c.game.Bomb().Carrier
 	for _, player := range c.game.Participants().Playing() {
+		state := playerState{id: c.id(player), name: player.Name, side: sides[player.Team], bomb: player == carrier}
 		if player.IsAlive() && player.PlayerPawnEntity() != nil {
-			c.histories[player] = remember(c.histories[player], c.sample(player))
+			s := c.sample(player)
+			c.histories[player] = remember(c.histories[player], s)
+			state.alive = true
+			state.point = TrackPoint{Tick: s.tick, Position: s.position, Yaw: normalizeAngle(float64(player.ViewDirectionX()))}
+		}
+		states = append(states, state)
+	}
+	if c.recorder != nil && c.recorder.isRunning(c.game.IsFreezetimePeriod()) {
+		c.recorder.frame(c.game.IngameTick(), states)
+		if c.roundOver {
+			c.rounds = addRound(c.rounds, c.recorder.end(c.game.IngameTick()))
+			c.recorder = nil
 		}
 	}
+}
+
+// id returns the number of a player, starting with 1.
+func (c *collector) id(player *common.Player) int {
+	if c.ids[player] == 0 {
+		c.ids[player] = len(c.ids) + 1
+	}
+	return c.ids[player]
 }
 
 func (c *collector) sample(player *common.Player) sample {
@@ -137,7 +187,7 @@ func (c *collector) thrown(e events.GrenadeProjectileThrow) {
 	}
 	m := analyze(remember(c.histories[player], c.sample(player)))
 	f := &flight{thrower: player, throw: Throw{
-		Round: c.round, Tick: c.game.IngameTick(), Player: player.Name,
+		Round: c.round, Tick: c.game.IngameTick(), Player: player.Name, PlayerID: c.id(player),
 		GrenadeType: grenadeType, Side: side, Technique: m.technique, Strength: m.strength,
 		Position: m.position,
 		Pitch:    normalizeAngle(float64(player.ViewDirectionY())),

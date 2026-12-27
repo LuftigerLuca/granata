@@ -116,6 +116,8 @@ type Demos interface {
 	List(ctx context.Context, owner uuid.UUID) ([]demos.Import, error)
 	Get(ctx context.Context, owner, id uuid.UUID) (demos.Import, error)
 	Throws(ctx context.Context, owner, id uuid.UUID) ([]demos.Throw, error)
+	Rounds(ctx context.Context, owner, id uuid.UUID) ([]demos.Round, error)
+	Round(ctx context.Context, owner, id uuid.UUID, number int32) (demos.RoundDetails, error)
 	AddPart(ctx context.Context, owner, id uuid.UUID, offset int64, data []byte) (demos.Import, error)
 	Delete(ctx context.Context, owner, id uuid.UUID) error
 	ListAll(ctx context.Context) ([]demos.OwnedImport, error)
@@ -124,7 +126,7 @@ type Demos interface {
 
 // Strats is what the handlers need from the strat service.
 type Strats interface {
-	Create(ctx context.Context, owner uuid.UUID, in strats.New) (strats.Strat, error)
+	Create(ctx context.Context, owner uuid.UUID, in strats.New, plan stratplan.Plan) (strats.Strat, error)
 	List(ctx context.Context, viewer access.User, filter strats.Filter) ([]strats.Strat, error)
 	Get(ctx context.Context, viewer access.User, id uuid.UUID) (strats.Strat, stratplan.Plan, error)
 	Update(ctx context.Context, user access.User, id uuid.UUID, in strats.Update) (strats.Strat, stratplan.Plan, error)

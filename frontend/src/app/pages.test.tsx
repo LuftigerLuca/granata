@@ -7,6 +7,7 @@ vi.mock("@/components/home/home-content", () => ({
 vi.mock("@/components/demos/demos-page-content", () => ({
   DemosContent: () => <p>demo list</p>,
   DemoContent: () => <p>demo throws</p>,
+  DemoStratContent: () => <p>strat from a demo</p>,
 }));
 vi.mock("@/components/maps/map-list", () => ({
   MapList: () => <p>map list</p>,
@@ -61,6 +62,7 @@ import AllDemosPage from "./(app)/admin/demos/page";
 import InvitationsPage from "./(app)/admin/invitations/page";
 import MapsAndTagsPage from "./(app)/admin/content/page";
 import DemoPage from "./(app)/demos/[id]/page";
+import DemoStratPage from "./(app)/demos/[id]/strat/page";
 import DemosPage from "./(app)/demos/page";
 import EditLineupPage from "./(app)/lineups/[id]/edit/page";
 import LineupPage from "./(app)/lineups/[id]/page";
@@ -217,16 +219,20 @@ describe("pages", () => {
     [StratPage, "strat details"],
     [EditStratPage, "edit strat"],
     [StratPrintPage, "strat on paper"],
-  ])("the pages of a set or a strat show their content (%#)", (Page, text) => {
-    render(
-      <Page
-        params={Promise.resolve({ id: "1" })}
-        searchParams={Promise.resolve({})}
-      />,
-    );
+    [DemoStratPage, "strat from a demo"],
+  ])(
+    "the pages of a set, a strat or a round show their content (%#)",
+    (Page, text) => {
+      render(
+        <Page
+          params={Promise.resolve({ id: "1" })}
+          searchParams={Promise.resolve({})}
+        />,
+      );
 
-    expect(screen.getByText(text)).toBeInTheDocument();
-  });
+      expect(screen.getByText(text)).toBeInTheDocument();
+    },
+  );
 
   it.each([
     [SharedLineupPage, "shared lineup"],

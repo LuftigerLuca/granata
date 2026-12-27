@@ -111,8 +111,8 @@ func (s *Service) read(ctx context.Context, name string) (result demofile.Demo, 
 	return s.process(ctx, file)
 }
 
-// finish stores the throws and the final status together. A demo with a problem still
-// counts as done when there are throws from before it.
+// finish stores the throws, the rounds and the final status together. A demo with a problem
+// still counts as done when there are throws or rounds from before it.
 func (s *Service) finish(ctx context.Context, id uuid.UUID, result demofile.Demo, problem dbgen.DemoProblem) error {
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
@@ -122,7 +122,7 @@ func (s *Service) finish(ctx context.Context, id uuid.UUID, result demofile.Demo
 	q := s.q.WithTx(tx)
 
 	status, mapID := dbgen.DemoStatusFailed, uuid.NullUUID{}
-	if problem == "" || len(result.Throws) > 0 {
+	if problem == "" || len(result.Throws) > 0 || len(result.Rounds) > 0 {
 		m, err := q.GetActiveMapBySlug(ctx, strings.TrimPrefix(result.Map, "de_"))
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
@@ -135,12 +135,21 @@ func (s *Service) finish(ctx context.Context, id uuid.UUID, result demofile.Demo
 	}
 	finished, err := q.FinishDemo(ctx, dbgen.FinishDemoParams{
 		Status: status, Problem: dbgen.NullDemoProblem{DemoProblem: problem, Valid: problem != ""}, MapID: mapID, ID: id,
+		Rounds: pgtype.Int4{Int32: int32(len(result.Rounds)), Valid: mapID.Valid}, //nolint:gosec // far below the limit
 	})
 	if err != nil {
 		return fmt.Errorf("set status: %w", err)
 	}
 	if finished > 0 && mapID.Valid {
-		if err := storeThrows(ctx, q, id, mapID.UUID, result.Throws); err != nil {
+		layers, err := q.ListLayersByMap(ctx, mapID.UUID)
+		if err != nil {
+			return fmt.Errorf("list layers: %w", err)
+		}
+		layerOf := layerFinder(layers)
+		if err := storeThrows(ctx, q, id, layerOf, result.Throws); err != nil {
+			return err
+		}
+		if err := storeRounds(ctx, q, id, layerOf, result.Rounds); err != nil {
 			return err
 		}
 	}
@@ -150,16 +159,17 @@ func (s *Service) finish(ctx context.Context, id uuid.UUID, result demofile.Demo
 	return nil
 }
 
-// storeThrows stores the throws with the layers of the map that their altitudes belong to.
-func storeThrows(ctx context.Context, q *dbgen.Queries, demo, mapID uuid.UUID, throws []demofile.Throw) error {
-	layers, err := q.ListLayersByMap(ctx, mapID)
-	if err != nil {
-		return fmt.Errorf("list layers: %w", err)
-	}
+// layerFinder returns a function that finds the layer of a map for an altitude.
+func layerFinder(layers []dbgen.MapLayer) func(z float64) dbgen.MapLayer {
 	ranges := make([]radar.Range, len(layers))
 	for i, l := range layers {
 		ranges[i] = radar.Range{Min: optional(l.AltitudeMin), Max: optional(l.AltitudeMax)}
 	}
+	return func(z float64) dbgen.MapLayer { return layers[radar.SelectLayer(ranges, z)] }
+}
+
+// storeThrows stores the throws with the layers of the map that their altitudes belong to.
+func storeThrows(ctx context.Context, q *dbgen.Queries, demo uuid.UUID, layerOf func(float64) dbgen.MapLayer, throws []demofile.Throw) error {
 	for _, t := range throws {
 		path := make([]float64, 0, 3*len(t.Path))
 		for _, p := range t.Path {
@@ -167,12 +177,13 @@ func storeThrows(ctx context.Context, q *dbgen.Queries, demo, mapID uuid.UUID, t
 		}
 		if err := q.CreateDemoThrow(ctx, dbgen.CreateDemoThrowParams{
 			DemoID: demo, Round: int32(t.Round), Tick: int32(t.Tick), Player: t.Player, //nolint:gosec // far below the limit
-			ThrowLayerID:  layers[radar.SelectLayer(ranges, t.Position.Z)].ID,
-			TargetLayerID: layers[radar.SelectLayer(ranges, t.Target.Z)].ID,
+			ThrowLayerID:  layerOf(t.Position.Z).ID,
+			TargetLayerID: layerOf(t.Target.Z).ID,
 			GrenadeType:   t.GrenadeType, Side: t.Side, Technique: t.Technique, Strength: t.Strength,
 			ThrowX: t.Position.X, ThrowY: t.Position.Y, ThrowZ: t.Position.Z,
 			TargetX: t.Target.X, TargetY: t.Target.Y, TargetZ: t.Target.Z,
 			Pitch: t.Pitch, Yaw: t.Yaw, Path: path,
+			PlayerID: pgtype.Int4{Int32: int32(t.PlayerID), Valid: true}, //nolint:gosec // far below the limit
 		}); err != nil {
 			return fmt.Errorf("create throw: %w", err)
 		}

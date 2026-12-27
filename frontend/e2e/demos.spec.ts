@@ -85,6 +85,8 @@ test("a demo is uploaded in parts and its throws are found", async ({
   await registerViaApi(other);
   expect((await other.get(`/api/demos/${id}`)).status()).toBe(404);
   expect((await other.get(`/api/demos/${id}/throws`)).status()).toBe(404);
+  expect((await other.get(`/api/demos/${id}/rounds`)).status()).toBe(404);
+  expect((await other.get(`/api/demos/${id}/rounds/1`)).status()).toBe(404);
   await other.dispose();
 
   await page.getByRole("button", { name: "Delete match.dem" }).click();
@@ -224,4 +226,73 @@ test("throws that are in the library are recognized", async ({ page }) => {
   ).toBeVisible();
   await page.getByRole("button", { name: "Create 1 lineup" }).click();
   await expect(page).toHaveURL(/\/maps\/inferno$/);
+});
+
+test("a round of a demo becomes a strat", async ({ page }) => {
+  await register(page, uniqueUsername(), createInvitationCode());
+  await page.goto("/demos");
+  const picker = page.getByLabel("Upload a demo");
+  await expect(picker).toBeEnabled();
+  await picker.setInputFiles(demoFile("match.dem", inferno));
+  await page
+    .getByRole("link", { name: "Pick lineups from match.dem" })
+    .click({ timeout: 20_000 });
+  await page.getByRole("link", { name: "Make a strat from a round" }).click();
+
+  // The demo has one whole round: 55 seconds with a plant after 30.
+  await expect(page.getByRole("combobox", { name: "Round" })).toHaveValue("1");
+  const phases = page.getByRole("list", { name: "Phases" });
+  await expect(phases.getByRole("button")).toHaveText([
+    "1. 0:00–0:20",
+    "2. 0:20–0:31",
+    "3. 0:31–0:40",
+    "4. 0:40–0:55",
+  ]);
+  const bomb = page.getByRole("button", { name: "The bomb is planted here" });
+  await expect(
+    page.getByRole("button", { name: /^Player 1/ }).first(),
+  ).toBeVisible();
+  await expect(bomb).toHaveCount(0);
+  await phases.getByRole("button", { name: "2. 0:20–0:31" }).click();
+  await expect(bomb).toBeVisible();
+
+  // The other side of the same round
+  await page.getByRole("combobox", { name: "Side" }).selectOption("CT");
+  await expect(page).toHaveURL(/\?round=1&side=ct$/);
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
+    "Inferno CT, round 1",
+  );
+  await page.getByRole("combobox", { name: "Side" }).selectOption("T");
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
+    "Inferno T, round 1",
+  );
+
+  await page
+    .getByRole("button", { name: "Join phase 3 with the next one" })
+    .click();
+  await page.getByLabel("End of phase 1 in seconds").fill("15");
+  await expect(phases.getByRole("button")).toHaveText([
+    "1. 0:00–0:15",
+    "2. 0:15–0:31",
+    "3. 0:31–0:55",
+  ]);
+  await page.getByLabel("Name", { exact: true }).fill("Banana from a demo");
+  await page.getByRole("button", { name: "Create strat" }).click();
+
+  await expect(page).toHaveURL(/\/strats\/[0-9a-f-]+\/edit$/);
+  await expect(page.getByRole("heading", { name: "Edit strat" })).toBeVisible();
+  const strat = page.url().replace(/\/edit$/, "");
+
+  // It stays when the demo is gone.
+  await page.goto("/demos");
+  await page.getByRole("button", { name: "Delete match.dem" }).click();
+  await expect(page.getByText("You have no demos yet.")).toBeVisible();
+  await page.goto(strat);
+  await expect(
+    page.getByRole("heading", { name: "Banana from a demo" }),
+  ).toBeVisible();
+  await expect(phases.getByRole("button")).toHaveCount(3);
+  await phases.getByRole("button", { name: "2. 0:15–0:31" }).click();
+  await expect(bomb).toBeVisible();
+  await expect(page.getByText("has the bomb")).toBeVisible();
 });

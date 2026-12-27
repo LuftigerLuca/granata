@@ -8,6 +8,7 @@ import (
 	"database/sql/driver"
 	"fmt"
 
+	"github.com/LuftigerLuca/granata/backend/internal/demoround"
 	"github.com/LuftigerLuca/granata/backend/internal/stratplan"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -412,6 +413,21 @@ type DemoImport struct {
 	CreatedAt pgtype.Timestamptz
 	UpdatedAt pgtype.Timestamptz
 	MapID     uuid.NullUUID
+	Rounds    pgtype.Int4
+}
+
+type DemoRound struct {
+	DemoID         uuid.UUID
+	Number         int32
+	StartTick      int32
+	FreezeEndTick  int32
+	EndTick        int32
+	PlantedTick    pgtype.Int4
+	PlantedX       pgtype.Float8
+	PlantedY       pgtype.Float8
+	PlantedZ       pgtype.Float8
+	PlantedLayerID uuid.NullUUID
+	Players        []demoround.Player
 }
 
 type DemoThrow struct {
@@ -435,6 +451,7 @@ type DemoThrow struct {
 	Pitch         float64
 	Yaw           float64
 	Path          []float64
+	PlayerID      pgtype.Int4
 }
 
 type Invitation struct {
